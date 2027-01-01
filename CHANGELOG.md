@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-### 1.0.3 portable build
+## [1.0.3](https://github.com/drc85/OrcaPlus/releases/tag/v1.0.3) — 2027-01-01
 
 - Renamed the sliced plate button to **View** and aligned the eye icon with the other workspace controls.
 - Added five illustrated Gridfinity presets, a live layout preview with dimensions, and settings that follow the selected shape. The compact panel slides in from the upper right and has hover scrolling and fixed Reset, Help, Make and Cancel buttons. Look for **GRID / FINITY** above **Plugin** in the toolbar.
