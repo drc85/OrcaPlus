@@ -1,0 +1,36 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="96" viewBox="0 0 64 96">
+  <title>Snapmaker U1 toolhead</title>
+  <defs>
+    <linearGradient id="top" x1="0%" y1="0%" x2="95%" y2="100%">
+      <stop stop-color="#747780"/><stop offset="1" stop-color="#303137"/>
+    </linearGradient>
+    <linearGradient id="body" x1="0%" y1="0%" x2="65%" y2="100%">
+      <stop stop-color="#393b42"/><stop offset=".48" stop-color="#212226"/><stop offset="1" stop-color="#0f1013"/>
+    </linearGradient>
+    <linearGradient id="metal">
+      <stop stop-color="#707782"/><stop offset=".45" stop-color="#eaecef"/><stop offset="1" stop-color="#787f88"/>
+    </linearGradient>
+  </defs>
+  <path fill="#16171a" d="M22 80h20v7l-4 3H26l-4-3z"/>
+  <path fill="url(#metal)" d="M27 89h10v2l-4 4h-2l-4-4z"/>
+  <rect x="5" y="12" width="54" height="73" rx="6" fill="url(#body)" stroke="#85888e" stroke-width="1.5"/>
+  <path d="M6 22v-4q0-6 6-6h40q6 0 6 6v4l-5-3H11z" fill="url(#top)"/>
+  <rect x="22" y="7" width="20" height="9" rx="3" fill="#121318"/>
+  <rect x="25" y="1" width="14" height="9" rx="2" fill="url(#metal)"/>
+  <path fill="#22242a" d="M26 5h12v3H26z"/>
+  <rect x="10" y="10" width="10" height="7" rx="2" fill="#ffb209"/>
+  <path d="M10 24v54m44-54v54" fill="none" stroke="#f4b51c" stroke-width="2.4"/>
+  <path d="M14 37h36M14 77h36" fill="none" stroke="#505159" stroke-width="1.5"/>
+  <rect x="23" y="20" width="18" height="14" rx="2" fill="#121216"/>
+  <path d="M26 23h12m-12 4h12m-12 4h12" stroke="url(#metal)" stroke-width="1.7"/>
+  <rect x="27" y="39" width="10" height="7" rx="1" fill="url(#metal)"/>
+  <circle cx="32" cy="42.5" r="2" fill="#31343b"/>
+  <path d="M14 52h10v10H14zm26 0h10v10H40z" fill="#0b0c0f"/>
+  <g fill="url(#metal)">
+    <circle cx="19" cy="57" r="3.3"/><circle cx="45" cy="57" r="3.3"/>
+    <rect x="14" y="68" width="6" height="5" rx="1"/><rect x="44" y="68" width="6" height="5" rx="1"/>
+  </g>
+  <path d="M30 56q2-3 4 0l8 14q1 2-2 2H24q-3 0-2-2z" fill="#ffca22"/>
+  <path d="M30.5 60h3l-.5 6h-2z" fill="#17181a"/>
+  <circle cx="32" cy="69" r="1.5" fill="#17181a"/>
+</svg>

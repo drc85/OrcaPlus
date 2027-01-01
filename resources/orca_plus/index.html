@@ -1,0 +1,159 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ask Orca</title>
+<style>
+*{box-sizing:border-box} :root{color-scheme:dark;font:14px 'Segoe UI',sans-serif;background:#191d1f;color:#e8eeee}
+body{margin:0} aside{width:100%;height:100vh;min-height:320px;display:flex;flex-direction:column;background:#242a2c;border-right:1px solid #394447}
+header{padding:20px 16px 14px;border-bottom:1px solid #394447}h1{font-size:20px;margin:0 0 8px} select,input,textarea,button{font:inherit}
+select,input,textarea{background:#1b2224;color:inherit;border:1px solid #485658;border-radius:10px;padding:8px} input{width:100%;margin-top:8px}
+[hidden]{display:none!important}.hint{color:#b4c4c6;font-size:12px;margin:7px 0 0} #chat{flex:1;overflow:auto;padding:16px;display:flex;flex-direction:column;gap:12px}
+.bubble{padding:10px 12px;border-radius:13px;max-width:92%;white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.45}
+.ai{background:#195e59;align-self:flex-start}.me{background:#dadee1;color:#1b2224;align-self:flex-end}
+form{padding:12px;display:flex;gap:8px;border-top:1px solid #394447}textarea{flex:1;min-width:0;resize:none;padding:10px}
+button{border:0;border-radius:10px;background:#128071;color:white;padding:8px 13px;cursor:pointer}button:disabled{opacity:.55}
+#attachment{display:flex;align-items:center;gap:8px;padding:8px 12px;border-top:1px solid #394447}
+#attachment img,.bubble img{max-width:100%;max-height:150px;display:block;border-radius:8px}
+#attachment img{max-width:50px;max-height:50px}
+#attachment span{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#attach,#remove{background:#364447;padding:8px}
+aside.dragging{box-shadow:inset 0 0 0 2px #128071}
+aside{background:linear-gradient(160deg,#644747,#4e3b40 60%,#45363b);border:1px solid #6b5153;border-radius:8px;overflow:hidden;padding:7px;box-shadow:inset -3px 0 6px #291f2240}
+header{padding:7px 3px 10px;border:none}h1{font-size:18px;font-weight:400}.hint{color:#dfcfd0;font-size:12px}
+#chat{padding:4px 0;gap:7px}.bubble{font-size:12px}.ai{background:#654f52}.me{background:#ffab89}
+#quick{display:grid;gap:6px}#quick button{background:#ffffff1a;text-align:left;border-radius:4px;font-size:12px;padding:8px}
+#quick button:hover{background:#ff997b;color:#222}#context{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;background:#fca78629;padding:6px 8px;color:#ffd2bc;font-size:11px;border-radius:4px}
+form{display:grid;grid-template-columns:1fr auto;border:none;background:#2e282b;border-radius:9px;padding:8px;margin-top:6px;gap:4px}textarea{grid-column:1/3;grid-row:1;width:100%;border:none;background:none;padding:3px;font-size:13px;outline-color:#ff997b}#attach,button[type=submit]{padding:0;width:26px;height:26px;font-size:20px;border-radius:4px}#attach{background:none}button[type=submit]{background:#ff987e;color:#29262a}
+</style></head>
+<body><aside aria-label="Ask Orca Chat">
+<header><h1>How can I help you?</h1><p class="hint">Your 3D printing assistant.</p>
+<p class="hint" id="status" role="status">Looking for an OrcaSlicer MCP client…</p></header><div id="quick"><button>Optimize print settings</button><button>Analyze selected model</button><button>Reduce printing time</button><button>Create an object 10 x 10 x 30 mm</button></div>
+<div id="chat" role="log" aria-live="polite"></div>
+<div id="attachment" hidden><img id="preview" alt="Image preview"><span id="filename"></span><button id="remove" type="button" aria-label="Remove image">×</button></div>
+<p class="hint" id="attach-error" role="status" hidden></p>
+<div id="context">Context: Orca PLUS</div><form><input id="file" type="file" accept="image/png,image/jpeg,image/webp" hidden><button id="attach" type="button" aria-label="Attach image" title="Attach image">+</button><textarea id="prompt" rows="2" maxlength="1600" aria-label="Message" placeholder="Ask anything..."></textarea><button type="submit">&#8593;</button></form></aside>
+<script>
+const byId=id=>document.getElementById(id);
+const chat=byId('chat'), promptBox=byId('prompt');
+const form=document.querySelector('form'), button=form.querySelector('[type=submit]');
+const file=byId('file');
+let attachment=null, attaching=false;
+const bridge={postMessage:msg=>window.chrome.webview.postMessage(JSON.stringify(msg))};
+let pollTimer;
+function bubble(text,kind,image){
+  const item=document.createElement('div');
+  item.className='bubble '+kind;
+  item.textContent=text;
+  if(image){
+    const preview=document.createElement('img');
+    preview.src=image;
+    preview.alt='Attached image';
+    item.append(preview);
+  }
+  chat.append(item);
+  chat.scrollTop=chat.scrollHeight;
+}
+byId('attach').textContent='+';
+document.querySelectorAll('#quick button').forEach(el=>el.onclick=()=>{promptBox.value=el.textContent;promptBox.focus();});
+button.disabled=true;
+let ready=false;
+if(!bridge){button.disabled=true;bubble('Open this page in OrcaSlicer.','ai');}
+else {
+window.receiveOrca=data=>{
+  if(data.type==='status'){ready=data.ready;byId('status').textContent=data.text;button.disabled=!ready;}
+  if(data.type==='pending'){
+    clearInterval(pollTimer);
+    pollTimer=setInterval(()=>bridge.postMessage({type:'poll'}),400);
+  }
+  if(data.type==='reply'){
+    clearInterval(pollTimer);
+    bubble(data.text,'ai');
+    button.disabled=!ready;
+    button.innerHTML='&#8593;';
+    promptBox.focus();
+  }
+};
+bridge.postMessage({type:'ready'});
+}
+function clearAttachment(){
+  attachment=null;
+  file.value='';
+  byId('preview').removeAttribute('src');
+  byId('attachment').hidden=true;
+}
+async function attachImage(image){
+  if(!image||attaching)return;
+  attaching=true;
+  const error=byId('attach-error');
+  error.hidden=true;
+  try{
+    if(!['image/png','image/jpeg','image/webp'].includes(image.type)||image.size>20*1024*1024)
+      throw new Error('Choose a PNG, JPEG or WebP image up to 20 MB.');
+    const bitmap=await createImageBitmap(image);
+    const canvas=document.createElement('canvas');
+    const scale=Math.min(1,1440/Math.max(bitmap.width,bitmap.height));
+    canvas.width=Math.max(1,Math.round(bitmap.width*scale));
+    canvas.height=Math.max(1,Math.round(bitmap.height*scale));
+    const context=canvas.getContext('2d',{alpha:false});
+    context.fillStyle='#fff';
+    context.fillRect(0,0,canvas.width,canvas.height);
+    context.drawImage(bitmap,0,0,canvas.width,canvas.height);
+    bitmap.close();
+    const data=canvas.toDataURL('image/jpeg',.84);
+    if(data.length>1300000)throw new Error('The image is still too large after resizing.');
+    attachment=data;
+    byId('preview').src=data;
+    byId('filename').textContent=image.name||'Pasted image';
+    byId('attachment').hidden=false;
+  }catch(err){
+    error.textContent=err.message||'Could not open the image.';
+    error.hidden=false;
+  }finally{attaching=false;file.value='';}
+}
+byId('attach').addEventListener('click',()=>file.click());
+byId('remove').addEventListener('click',clearAttachment);
+file.addEventListener('change',()=>attachImage(file.files[0]));
+promptBox.addEventListener('paste',event=>{
+  const image=[...event.clipboardData.files].find(item=>item.type.startsWith('image/'));
+  if(image){event.preventDefault();attachImage(image);}
+});
+const dropArea=document.querySelector('aside');
+dropArea.addEventListener('dragover',event=>{
+  if(!event.dataTransfer.types.includes('Files'))return;
+  event.preventDefault();
+  event.dataTransfer.dropEffect='copy';
+  dropArea.classList.add('dragging');
+});
+dropArea.addEventListener('dragleave',event=>{
+  if(!dropArea.contains(event.relatedTarget))dropArea.classList.remove('dragging');
+});
+dropArea.addEventListener('drop',event=>{
+  if(!event.dataTransfer.types.includes('Files'))return;
+  event.preventDefault();
+  dropArea.classList.remove('dragging');
+  const image=[...event.dataTransfer.files].find(item=>['image/png','image/jpeg','image/webp'].includes(item.type));
+  if(image)attachImage(image);
+  else{
+    const error=byId('attach-error');
+    error.textContent='Drop a PNG, JPEG or WebP image into the chat.';
+    error.hidden=false;
+  }
+});
+form.addEventListener('submit',event=>{
+  event.preventDefault();
+  const text=promptBox.value.trim();
+  if((!text&&!attachment)||attaching||button.disabled||!bridge)return;
+  const image=attachment;
+  byId('quick').hidden=true;bubble(text,'me',image);
+  clearAttachment();
+  promptBox.value='';
+  button.disabled=true;
+  button.textContent='Waiting…';
+  bridge.postMessage({type:'chat',text,image});
+});
+promptBox.addEventListener('keydown',event=>{
+  if(event.key==='Enter'&&!event.shiftKey&&!event.isComposing){
+    event.preventDefault();
+    form.requestSubmit();
+  }
+});
+</script></body></html>

@@ -1,0 +1,89 @@
+#ifndef FILAMENT_GROUP_HOVER_HPP
+#define FILAMENT_GROUP_HOVER_HPP
+
+#include <vector>
+#include <wx/bitmap.h>
+#include <wx/bmpbuttn.h>
+#include <wx/event.h>
+#include <wx/sizer.h>
+#include <wx/string.h>
+#include "libslic3r/PrintConfig.hpp"
+#include "Widgets/PopupWindow.hpp"
+#include "Widgets/Label.hpp"
+#include "Widgets/SwitchButton.hpp"
+#include "Widgets/StaticBox.hpp"
+
+namespace Slic3r { namespace GUI {
+
+class PartPlate;
+class Plater;
+
+
+bool play_dual_extruder_slice_video();
+bool play_dual_extruder_print_tpu_video();
+bool open_filament_group_wiki();
+// Orca: whether the current printer uses filament grouping, so the popup can be opened.
+bool filament_group_popup_available();
+// Convenience mode needs a synced printer; fall back to Filament-Saving before slicing without one.
+void fall_back_from_convenience_mode(Plater *plater, PartPlate *plate, bool slice_all);
+
+class FilamentGroupPopup : public PopupWindow
+{
+public:
+    FilamentGroupPopup(wxWindow *parent);
+    void tryPopup(Plater* plater,PartPlate* plate, bool slice_all);
+    // Orca: opens the popup under anchor. It closes on a click outside.
+    void PopupBelow(wxWindow *anchor, Plater *plater, PartPlate *partplate, bool slice_all);
+
+    FilamentMapMode GetSelectedMode() const { return m_mode; }
+private:
+    void OnPaint(wxPaintEvent&event);
+
+    void OnRadioBtn(int idx);
+
+    void CreateBmps();
+
+    void Init();
+    void UpdateButtonStatus(int hover_idx = -1);
+    void DrawRoundedCorner(int radius);
+
+    void MakeSmartFilamentSection(wxSizer *top_sizer, int horizontal_margin, int vertical_padding);
+    void UpdateSmartFilamentSection();
+    void OnSmartFilamentToggle(wxCommandEvent &event);
+private:
+    FilamentMapMode GetFilamentMapMode() const;
+    // Returns why the filaments of a plate do not fit a custom map, and then leaves every plate in its mode.
+    wxString SetFilamentMapMode(const FilamentMapMode mode);
+
+private:
+    enum ButtonType { btForFlush, btForMatch, btManual, btCount };
+
+    const std::vector<FilamentMapMode> mode_list = {fmmAutoForFlush, fmmAutoForMatch, fmmManual};
+
+    bool m_connected{ false };
+
+    bool m_sync_plate{ false };
+    bool m_slice_all{ false };
+    FilamentMapMode m_mode;
+
+    std::vector<wxBitmapButton*> radio_btns;
+    std::vector<Label *>   button_labels;
+    std::vector<Label *>   button_desps;
+    std::vector<Label *>   detail_infos;
+
+    wxBitmap checked_bmp;
+    wxBitmap unchecked_bmp;
+    wxBitmap disabled_bmp;
+    wxBitmap checked_hover_bmp;
+    wxBitmap unchecked_hover_bmp;
+    wxBitmap global_tag_bmp;
+
+    StaticBox    *m_smart_filament_panel{nullptr};
+    wxSizerItem  *m_smart_filament_spacer{nullptr};
+    SwitchButton *m_smart_filament_switch{nullptr};
+
+    PartPlate* partplate_ref{ nullptr };
+    Plater* plater_ref{ nullptr };
+};
+}} // namespace Slic3r::GUI
+#endif
