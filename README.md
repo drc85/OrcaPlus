@@ -2,6 +2,8 @@
 
 # Orca+
 
+**Made with the help of [CODEX](https://openai.com/codex/)**
+
 > [!IMPORTANT]
 > **Highly recommended for Bambu Lab printers** — [Persano's Bamboo Network Plugin on OrcaCloud](https://cloud.orcaslicer.com/app/plugins/shared-plugins/5d35283e-0378-474d-8d3a-6d8f718fddeb)
 >
