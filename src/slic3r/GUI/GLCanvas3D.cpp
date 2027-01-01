@@ -471,6 +471,10 @@ static bool plus_header_canvas(const GLCanvas3D* canvas) {
 }
 
 
+#include "PlusDragCopy.ipp"
+
+#include "PlusShellPreview.ipp"
+
 static void pan_camera(Camera& camera, const Vec2d& screen_delta, const Vec3d& anchor)
 {
     // Orca: Derive world-units-per-pixel from the projection which produced the visible frame.
@@ -2521,6 +2525,10 @@ GLCanvas3D::GLCanvas3D(wxGLCanvas* canvas, Bed3D &bed)
 
 GLCanvas3D::~GLCanvas3D()
 {
+    if (ShellPreview::owner == this)
+        ShellPreview::clear(m_canvas);
+    plus_copy_drag.clear(this);
+    if (plus_copy_drag.cursor_window == m_canvas) plus_copy_drag.cursor_window = nullptr;
     if (_set_current()) {
         for(auto& thumbnail:PlusMasks::thumbnails)thumbnail.reset();
         m_scene_cache.reset();
@@ -3964,7 +3972,10 @@ void GLCanvas3D::_render_scene(const Camera& camera, const Size& cnv_size)
                 }else if(auto* shader=wxGetApp().get_shader("gouraud")){
                     Transform3d currentPose=obj->instances[inst]->get_matrix();
                     if(finsPreview)currentPose=currentPose*obj->volumes.front()->get_matrix();
-                    if(stamp!=PlusShapePanel::revision || obj!=prior || inst!=priorInstance || !currentPose.matrix().isApprox(priorPose.matrix())){
+                    // Array geometry lives in object space. Its GPU mesh survives
+                    // translations, while world-space fins must be rebuilt.
+                    if(stamp!=PlusShapePanel::revision || obj!=prior || inst!=priorInstance ||
+                       (finsPreview && !currentPose.matrix().isApprox(priorPose.matrix()))){
                         if(finsPreview){
                             previewCount=0;FinTarget::hover.reset();
                             if(!FinTarget::tree || obj!=prior || !currentPose.matrix().isApprox(priorPose.matrix())){
@@ -4039,9 +4050,23 @@ void GLCanvas3D::_render_scene(const Camera& camera, const Size& cnv_size)
                             drawGhost(*ghosts.front(),Transform3d::Identity());
                             glPopAttrib();
                         }
-                        else for(auto& pose:posesFor(obj,inst,columns,pattern?1:rows,gapX,gapY)){
-                            size_t n=0;
-                            for(auto* v:obj->volumes)if(v->is_model_part() && n<ghosts.size())drawGhost(*ghosts[n++],pose*v->get_matrix());
+                        else {
+                            // During a drag the GL instance has the current offset.
+                            // The model only receives it in do_move() on release.
+                            Vec3d shift = Vec3d::Zero();
+                            for (auto index : m_selection.get_volume_idxs()) {
+                                const auto *selected = m_volumes.volumes[index];
+                                if (selected->object_idx() == idx && selected->instance_idx() == inst && selected->volume_idx() >= 0) {
+                                    shift = selected->get_instance_offset() - obj->instances[inst]->get_offset();
+                                    break;
+                                }
+                            }
+                            for (auto &pose : posesFor(obj, inst, columns, pattern ? 1 : rows, gapX, gapY)) {
+                                pose.translation() += shift;
+                                size_t n = 0;
+                                for (auto *v : obj->volumes)
+                                    if (v->is_model_part() && n < ghosts.size()) drawGhost(*ghosts[n++], pose * v->get_matrix());
+                            }
                         }
                     }
                 }
@@ -5304,6 +5329,15 @@ void GLCanvas3D::bind_event_handlers()
         // never arrives and ImGui keeps the widget active. Cancel the interaction: clear the active widget
         // before releasing the buttons so the release is not taken as a click.
         m_canvas->Bind(wxEVT_MOUSE_CAPTURE_LOST, [this](wxMouseCaptureLostEvent&) {
+                if (ShellPreview::owner == this) ShellPreview::dragging = false;
+                if (plus_copy_drag.active(this)) {
+                    if (plus_copy_drag.copied && m_mouse.dragging) {
+                        do_move("");
+                        post_event(SimpleEvent(EVT_GLCANVAS_MOUSE_DRAGGING_FINISHED));
+                    }
+                    mouse_up_cleanup();
+                    plus_copy_drag.cursor(m_canvas, false);
+                }
                 if (GImGui != nullptr) {
                     ImGui::ClearActiveID();
                     ImGuiIO& io = ImGui::GetIO();
@@ -5379,6 +5413,18 @@ void GLCanvas3D::on_idle(wxIdleEvent& evt)
     auto* top=wxDynamicCast(wxGetTopLevelParent(m_canvas),wxTopLevelWindow);
     if(top && top->IsIconized())return;
     const bool background=!wxGetApp().IsActive();
+    // Keyboard focus may still be in the object list. Update the pointer even
+    // when it is stationary. No timer or extra render loop is required.
+    if (m_canvas_type == CanvasView3D && !m_design_canvas) {
+        const bool alt = !background && wxGetKeyState(WXK_ALT) && !wxGetKeyState(WXK_CONTROL) && !wxGetKeyState(WXK_SHIFT);
+        if (alt || plus_copy_drag.cursor_window == m_canvas || plus_copy_drag.active(this)) {
+            const bool show = !background && (plus_copy_drag.active(this) ||
+                (alt && !m_is_touchpad_navigation && m_moving_enabled && m_picking_enabled && !m_mouse.dragging &&
+                 PlusCopyDrag::selectable(*this) && !wxGetApp().imgui()->want_mouse() &&
+                 wxFindWindowAtPoint(wxGetMousePosition()) == m_canvas));
+            plus_copy_drag.cursor(m_canvas, show);
+        }
+    }
     if(background){
         const auto elapsed=std::chrono::steady_clock::now()-m_last_frame_start_time;
         if(elapsed<std::chrono::milliseconds(100)){
@@ -5495,6 +5541,14 @@ void GLCanvas3D::on_char(wxKeyEvent& evt)
     // Esc first closes an open toolbar group's list.
     if (keyCode == WXK_ESCAPE && m_main_toolbar.close_group_list()) {
         set_as_dirty();
+        return;
+    }
+
+    if (keyCode == WXK_ESCAPE && plus_header_canvas(this) && (PlusShapePanel::mode == 1 || PlusShapePanel::mode == 3)) {
+        PlusShapePanel::mode = 0;
+        if (ShellPreview::owner == this) ShellPreview::clear(m_canvas);
+        set_as_dirty();
+        request_extra_frame();
         return;
     }
 
@@ -5829,6 +5883,12 @@ void GLCanvas3D::on_key(wxKeyEvent& evt)
         m_key_down = { keyCode, key_repeats(keyCode) };
     else if (evt.GetEventType() == wxEVT_KEY_UP)
         key_released(keyCode);
+    if (keyCode == WXK_ALT && !plus_copy_drag.active(this)) {
+        const bool copy = evt.GetEventType() == wxEVT_KEY_DOWN && !evt.CmdDown() && !evt.ShiftDown() &&
+            !m_is_touchpad_navigation && m_picking_enabled && m_moving_enabled && !m_mouse.dragging &&
+            PlusCopyDrag::selectable(*this) && !imgui->want_mouse() && wxFindWindowAtPoint(wxGetMousePosition()) == m_canvas;
+        plus_copy_drag.cursor(m_canvas, copy);
+    }
     const bool alt_wheel_released = evt.GetEventType() == wxEVT_KEY_UP && keyCode == WXK_ALT && std::exchange(m_alt_wheel_used, false);
 
     // ImGui closes a popup on Esc only through keyboard navigation, which is off.
@@ -6203,6 +6263,12 @@ void GLCanvas3D::on_mouse(wxMouseEvent& evt)
     if (!m_initialized || !_set_current())
         return;
 
+    if (ShellPreview::owner == this && ShellPreview::on_mouse(m_canvas, m_selection, evt, get_scale())) {
+        set_as_dirty();
+        request_extra_frame();
+        return;
+    }
+
     if(PlusLiveVase::active&&plus_header_canvas(this)){
         using namespace PlusLiveVase;
         if(evt.LeftDown()){
@@ -6281,7 +6347,7 @@ void GLCanvas3D::on_mouse(wxMouseEvent& evt)
     // while a non-ImGui drag is already in progress (gizmo grabber, object move, rectangle selection, layer editing),
     // don't let ImGui/ImGuizmo claim the event just because the cursor is hovering something like the navigator cube
     // that incorrectly suppresses the active drag's tooltip and can interrupt its processing. The active drag always takes priority.
-    const bool other_drag_active = m_gizmos.is_dragging() || m_mouse.dragging || m_rectangle_selection.is_dragging() || m_layers_editing.state == LayersEditing::Editing;
+    const bool other_drag_active = plus_copy_drag.active(this) || m_gizmos.is_dragging() || m_mouse.dragging || m_rectangle_selection.is_dragging() || m_layers_editing.state == LayersEditing::Editing;
 
     // A drag that starts on a marker's details moves the view, as over empty space. Checked on the first drag event only,
     // while ImGui still hovers what was under the press. After that, m_mouse.dragging keeps the drag on the canvas.
@@ -6584,6 +6650,11 @@ void GLCanvas3D::on_mouse(wxMouseEvent& evt)
         m_center_of_mass.hide_details(*this);
 
     bool any_gizmo_active = m_gizmos.get_current() != nullptr;
+    // Keep the source of the preview selected. Empty-space drags can still
+    // orbit or pan, and dragging the source itself remains a normal move.
+    const bool keep_source = plus_header_canvas(this) && (PlusShapePanel::mode == 3 || PlusShapePanel::mode == 1) &&
+                             !m_selection.is_empty();
+    if (keep_source && evt.LeftDClick()) return;
 
     std::map<MouseButton, MouseAction> button_mappings;
     button_mappings[MouseButton::Left] = static_cast<MouseAction>(std::atoi(wxGetApp().app_config->get("left_mouse_drag_action").c_str()));
@@ -6681,9 +6752,14 @@ void GLCanvas3D::on_mouse(wxMouseEvent& evt)
         }
 
         else {
-            // BBS: define Alt key to enable volume selection mode
-            m_selection.set_volume_selection_mode(evt.AltDown() ? Selection::Volume : Selection::Instance);
-            if (evt.LeftDown() && evt.ShiftDown() && m_picking_enabled && m_layers_editing.state != LayersEditing::Editing) {
+            // Defer Alt-click part selection until we know this isn't a copy drag.
+            const int hit = get_first_hover_volume_idx();
+            const bool copy_pending = evt.LeftDown() && evt.AltDown() && !evt.CmdDown() && !evt.ShiftDown() &&
+                !m_is_touchpad_navigation && m_picking_enabled && m_moving_enabled && m_mouse.drag.move_volume_idx == -1 &&
+                hit >= 0 && m_selection.contains_volume(hit) && PlusCopyDrag::selectable(*this);
+            if (!keep_source)
+                m_selection.set_volume_selection_mode(evt.AltDown() && !copy_pending ? Selection::Volume : Selection::Instance);
+            if (!keep_source && evt.LeftDown() && evt.ShiftDown() && m_picking_enabled && m_layers_editing.state != LayersEditing::Editing) {
                 if (/*m_gizmos.get_current_type() != GLGizmosManager::SlaSupports
                     &&*/ m_gizmos.get_current_type() != GLGizmosManager::FdmSupports
                     && m_gizmos.get_current_type() != GLGizmosManager::Seam
@@ -6707,7 +6783,7 @@ void GLCanvas3D::on_mouse(wxMouseEvent& evt)
                 // Don't deselect a volume if layer editing is enabled or any gizmo is active. We want the object to stay selected
                 // during the scene manipulation.
 
-                if (m_picking_enabled && (m_gizmos.is_allow_multi_select_parts_or_objects() || !evt.CmdDown()) && (!m_hover_volume_idxs.empty())) {
+                if (!keep_source && m_picking_enabled && (m_gizmos.is_allow_multi_select_parts_or_objects() || !evt.CmdDown()) && (!m_hover_volume_idxs.empty())) {
                     if (evt.LeftDown() && !m_hover_volume_idxs.empty()) {
                         int volume_idx = get_first_hover_volume_idx();
                         bool already_selected = m_selection.contains_volume(volume_idx);
@@ -6715,7 +6791,11 @@ void GLCanvas3D::on_mouse(wxMouseEvent& evt)
                         bool alt_down  = evt.AltDown();
                         Selection::IndicesList curr_idxs = m_selection.get_volume_idxs();
 
-                        if (already_selected && ctrl_down)
+                        if (copy_pending) {
+                            m_mouse.drag.move_requires_threshold = true;
+                            m_mouse.drag.move_start_threshold_position_2D = pos;
+                        }
+                        else if (already_selected && ctrl_down)
                             m_selection.remove(volume_idx);
                         else if (alt_down && m_gizmos.is_allow_multi_select_parts_or_objects() && m_selection.get_mode() == Selection::Volume &&
                                  m_selection.get_object_idx() == m_volumes.volumes[volume_idx]->object_idx() &&
@@ -6763,7 +6843,12 @@ void GLCanvas3D::on_mouse(wxMouseEvent& evt)
                 }
 
                 if (!m_hover_volume_idxs.empty()) {
-                    if (evt.LeftDown() && m_moving_enabled && m_mouse.drag.move_volume_idx == -1) {
+                    if (evt.LeftDown() && m_moving_enabled && m_mouse.drag.move_volume_idx == -1 &&
+                        (!keep_source || m_selection.contains_volume(get_first_hover_volume_idx()))) {
+                        if (keep_source) {
+                            m_mouse.drag.move_requires_threshold = true;
+                            m_mouse.drag.move_start_threshold_position_2D = pos;
+                        }
                         // Only accept the initial position, if it is inside the volume bounding box.
                         int volume_idx = get_first_hover_volume_idx();
                         BoundingBoxf3 volume_bbox = m_volumes.volumes[volume_idx]->transformed_bounding_box();
@@ -6772,7 +6857,11 @@ void GLCanvas3D::on_mouse(wxMouseEvent& evt)
                         const Vec3d scene_position = _mouse_to_3d(pos);
                         if ((!any_gizmo_active || !evt.CmdDown()) && volume_bbox.contains(scene_position) && !is_cut_connector_selected) {
                             m_volumes.volumes[volume_idx]->hover = GLVolume::HS_None;
-                            // The dragging operation is initiated.
+                            // Only arm a copy after the hit has passed the bounds check.
+                            if (copy_pending) {
+                                plus_copy_drag.owner = this;
+                                plus_copy_drag.copied = false;
+                            }
                             m_mouse.drag.move_volume_idx = volume_idx;
                             m_selection.setup_cache();
                             m_mouse.drag.start_position_3D = scene_position;
@@ -6794,12 +6883,25 @@ void GLCanvas3D::on_mouse(wxMouseEvent& evt)
                 m_canvas->CaptureMouse();
 
             if (!m_mouse.drag.move_requires_threshold) {
+                if (plus_copy_drag.active(this) && !plus_copy_drag.copied) {
+                    const auto anchor = m_mouse.drag.start_position_3D;
+                    if (!m_model || !m_selection.contains_volume(m_mouse.drag.move_volume_idx) ||
+                        !PlusCopyDrag::selectable(*this) || !plus_copy_drag.duplicate(*m_model, m_selection)) {
+                        mouse_up_cleanup();
+                        return;
+                    }
+                    plus_copy_drag.copied = true;
+                    m_mouse.drag.start_position_3D = anchor;
+                    m_mouse.drag.move_volume_idx = int(*m_selection.get_volume_idxs().begin());
+                    m_selection.setup_cache();
+                }
                 m_mouse.dragging = true;
                 if (PartPlate *plate = wxGetApp().plater()->get_partplate_list().get_curr_plate())
                     plate->clear_exclusion_volume_intersections();
                 Vec3d cur_pos = m_mouse.drag.start_position_3D;
                 // we do not want to translate objects if the user just clicked on an object while pressing shift to remove it from the selection and then drag
-                if (m_selection.contains_volume(get_first_hover_volume_idx())) {
+                if (m_selection.contains_volume((keep_source || plus_copy_drag.active(this)) ?
+                                                m_mouse.drag.move_volume_idx : get_first_hover_volume_idx())) {
                     const Camera& camera = wxGetApp().plater()->get_camera();
                     if (std::abs(camera.get_dir_forward()(2)) < EPSILON) {
                         // side view -> move selected volumes orthogonally to camera view direction
@@ -7008,12 +7110,23 @@ void GLCanvas3D::on_mouse(wxMouseEvent& evt)
             m_layers_editing.accept_changes(*this);
         }
         else if (m_mouse.drag.move_volume_idx != -1 && m_mouse.dragging) {
-            do_move(L("Move object"));
+            // The duplication snapshot also covers the drag.
+            do_move(plus_copy_drag.active(this) && plus_copy_drag.copied ? "" : L("Move object"));
             // BBS
             //wxGetApp().obj_manipul()->set_dirty();
             // Let the plater know that the dragging finished, so a delayed refresh
             // of the scene with the background processing data should be performed.
             post_event(SimpleEvent(EVT_GLCANVAS_MOUSE_DRAGGING_FINISHED));
+        }
+        else if (evt.LeftUp() && plus_copy_drag.active(this) && !plus_copy_drag.copied) {
+            const int hit = m_mouse.drag.move_volume_idx;
+            if (hit >= 0 && m_selection.contains_volume(hit)) {
+                m_selection.set_volume_selection_mode(Selection::Volume);
+                m_selection.add_volumes(Selection::Volume, {unsigned(hit)}, true);
+                m_gizmos.refresh_on_off_state();
+                m_gizmos.update_data();
+                post_event(SimpleEvent(EVT_GLCANVAS_OBJECT_SELECT));
+            }
         }
         else if (evt.LeftUp() && m_picking_enabled && m_rectangle_selection.is_dragging() && m_layers_editing.state != LayersEditing::Editing) {
             //BBS: don't use alt as de-select
@@ -7022,6 +7135,11 @@ void GLCanvas3D::on_mouse(wxMouseEvent& evt)
                 _update_selection_from_hover();
 
             m_rectangle_selection.stop_dragging();
+        }
+        else if (keep_source && (evt.LeftUp() || evt.RightUp())) {
+            // Neither the build plate nor a hidden object may replace the tool target.
+            mouse_up_cleanup();
+            return;
         }
         else if (evt.LeftUp() && !m_mouse.dragging && m_hover_ghost_head >= 0) {
             // IMEX ghost click: dispatch to Plater (filament picker). The else-if chain
@@ -7934,6 +8052,12 @@ void GLCanvas3D::set_cursor(ECursorType type)
 
 void GLCanvas3D::mouse_up_cleanup()
 {
+    m_mouse.drag.move_requires_threshold = false;
+    m_mouse.set_move_start_threshold_position_2D_as_invalid();
+    if (plus_copy_drag.active(this)) {
+        plus_copy_drag.clear(this);
+        if (!wxGetKeyState(WXK_ALT)) plus_copy_drag.cursor(m_canvas, false);
+    }
     // Both direct dragging and gizmo manipulation clear the expensive red
     // exclusion-intersection mesh while moving. Gizmo drags do not always set
     // m_mouse.dragging, so every completed mouse operation must allow the
@@ -10812,8 +10936,19 @@ bool GLCanvas3D::_hides_inactive_plates() const
 bool GLCanvas3D::_update_inactive_plates_visibility()
 {
     const bool hide = _hides_inactive_plates();
-    if (!hide && !m_inactive_plates_hidden)
-        return false;
+    int isolate = -1;
+    if ((PlusShapePanel::mode == 1 || PlusShapePanel::mode == 3) && plus_header_canvas(this)) {
+        const int index = m_selection.get_object_idx();
+        if (index >= 0 && m_model && size_t(index) < m_model->objects.size() && m_gizmos.get_current_type() == GLGizmosManager::Undefined)
+            isolate = index;
+        else
+            PlusShapePanel::mode = 0;
+    }
+    const int isolate_instance = isolate >= 0 && PlusShapePanel::mode == 3 ? m_selection.get_instance_idx() : -1;
+    const bool clear_shell = ShellPreview::owner == this && ShellPreview::target(m_selection) != ShellPreview::part;
+    if (clear_shell) ShellPreview::clear(m_canvas);
+    if (!hide && !m_inactive_plates_hidden && isolate == -1)
+        return clear_shell;
 
     PartPlateList& plate_list = wxGetApp().plater()->get_partplate_list();
     PartPlate*     plate      = hide ? plate_list.get_curr_plate() : nullptr;
@@ -10836,13 +10971,18 @@ bool GLCanvas3D::_update_inactive_plates_visibility()
 
     // A gizmo that hides the other objects shows them all again when it closes.
     const bool keep_hidden = m_gizmos.is_hiding_instances();
-    bool changed    = false;
+    bool changed    = clear_shell;
     bool any_hidden = false;
     std::vector<bool> shown_again(m_volumes.volumes.size(), false);
     for (size_t i = 0; i < m_volumes.volumes.size(); ++i) {
         GLVolume*       volume   = m_volumes.volumes[i];
         const Instance* instance = plate != nullptr ? &instances[{ volume->object_idx(), volume->instance_idx() }] : nullptr;
-        if (instance != nullptr && !instance->selected && instance->box.defined && !plate->get_bounding_box().overlap(instance->box)) {
+        // Shell and Array share the temporary plate filter and its raycaster
+        // restoration. Never claim an already-inactive volume or change visibility settings.
+        const bool other = isolate >= 0 && (volume->object_idx() != isolate ||
+                           (isolate_instance >= 0 && volume->instance_idx() != isolate_instance)) &&
+                           (volume->is_active || volume->on_hidden_plate);
+        if (other || (instance != nullptr && !instance->selected && instance->box.defined && !plate->get_bounding_box().overlap(instance->box))) {
             changed |= volume->is_active;
             volume->is_active       = false;
             volume->on_hidden_plate = true;
@@ -11488,6 +11628,13 @@ void GLCanvas3D::_render_objects(GLVolumeCollection::ERenderType type, bool with
             shader->set_uniform("env_ortho", camera.get_type() == Camera::EType::Ortho);
         }
         std::vector<GLVolume*>* outlined_volumes = wxGetApp().show_outline() ? &m_outlined_volumes : nullptr;
+        const bool shell_cut = plus_header_canvas(this) && ShellPreview::target(m_selection) != nullptr;
+        if (shell_cut) {
+            const auto& box = m_selection.get_bounding_box();
+            m_volumes.set_color_clip_plane(Vec3d::UnitZ(), box.min.z() + box.size().z()*PlusShapePanel::shellRim.level*.01);
+            m_volumes.set_color_clip_plane_colors(ui_colors().cut_pair);
+            m_volumes.set_use_color_clip_plane(true);
+        }
         switch (type)
         {
         default:
@@ -11566,6 +11713,10 @@ void GLCanvas3D::_render_objects(GLVolumeCollection::ERenderType type, bool with
         }
         }
 
+        if (shell_cut) {
+            m_volumes.set_use_color_clip_plane(false);
+            shader->set_uniform("use_color_clip_plane", false);
+        }
         /*if (wxGetApp().plater()->is_wireframe_enabled()) {
             shader->set_uniform("show_wireframe", false);
         }*/
@@ -11639,6 +11790,8 @@ void GLCanvas3D::_render_section_view_caps()
 bool GLCanvas3D::_is_xray_view_active() const
 {
     if (m_canvas_type == ECanvasType::CanvasPreview || !wxGetApp().plater()->is_show_xray())
+        return false;
+    if (plus_header_canvas(this) && ShellPreview::target(m_selection))
         return false;
 
     // A painting gizmo and the layer height editor draw the object through their own shaders, and
@@ -12117,6 +12270,11 @@ void GLCanvas3D::_render_overlays()
                     }
                 }
             }else if(arrayMode){
+                const auto arraySettings = [&]() {
+                    return std::make_tuple(pattern,columns,rows,layers,gapX,gapY,gapZ,radius,sweep,rise,
+                                           rotateCopies,turn[0],turn[1],turn[2]);
+                };
+                const auto before = arraySettings();
                 ImGui::Combo("Mode",&pattern,"Grid\0Linear\0Radial\0Helix\0");
                 plusToolSlider(pattern?"Count":"Columns",&columns,1,pattern?200:20);
                 if(pattern==0){
@@ -12142,6 +12300,10 @@ void GLCanvas3D::_render_overlays()
                 int count=pattern==2?columns*layers:pattern?columns:rows*columns*layers;
                 ImGui::Text("%d instances including the original",count);
                 if(count>400)ImGui::TextDisabled("Maximum 400 instances");
+                if(before != arraySettings()) {
+                    set_as_dirty();
+                    request_extra_frame();
+                }
             }else if(fins){
                 auto prev=std::make_tuple(thickness,spacing,gap,raft,direction,limit,finLength,overhangAngle);
                 ImGui::SetNextItemWidth(152*get_scale());
@@ -12183,40 +12345,17 @@ void GLCanvas3D::_render_overlays()
                 }else ImGui::TextUnformatted("Subtracts the cavity from the mesh.\nThickness is approximate on curves.");
             }
             if(!edgeMode&&!fins&&!arrayMode&&!shellLattice){
-                auto box=m_selection.get_bounding_box();
+                const auto& box = m_selection.get_bounding_box();
+                const bool enabled = shellRim.enabled;
+                const float level = shellRim.level;
                 rimControls(shellRim,wall,true,float(box.size().z()),wall);
-                int ix=m_selection.get_object_idx();
-                auto& objects=wxGetApp().plater()->model().objects;
-                if(shellRim.enabled&&ix>=0&&ix<int(objects.size())&&objects[ix]->volumes.size()==1&&!objects[ix]->instances.empty()){
-                    auto* obj=objects[ix];auto* vol=obj->volumes.front();
-                    auto tr=obj->instances.front()->get_matrix()*vol->get_matrix();
-                    double z=box.min.z()+box.size().z()*shellRim.level*.01;
-                    const auto& cam=wxGetApp().plater()->get_camera();
-                    Matrix4d m=cam.get_projection_matrix().matrix()*cam.get_view_matrix().matrix();
-                    auto screen=ImGui::GetIO().DisplaySize;
-                    auto project=[&](const Vec3d& p){
-                        Vec4d q=m*Vec4d(p.x(),p.y(),p.z(),1.);
-                        return ImVec2(float((1+q.x()/q.w())*screen.x*.5),float((1-q.y()/q.w())*screen.y*.5));
-                    };
-                    const auto& mesh=vol->mesh().its;
-                    static std::vector<std::pair<Vec3d,Vec3d>> edges;
-                    static const void* previous=nullptr;
-                    static Transform3d prior=Transform3d::Identity();
-                    static double plane=0;
-                    if(previous!=mesh.vertices.data()||plane!=z||!prior.matrix().isApprox(tr.matrix())){
-                        previous=mesh.vertices.data();plane=z;prior=tr;edges.clear();
-                        for(const auto& face:mesh.indices){
-                            Vec3d p[3];for(int i=0;i<3;++i)p[i]=tr*mesh.vertices[face[i]].cast<double>();
-                            Vec3d a;bool first=true;
-                            for(int i=0;i<3;++i){
-                                auto& u=p[i];auto& v=p[(i+1)%3];if((u.z()<z)==(v.z()<z))continue;
-                                Vec3d b=u+(v-u)*((z-u.z())/(v.z()-u.z()));
-                                if(first){first=false;a=b;}else edges.emplace_back(a,b);
-                            }
-                        }
-                    }
-                    auto* dl=ImGui::GetBackgroundDrawList();
-                    for(auto& edge:edges)dl->AddLine(project(edge.first),project(edge.second),IM_COL32(255,118,92,255),2*get_scale());
+                if (enabled != shellRim.enabled || level != shellRim.level) {
+                    set_as_dirty();
+                    request_extra_frame();
+                }
+                if (const auto* volume = ShellPreview::target(m_selection)) {
+                    ImGui::TextDisabled("Drag the cut line on the model.");
+                    ShellPreview::draw(this, m_selection, volume, get_scale());
                 }
             }
             ImGui::Separator();
@@ -14433,6 +14572,8 @@ void GLCanvas3D::_update_volumes_hover_state()
         return;
     }
 
+    if (alt_pressed && !m_is_touchpad_navigation && m_moving_enabled && m_selection.contains_volume(get_first_hover_volume_idx()) &&
+        PlusCopyDrag::selectable(*this)) alt_pressed = false;
     bool selection_modifiers_only = m_selection.is_empty() || m_selection.is_any_modifier();
 
     bool hover_modifiers_only = true;

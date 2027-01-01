@@ -1,5 +1,6 @@
 #include "Exception.hpp"
 #include "MeshBoolean.hpp"
+#include "PlusSurfaceSplit.hpp"
 #include "libslic3r/AABBMesh.hpp"
 #include "libslic3r/BoundingBox.hpp"
 #include "libslic3r/TriangleMesh.hpp"
@@ -628,6 +629,32 @@ void plus(TriangleMesh &A, const TriangleMesh &B)
 void intersect(TriangleMesh &A, const TriangleMesh &B)
 {
     _mesh_boolean_do(_cgal_intersection, A, B);
+}
+
+TriangleMesh split_surface(TriangleMesh &body, const TriangleMesh &tool)
+{
+    CGALMesh source, cutter, insert;
+    triangle_mesh_to_cgal(body.its.vertices, body.its.indices, source.m);
+    triangle_mesh_to_cgal(tool.its.vertices, tool.its.indices, cutter.m);
+
+    // Both halves share the exact same cutter. Compute the seam once and
+    // let the usual guarded operation commit the difference to source.
+    _cgal_do([&insert](CGALMesh &a, CGALMesh &b, CGALMesh &remainder) {
+        namespace Op = CGALProc::Corefinement;
+        std::array<std::optional<_EpicMesh *>, 4> outputs{};
+        outputs[Op::INTERSECTION] = &insert.m;
+        outputs[Op::TM1_MINUS_TM2] = &remainder.m;
+        const auto &p = CGALParams::throw_on_self_intersection(true);
+        const auto valid = CGALProc::corefine_and_compute_boolean_operations(a.m, b.m, outputs, p, p);
+        return valid[Op::INTERSECTION] && valid[Op::TM1_MINUS_TM2];
+    }, source, cutter);
+
+    TriangleMesh part = cgal_to_triangle_mesh(insert);
+    TriangleMesh rest = cgal_to_triangle_mesh(source);
+    if (part.empty() || rest.empty())
+        return {};
+    body = std::move(rest);
+    return part;
 }
 
 void minus(indexed_triangle_set &A, const indexed_triangle_set &B)

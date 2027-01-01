@@ -1,6 +1,18 @@
-# Orca+ changelog
+# Orca+ Git Changelog
 
 ## Unreleased
+
+### 1.0.3 portable build
+
+- Renamed the sliced plate button to **View** and aligned the eye icon with the other workspace controls.
+- Added five illustrated Gridfinity presets, a live layout preview with dimensions, and settings that follow the selected shape. The compact panel slides in from the upper right and has hover scrolling and fixed Reset, Help, Make and Cancel buttons. Look for **GRID / FINITY** above **Plugin** in the toolbar.
+- Hold **Alt** and drag a selected object in Prepare to make an independent copy. The plus cursor appears on Alt. A single Undo reverses the copy and move.
+- **Array**, **Shell** and **Split** temporarily hide other objects. Array keeps the source selected when you click the plate, and its previews follow the source while you drag it.
+- **Shell** shows the connector halves in pink and turquoise. Drag the cut line or its handle to adjust the height.
+- Adjust tool sliders with the mouse wheel as soon as you hover over the slider or its value, including in **Array**.
+- **Auto Split by Color** now cuts flat painted areas to an adjustable depth (0.6 mm by default). For thin walls choose a shallower depth. A progress window identifies the current filament and lets you cancel. If a region fails, the original stays intact and a message explains why.
+- **Split** reads the painted mesh once and skips redundant color transfers. The default surface cut computes the insert and the remaining body together. With Keep painting enabled, support, seam, fuzzy skin and modifier markings carry over to the body too.
+- **Cut** previews the outside in turquoise and the inside in pink over painted models. The preview follows edits to the contour, offset and depth.
 
 ## [1.0.2](https://github.com/drc85/OrcaPlus/releases/tag/v1.0.2) — 2027-01-01
 

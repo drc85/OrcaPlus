@@ -59,6 +59,7 @@
 #include <cstdio>
 #include <glad/gl.h>
 #include <imgui.h>
+#include <imgui_internal.h>
 #include "libslic3r/Point.hpp"
 #include "libslic3r/TriangleSelector.hpp"
 #include <memory>
@@ -4333,7 +4334,7 @@ void GLGizmoTextureDisplacement::ease_wheel_scroll(float &target, float &applied
     if (applied < 0.f || std::abs(scroll_now - applied) > 0.5f)
         target = scroll_now;
 
-    if (io.MouseWheel != 0.f && ImGui::IsWindowHovered(ImGuiHoveredFlags_ChildWindows))
+    if (io.MouseWheel != 0.f && !GImGui->HoveredIdUsingMouseWheel && ImGui::IsWindowHovered(ImGuiHoveredFlags_ChildWindows))
         target -= io.MouseWheel * ImGui::GetFontSize() * 4.f;
     // Whole pixels: ImGui floors whatever SetScrollY() is given, so a fractional target could never be
     // reached and the "still gliding" test below would stay true forever, repainting the canvas for good.
@@ -7653,8 +7654,6 @@ void GLGizmoTextureDisplacement::on_render_input_window(float x, float y, float 
         ImGui::SetScrollY(0.f);
         m_panel_scroll_target = m_panel_scroll_applied = 0.f;
     }
-    ease_wheel_scroll(m_panel_scroll_target, m_panel_scroll_applied);
-
     PlusStamp::textureOwner=this;
     if(PlusStamp::panel(this,false,false)){
         if(PlusStamp::mode==5&&active){
@@ -8800,6 +8799,8 @@ void GLGizmoTextureDisplacement::on_render_input_window(float x, float y, float 
     // Content height, for next frame's body size. The cursor position is scroll-compensated, so this is the
     // height of everything above, whether or not it is scrolled.
     m_panel_body_h = paint_height+ImGui::GetCursorPosY() - style.ItemSpacing.y;
+    // Let the hovered control claim this notch before scrolling the panel.
+    ease_wheel_scroll(m_panel_scroll_target, m_panel_scroll_applied);
     const float scroll_max = ImGui::GetScrollMaxY();
     const float scroll_y = ImGui::GetScrollY();
     ImGui::EndChild();

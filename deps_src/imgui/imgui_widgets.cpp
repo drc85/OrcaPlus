@@ -39,6 +39,7 @@ Index of this file:
 #define IMGUI_DEFINE_MATH_OPERATORS
 #endif
 #include "imgui_internal.h"
+#include "imgui_plus_slider.h"
 
 #include <locale.h>
 #include <algorithm>
@@ -2911,6 +2912,38 @@ bool ImGui::DragScalar(const char* label, ImGuiDataType data_type, void* p_data,
     return value_changed;
 }
 
+namespace ImGui { float PlusWheelStep=.5f; }
+
+// Tool tracks and their numeric fields own the wheel immediately. Other sliders
+// keep the hover delay so users can still scroll past them in long panels.
+static bool plus_slider_wheel(ImGuiID id, ImGuiDataType type, void* data, const void* minimum,
+                              const void* maximum, ImGuiSliderFlags flags)
+{
+    using namespace ImGui;
+    ImGuiContext& g = *GImGui;
+    if (g.HoveredId != id || !IsItemHovered() || IsAnyItemActive() || !minimum || !maximum ||
+        (g.CurrentItemFlags & ImGuiItemFlags_Disabled) || (flags & ImGuiSliderFlags_ReadOnly) ||
+        (!(flags & ImGuiSliderFlags_PlusToolWheel) && g.HoveredIdTimer < .75f))
+        return false;
+    SetItemUsingMouseWheel();
+    const float delta = GetIO().MouseWheel;
+    if (delta == 0.f)
+        return false;
+    auto adjust = [&](auto* value, double step) {
+        using T = decltype(*value + *value);
+        const T lo = *static_cast<const T*>(minimum), hi = *static_cast<const T*>(maximum);
+        if (hi <= lo) return false;
+        const T updated = T(ImClamp(double(*value) + (delta > 0 ? step : -step), double(lo), double(hi)));
+        if (updated == *value) return false;
+        *value = updated;
+        return true;
+    };
+    if (type == ImGuiDataType_S32)    return adjust(static_cast<int*>(data), 1.);
+    if (type == ImGuiDataType_Float)  return adjust(static_cast<float*>(data), PlusWheelStep);
+    if (type == ImGuiDataType_Double) return adjust(static_cast<double*>(data), PlusWheelStep);
+    return false;
+}
+
 bool ImGui::BBLDragScalar(const char *label, ImGuiDataType data_type, void *p_data, float v_speed, const void *p_min, const void *p_max, const char *format, ImGuiSliderFlags flags)
 {
     ImGuiWindow *window = GetCurrentWindow();
@@ -2981,7 +3014,9 @@ bool ImGui::BBLDragScalar(const char *label, ImGuiDataType data_type, void *p_da
     RenderFrame(frame_bb.Min, frame_bb.Max, frame_col, true, style.FrameRounding);
 
     // Drag behavior
-    const bool value_changed = DragBehavior(id, data_type, p_data, v_speed, p_min, p_max, format, flags);
+    const bool wheel_edit = (flags & ImGuiSliderFlags_PlusToolWheel) &&
+                            plus_slider_wheel(id, data_type, p_data, p_min, p_max, flags);
+    const bool value_changed = DragBehavior(id, data_type, p_data, v_speed, p_min, p_max, format, flags) || wheel_edit;
     if (value_changed) MarkItemEdited(id);
 
     // Display value using user-provided display format so user can add prefix/suffix/decorations to the value.
@@ -3542,7 +3577,6 @@ bool ImGui::SliderBehavior(const ImRect& bb, ImGuiID id, ImGuiDataType data_type
 
 // Note: p_data, p_min and p_max are _pointers_ to a memory address holding the data. For a slider, they are all required.
 // Read code of e.g. SliderFloat(), SliderInt() etc. or examples in 'Demo->Widgets->Data Types' to understand how to use this function directly.
-namespace ImGui { float PlusWheelStep=.5f; }
 // Use the original reset value and the exact grab travel, even on log scales.
 static void plus_slider_marks(ImGuiID id,ImGuiDataType type,const void* minimum,const void* maximum,
                               const char* format,ImGuiSliderFlags flags,const ImRect& box,const ImRect& grab)
@@ -3655,22 +3689,7 @@ bool ImGui::SliderScalar(const char* label, ImGuiDataType data_type, void* p_dat
             PopID();
         }
     }
-    if(IsItemHovered() && GImGui->HoveredId==id && GImGui->HoveredIdTimer>=.75f && !IsAnyItemActive() && !(GImGui->CurrentItemFlags & ImGuiItemFlags_Disabled) && !(flags & ImGuiSliderFlags_ReadOnly)){
-        SetItemUsingMouseWheel();
-        const float delta=GetIO().MouseWheel;
-        if(delta!=0 && p_min && p_max){
-            auto adjust=[&](auto* value,double step){
-                using T=decltype(*value + *value);
-                const T lo=*(const T*)p_min, hi=*(const T*)p_max;
-                if(hi<=lo)return;
-                T updated=T(ImClamp(double(*value)+(delta>0?step:-step),double(lo),double(hi)));
-                wheelEdit=updated!=*value; *value=updated;
-            };
-            if(data_type==ImGuiDataType_Float)adjust((float*)p_data,PlusWheelStep);
-            if(data_type==ImGuiDataType_Double)adjust((double*)p_data,PlusWheelStep);
-            if(data_type==ImGuiDataType_S32)adjust((int*)p_data,1);
-        }
-    }
+    wheelEdit |= plus_slider_wheel(id, data_type, p_data, p_min, p_max, flags);
     const bool value_changed = SliderBehavior(frame_bb, id, data_type, p_data, p_min, p_max, format, flags, &grab_bb) || wheelEdit;
     if (value_changed)
         MarkItemEdited(id);
@@ -3762,22 +3781,7 @@ bool ImGui::BBLSliderScalarIn(const char *label, ImGuiDataType data_type, void *
             PopID();
         }
     }
-    if(IsItemHovered() && GImGui->HoveredId==id && GImGui->HoveredIdTimer>=.75f && !IsAnyItemActive() && !(GImGui->CurrentItemFlags & ImGuiItemFlags_Disabled) && !(flags & ImGuiSliderFlags_ReadOnly)){
-        SetItemUsingMouseWheel();
-        const float delta=GetIO().MouseWheel;
-        if(delta!=0 && p_min && p_max){
-            auto adjust=[&](auto* value,double step){
-                using T=decltype(*value + *value);
-                const T lo=*(const T*)p_min, hi=*(const T*)p_max;
-                if(hi<=lo)return;
-                T updated=T(ImClamp(double(*value)+(delta>0?step:-step),double(lo),double(hi)));
-                wheelEdit=updated!=*value; *value=updated;
-            };
-            if(data_type==ImGuiDataType_Float)adjust((float*)p_data,PlusWheelStep);
-            if(data_type==ImGuiDataType_Double)adjust((double*)p_data,PlusWheelStep);
-            if(data_type==ImGuiDataType_S32)adjust((int*)p_data,1);
-        }
-    }
+    wheelEdit |= plus_slider_wheel(id, data_type, p_data, p_min, p_max, flags);
     const bool value_changed = SliderBehavior(frame_bb, id, data_type, p_data, p_min, p_max, format, flags, &grab_bb) || wheelEdit;
     if (value_changed) MarkItemEdited(id);
 
@@ -3930,22 +3934,7 @@ bool ImGui::BBLSliderScalar(const char *label, ImGuiDataType data_type, void *p_
             PopID();
         }
     }
-    if(IsItemHovered() && GImGui->HoveredId==id && GImGui->HoveredIdTimer>=.75f && !IsAnyItemActive() && !(GImGui->CurrentItemFlags & ImGuiItemFlags_Disabled) && !(flags & ImGuiSliderFlags_ReadOnly)){
-        SetItemUsingMouseWheel();
-        const float delta=GetIO().MouseWheel;
-        if(delta!=0 && p_min && p_max){
-            auto adjust=[&](auto* value,double step){
-                using T=decltype(*value + *value);
-                const T lo=*(const T*)p_min, hi=*(const T*)p_max;
-                if(hi<=lo)return;
-                T updated=T(ImClamp(double(*value)+(delta>0?step:-step),double(lo),double(hi)));
-                wheelEdit=updated!=*value; *value=updated;
-            };
-            if(data_type==ImGuiDataType_Float)adjust((float*)p_data,PlusWheelStep);
-            if(data_type==ImGuiDataType_Double)adjust((double*)p_data,PlusWheelStep);
-            if(data_type==ImGuiDataType_S32)adjust((int*)p_data,1);
-        }
-    }
+    wheelEdit |= plus_slider_wheel(id, data_type, p_data, p_min, p_max, flags);
     const bool value_changed = SliderBehavior(frame_bb, id, data_type, p_data, p_min, p_max, format, flags, &grab_bb) || wheelEdit;
     if (value_changed) MarkItemEdited(id);
 

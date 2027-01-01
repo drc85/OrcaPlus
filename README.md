@@ -1,9 +1,8 @@
+# Orca+ 1.0.3 BETA
 
-
-# Orca+ 1.0.2
-
-
-<img width="1919" height="1029" alt="image" src="https://github.com/user-attachments/assets/0fcde65c-d11b-4632-81bf-298d529d0183" />
+<p align="center">
+  <a href="https://github.com/user-attachments/assets/0fcde65c-d11b-4632-81bf-298d529d0183"><img src="https://github.com/user-attachments/assets/0fcde65c-d11b-4632-81bf-298d529d0183" width="640" alt="Orca+ workspace"></a>
+</p>
 
 ⚠️ IMPORTANT NOTE – PLEASE READ BEFORE TESTING
 
@@ -15,7 +14,6 @@ If you're relatively new to 3D printing or feel uncomfortable testing experiment
 Please NEVER leave your printer unattended while testing Orca+! Stay close enough to stop the print immediately if anything unexpected happens.
 Please use it at your own risk, and feel free to report any bugs you encounter. Your feedback helps me improve Orca+ for everyone! ❤️
 
-
 ## Bambu Cloud printing requires a separate plugin
 
 > [!IMPORTANT]
@@ -25,13 +23,22 @@ Please use it at your own risk, and feel free to report any bugs you encounter. 
 >
 > **Setup** — Subscribe on OrcaCloud, open **Plugins** in Orca+, refresh the list and enable **Persano’s Bamboo Network Plugin**. Restart Orca+, finish setup in the **Bamboo Network** tab and sign in to **Bambu Cloud**. You can skip this for local Snapmaker U1 printing.
 
-
-
 **Made with the help of [CODEX](https://openai.com/codex/)** · I’ve personally tested Orca+ only on **Windows 11** with the **Snapmaker U1** and **Bambu Lab H3C**.
 
-**[Download Orca+ 1.0.2 for Windows x64 (portable ZIP)](https://github.com/drc85/OrcaPlus/releases/download/v1.0.2/OrcaPlus-1.0.2-Windows-x64-Portable-Core.zip)** · [Changelog](CHANGELOG.md) · [Developer guide](docs/OrcaPlus-Developers.md) · [Report a bug](https://github.com/drc85/OrcaPlus/issues)
+**[Download a Windows x64 portable build](https://github.com/drc85/OrcaPlus/releases)** · [Changelog](CHANGELOG.md) · [Developer guide](docs/OrcaPlus-Developers.md) · [Report a bug](https://github.com/drc85/OrcaPlus/issues)
 
 Orca+ is my independent fork of [OrcaSlicer](https://github.com/OrcaSlicer/OrcaSlicer). I started with a plugin and wanted more freedom to change the interface. That grew into a new workspace for multiple printers, tools for building models directly on the plate and experiments with how the nozzle lays down material.
+
+> [!TIP]
+> **Gridfinity is included as a working example plugin.** I built it to develop and test the new plugin structure and show what you can add to Orca+. Enable **Gridfinity** in **Plugins** to make bins and baseplates, or [open the Python example](resources/orca_plus/examples/orca_gridfinity_plugin_any.py) to see how it works.
+
+### New in the 1.0.3 build
+
+- **Gridfinity** has five illustrated presets and a live preview. Look for **GRID / FINITY** above **Plugin** in the toolbar. Its settings slide in from the upper right.
+- **Prepare** shows a plus cursor when you hold **Alt** over a selected object. Drag to copy it. Use **View** to open the sliced plate.
+- **Array** keeps the original selected and moves the preview with it. Adjust a tool slider with the mouse wheel over the track or its value.
+- **Shell, Array and Split** hide other objects while you work. Drag the Shell connector line to change the cut height.
+- **Cut** shows the outside in turquoise and the inside in pink. **Auto Split by Color** adds an adjustable depth for flat paint, a progress window and a cancel option. See the [changelog](CHANGELOG.md) for details.
 
 ### New in 1.0.2
 
@@ -46,7 +53,7 @@ Orca+ is my independent fork of [OrcaSlicer](https://github.com/OrcaSlicer/OrcaS
 
 ## What’s in the ZIP
 
-- **Gridfinity** is the only bundled example plugin. Enable it in **Plugins** to generate bins and baseplates, or [read the Python example](resources/orca_plus/examples/orca_gridfinity_plugin_any.py).
+- **Gridfinity** is the only bundled plugin. It doubles as a modeling tool and a [reference for plugin developers](#plugins-and-ai).
 - **Eight web shortcuts** come with the **+** tab. Choose **Edit List** to change the order, add websites or launch desktop apps.
 
 ### Recommended texture plugins
@@ -84,20 +91,25 @@ Sign in to OrcaCloud and subscribe to the libraries you want. In Orca+, open **P
 
 ## Quick start
 
-1. Download [**OrcaPlus-1.0.2-Windows-x64-Portable-Core.zip**](https://github.com/drc85/OrcaPlus/releases/tag/v1.0.2) under **Assets**. Extract the entire folder to a short, writable path.
+1. Open [Releases](https://github.com/drc85/OrcaPlus/releases) and choose the **Windows x64 Portable Core ZIP** under **Assets**. Extract the entire folder to a short, writable path.
 2. Launch **Orca-PLUS.exe**. Leave **OrcaPLUS.portable** beside it. Your settings and accounts stay in **orca_plus_data**. Keep this folder private.
 3. Add a printer and check its nozzle, build plate and filament. For a local U1 or another Klipper printer, enter the printer’s address in the host settings.
 4. For Bambu Cloud printing, follow the [separate plugin setup](#bambu-cloud-printing-requires-a-separate-plugin) at the top of this page.
 
 ## A redesigned interface
 
-- **New workspace** — Switch between Prepare, Preview and Device from the top bar. Printer, nozzle, plate and filament controls stay together. The main action changes from Slice to Reslice as the plate changes.
+- **New workspace** — Switch between Prepare, View and Device from the top bar. Printer, nozzle, plate and filament controls stay together. The main action changes from Slice to Reslice as the plate changes.
 - **Printer tabs** — Keep up to four projects open with independent printer settings. Move from a two-filament setup to ten colors without shifting the Add button and the other tools.
 - **Split View and Camera View** — Arrange two to four printer workspaces side by side. Drag tabs to swap panes or check available camera views together.
 - **New Tab library** — Open websites in tabs, launch desktop apps and edit up to eleven shortcuts. The starter list includes MakerWorld, Aimia, Printables, Snapmaker Models, Split3MF, Sloyd, Tripo and iDither.
 - **Fewer trips through menus** — Global process and object settings share one panel. Customize the toolbar, pin menus and move, rotate or scale with the combined Transform tool.
 - **Per-printer themes** — Start with Sunset, Glacier or Violet. Edit gradients, menus, tool icons, viewport and toolpath colors. Share palettes as `.orcatheme` files and customize the splash glow.
 - **Workspace preferences** — Set movement increments, rotation snapping, startup behavior, sound and asset folders. Tune thumbnail size and grid density. Scroll through a panel without nudging a slider until you hover over it for 750 ms.
+
+<p align="center">
+  <a href="docs/images/orca-plus/transform.png"><img src="docs/images/orca-plus/transform.png" width="640" alt="Transform gizmo on a painted cube with Move, Rotate and Scale controls"></a><br>
+  <em>Transform a model with the on-plate handles or enter exact values in the panel.</em>
+</p>
 
 ## Modeling on the plate
 
@@ -109,11 +121,20 @@ Draw a vase, shade or container by editing its side profile and cross-sections. 
 - Twist the body, hollow it, adjust walls and rims, or add soft and hard strips, Voronoi openings, low-poly faces and height maps.
 - Paint color or masks directly on compatible lofts. Hold **Shift** to erase. Creator refines triangles along paint boundaries, including strokes across the seam.
 
+<p align="center">
+  <a href="docs/images/orca-plus/creator-vase.png"><img src="docs/images/orca-plus/creator-vase.png" width="640" alt="Creator vase with an editable profile and three width handles"></a><br>
+  <em>Drag the profile points to change the neck, shoulder and base of the vase.</em>
+</p>
+
 ### Cut, Split and connectors
 
 - **Cut** adds rectangle, ellipse, hexagon, lasso and SVG outlines alongside plane and dovetail cuts. Draw from a camera view or a picked face. Lock the plane, inspect from another angle and choose Through All or Limited Depth.
 - **Split** separates a model by color, drawn path or painted region. Use the surface shared by the new parts to position connectors.
 - **Connectors** include plugs, threads on flat cuts, imported STL shapes and cut-surface connections. The available choices depend on the cut geometry.
+
+| Cut · Ellipse | Split · Surface Path |
+| :---: | :---: |
+| <a href="docs/images/orca-plus/cut.png"><img src="docs/images/orca-plus/cut.png" width="365" alt="Cut modes and an elliptical outline through a painted cube"></a> | <a href="docs/images/orca-plus/split-connectors.png"><img src="docs/images/orca-plus/split-connectors.png" width="365" alt="Freehand path, connector settings and the two matching halves"></a> |
 
 ### More modeling tools
 
@@ -125,12 +146,29 @@ Draw a vase, shade or container by editing its side profile and cross-sections. 
 | **Edge** | Round or chamfer a compatible right-angle edge. |
 | **Thread** | Pick a circular rim for internal or external threads. Match a shaft and hole by adjusting pitch, depth, crest, chamfer, clearance and alignment. |
 
+| Array · 10 × 10 grid | Edge · Chamfer |
+| :---: | :---: |
+| <a href="docs/images/orca-plus/array.png"><img src="docs/images/orca-plus/array.png" width="365" alt="Array of 100 cubes on the Snapmaker U1 plate"></a> | <a href="docs/images/orca-plus/edge.png"><img src="docs/images/orca-plus/edge.png" width="365" alt="Preview of three selected edges with a 1 mm chamfer"></a> |
+
+<p align="center">
+  <a href="docs/images/orca-plus/shell.png"><img src="docs/images/orca-plus/shell.png" width="640" alt="Shell settings, a hollow cube, a Voronoi shell and two halves with a mating rim"></a><br>
+  <em>Shell with a connector, a hollow interior and a Voronoi example.</em>
+</p>
+
 ## Painting, stamps and masks
 
 - **Three reusable masks per project** — Paint a selection once, hover over a thumbnail and choose **Set**. Load it in a compatible tool such as Color, Fuzzy Skin, Painted Modifier, Texture or Split. Rename masks, preview their overlays or clear the active one without losing the saved selection.
 - **Stamp** — Place SVGs, images, text or generated patterns on a surface. Choose a system font, invert the stamp or repeat it in an array. Color supports multicolor stamps. Texture uses the stamp as relief.
 - **Texture Displacement** — Adjust size, mapping, tiling and mirroring for the active layer. Use a mask to keep a grip textured while leaving a logo smooth.
 - **Project storage** — Save the 3MF to retain masks and custom settings. Editing the mesh can change which saved selections still fit.
+
+| Paint · Save the mask | Texture · Reuse the mask |
+| :---: | :---: |
+| <a href="docs/images/orca-plus/paint-mask.png"><img src="docs/images/orca-plus/paint-mask.png" width="365" alt="Three turquoise regions painted on a cube and saved in one mask slot"></a> | <a href="docs/images/orca-plus/texture-mask.png"><img src="docs/images/orca-plus/texture-mask.png" width="365" alt="Bark displacement applied to the same three regions"></a> |
+
+| Stamp · Choose the source | Stamp · Place the design |
+| :---: | :---: |
+| <a href="docs/images/orca-plus/stamp-modes.png"><img src="docs/images/orca-plus/stamp-modes.png" width="365" alt="Stamp menu with SVG, images, text, surface structures and multicolor stamps"></a> | <a href="docs/images/orca-plus/stamp-preview.png"><img src="docs/images/orca-plus/stamp-preview.png" width="365" alt="SVG stamp preview next to the stamped design on the cube"></a> |
 
 ## Surface & Toolpath
 
@@ -175,12 +213,9 @@ Choose one of these two infill modes at a time. Both affect internal sparse fill
 - **Device controls** — Move the rack below the bed controls, read all hotends, check the mounted tool and edit filament assignments. Configure external AMS units where supported. The time estimate accounts for swaps to a hotend that already carries the requested filament.
 - **Camera preview** — Request a time-stamped still before playback or on hover when supported. A non-live label distinguishes the last frame from a live stream.
 
-
-
-<img width="1919" height="1031" alt="Screenshot 2027-01-01 135735" src="https://github.com/user-attachments/assets/a905caef-2f2b-4d9f-879f-432628022fd2" />
-
-
-
+<p align="center">
+  <a href="https://github.com/user-attachments/assets/a905caef-2f2b-4d9f-879f-432628022fd2"><img src="https://github.com/user-attachments/assets/a905caef-2f2b-4d9f-879f-432628022fd2" width="640" alt="Bambu Lab printer controls in Orca+"></a>
+</p>
 
 ### Snapmaker U1
 
@@ -188,7 +223,10 @@ Choose one of these two infill modes at a time. Both affect internal sparse fill
 - **Filament mapping** — Check the model, time, material weight, loaded colors and toolheads. Click a matching head to assign a filament. Selecting an occupied head swaps the assignments.
 - **Print options** — Choose flow calibration, time-lapse and auto leveling. Only **Start Print** sends the job. The built-in workflow keeps Preview open and works independently of Set & Send.
 
-
+<p align="center">
+  <a href="docs/images/orca-plus/snapmaker-u1.png"><img src="docs/images/orca-plus/snapmaker-u1.png" width="640" alt="Snapmaker U1 printer tab with four 0.4 mm toolhead cards"></a><br>
+  <em>Check all four toolheads in the Snapmaker U1 printer tab.</em>
+</p>
 
 ### Windows notifications
 
@@ -196,7 +234,21 @@ Choose sounds for completion and errors. A green check marks a finished job. A r
 
 ## Plugins and AI
 
-- **Gridfinity** — Activate the included example in **Plugins**. For surface detail, install the [four recommended texture libraries](#recommended-texture-plugins) separately from OrcaCloud.
+### Gridfinity as a plugin example
+
+I used Gridfinity to build and test the path from a Python plugin to a tool on the plate. You can try it without writing any code. Enable **Gridfinity** in **Plugins**, open the **Plugin** tool, choose a preset, check the dimensions and press **Make**.
+
+For a starting point for your own plugin, [follow the Python implementation](resources/orca_plus/examples/orca_gridfinity_plugin_any.py#L439-L468).
+
+1. `register_capabilities()` requests tool access and registers the script.
+2. `get_default_config()` supplies the starting values for the settings panel.
+3. `execute()` reads the settings. The built-in generator calls `object_add_mesh` to place the result on the plate.
+
+The [illustrated Gridfinity panel](src/slic3r/GUI/PlusGridfinityPage.ipp) is part of Orca+. The [developer guide](docs/OrcaPlus-Developers.md) covers the plugin interface.
+
+### Other extensions
+
+- **Texture libraries** — Install the [four recommended texture plugins](#recommended-texture-plugins) separately from OrcaCloud.
 - **Plugin manager** — Choose **Install plugin** to browse OrcaCloud or **Install local plugin** to select a Python file or wheel.
 - **Plugin extensions** — Add toolbar tools, settings pages for printers, filaments and processes, and custom theme colors through the existing OrcaSlicer plugin system.
 - **Assistant sidebar** — Connect configured Codex, Claude Code or OpenCode clients. MCP can open supported tools and adjust Creator dimensions, wall thickness and twist. Chat mode supports Gemini or a local Ollama model.
@@ -230,20 +282,13 @@ I built Orca+ on the work of many other developers. Thank you to everyone who sh
 - [Bambu Studio’s camera control](https://github.com/bambulab/BambuStudio/blob/master/src/slic3r/GUI/MediaPlayCtrl.cpp) and [file transfer API](https://github.com/bambulab/BambuStudio/blob/master/src/slic3r/Utils/FileTransferObject.cpp) informed the still-image workflow.
 - [Snapmaker Orca’s print window](https://github.com/Snapmaker/OrcaSlicer/blob/main/src/slic3r/GUI/WebPreprintDialog.cpp) inspired the U1 dialog. Special thanks to **Marty at LayerLab** for [Set & Send](https://layerlab.store/pages/set-and-send) on [OrcaCloud](https://cloud.orcaslicer.com/app/plugins/plugin-hub/5ff7e03e-bb1e-4bba-9c19-43ab523801e7), the reference for tool mapping, status queries and print options.
 
+<p align="center">
+  <a href="https://github.com/user-attachments/assets/4b2a60b1-bd03-449a-84e3-1f4dd88c31b0"><img src="https://github.com/user-attachments/assets/4b2a60b1-bd03-449a-84e3-1f4dd88c31b0" width="640" alt="Printer interface reference"></a>
+</p>
 
-
-
-
-
-<img width="1919" height="1030" alt="Screenshot 2027-01-01 135718" src="https://github.com/user-attachments/assets/4b2a60b1-bd03-449a-84e3-1f4dd88c31b0" />
-
-
-<img width="1919" height="1027" alt="Screenshot 2027-01-01 135428" src="https://github.com/user-attachments/assets/e182c981-0f90-4f18-a843-a9ce4a8a15ba" />
-
-
-
-
-
+<p align="center">
+  <a href="https://github.com/user-attachments/assets/e182c981-0f90-4f18-a843-a9ce4a8a15ba"><img src="https://github.com/user-attachments/assets/e182c981-0f90-4f18-a843-a9ce4a8a15ba" width="640" alt="Printer controls reference"></a>
+</p>
 
 ### Ideas behind the surface and toolpath experiments
 

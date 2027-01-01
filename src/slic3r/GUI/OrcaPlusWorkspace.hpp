@@ -454,6 +454,31 @@ class PlusWorkspace final : public wxPanel {
         Refresh(false);
     }
     void drawExtension(wxDC& dc,const wxRect& area,const PlusExtensions::Entry& item,bool hot){
+        if (item.gridfinity()) {
+            wxDCFontChanger restore(dc, dc.GetFont());
+            wxDCTextColourChanger ink(dc, PlusTheme::color(21));
+            const auto normal = PlusTheme::color(21), accent = PlusTheme::color(22);
+            // Match the native tools' 24 DIP symbol, optical centre and caption baseline.
+            auto line = [&](const wxString& word, int size, int width, int y, const wxColour& colour) {
+                auto face = GetFont();
+                face.SetFaceName("Arial");
+                face.SetWeight(wxFONTWEIGHT_BOLD);
+                wxSize extent;
+                for (int h = dip(size); h >= dip(6); --h) {
+                    face.SetPixelSize({0, h});
+                    dc.SetFont(face);
+                    extent = dc.GetTextExtent(word);
+                    if (extent.x <= width) break;
+                }
+                dc.SetTextForeground(colour);
+                dc.DrawText(word, area.x + (area.width - extent.x) / 2, area.y + y - extent.y / 2);
+            };
+            const int w = std::min(area.width - dip(1), dip(27));
+            line("GRID", 14, w, dip(11), hot ? accent : normal);
+            line("FINITY", 11, w, dip(22), normal);
+            line("Plugin", 9, area.width - dip(1), dip(34), hot ? accent : normal);
+            return;
+        }
         hot = hot || (extensionPanel && extensionPanel->IsShown() && extensionPanel->id == item.id);
         auto old=dc.GetFont();auto font=GetFont();font.SetFaceName("Segoe UI Symbol");
         if(hot){dc.SetBrush(wxBrush(PlusTheme::color(2)));dc.SetPen(*wxTRANSPARENT_PEN);dc.DrawRoundedRectangle(area,dip(5));}
@@ -576,7 +601,7 @@ class PlusWorkspace final : public wxPanel {
             std::vector<int> widths;
             int total=0;
             for(int i:order){
-                int width=i<0?dip(8):std::max(dip(27),metrics.GetTextExtent(i>=toolCount?PlusExtensions::tools[i-toolCount].label:wxString::FromUTF8(commands[i].label)).x+dip(5));
+                int width=i<0?dip(8):std::max(dip(27),metrics.GetTextExtent(i>=toolCount?PlusExtensions::tools[i-toolCount].caption():wxString::FromUTF8(commands[i].label)).x+dip(5));
                 widths.push_back(width);total+=width;
             }
             if(span>=dip(25)*count){
@@ -598,7 +623,7 @@ class PlusWorkspace final : public wxPanel {
                     int pitch=widths[index++]+extra+share;
                     if(assembly() && i!=plannedStart-1){x+=pitch;continue;}
                     if(i<0){put(Action(Tool+toolCount),pitch,"",false);}
-                    else if(i>=toolCount)put(Action(Extension+i-toolCount),pitch,PlusExtensions::tools[i-toolCount].label);
+                    else if(i>=toolCount)put(Action(Extension+i-toolCount),pitch,PlusExtensions::tools[i-toolCount].caption());
                     else put(Action(Tool+i),pitch,commands[i].label,!members[i].empty()||tool(i));
                     x-=gap;
                 }
@@ -620,7 +645,7 @@ class PlusWorkspace final : public wxPanel {
         x+=dip(5);
         put(Prepare,seg,"Prepare",true);
         sliced=pl && pl->get_partplate_list().get_curr_plate() && pl->get_partplate_list().get_curr_plate()->is_slice_result_valid();
-        put(Slice,seg-dip(18),sliced?"Preview":page==TAB_ID_PREVIEW?"Reslice":"Slice",sliced||(frame->m_slice_btn&&frame->m_slice_btn->IsEnabled()));
+        put(Slice,seg-dip(18),sliced?"View":page==TAB_ID_PREVIEW?"Reslice":"Slice",sliced||(frame->m_slice_btn&&frame->m_slice_btn->IsEnabled()));
         put(SliceMore,dip(18),"",frame->m_slice_option_btn&&frame->m_slice_option_btn->IsEnabled());
         const bool u1=localU1();
         const bool printable=sliced && (u1 ? (pl->get_preview_canvas3D() && frame->print_action_enabled(MainFrame::ePrintPlate))
@@ -979,21 +1004,29 @@ class PlusWorkspace final : public wxPanel {
                     l.width-=dip(13);
                 }
                 if(a==Prepare || a==Slice || a==Device || a==MultiDevice || a==Calibration || a==Project || a==Overflow){
-                    int x=r.x+r.width/2,y=r.y+r.height*29/100,u=dip(4);
+                    const bool view = a==Slice && sliced;
+                    if(view){
+                        // Balance the rounded left end against the arrow without moving either hit target.
+                        l.x+=dip(12);
+                        l.width-=dip(12);
+                    }
+                    int x=l.x+l.width/2,y=r.y+r.height*29/100,u=dip(4);
                     dc.SetBrush(*wxTRANSPARENT_BRUSH);dc.SetPen(wxPen(ink,std::max(1,dip(2))));
-                    if(a==Slice&&cell.text=="Preview"){
-                        if(auto gc=std::unique_ptr<wxGraphicsContext>(wxGraphicsContext::CreateFromUnknownDC(dc))){
-                            gc->SetPen(wxPen(ink,std::max(1,dip(2))));gc->SetBrush(*wxTRANSPARENT_BRUSH);
-                            auto eye=gc->CreatePath();eye.MoveToPoint(x-2.5*u,y);
-                            eye.AddCurveToPoint(x-u,y-2*u,x+u,y-2*u,x+2.5*u,y);
-                            eye.AddCurveToPoint(x+u,y+2*u,x-u,y+2*u,x-2.5*u,y);
-                            gc->StrokePath(eye);gc->SetBrush(wxBrush(ink));gc->DrawEllipse(x-.7*u,y-.7*u,1.4*u,1.4*u);
-                        }
-                    }else if(a==Prepare||a==Slice||a==Device||a==Overflow){
+                    if(a==Prepare||a==Slice||a==Device||a==Overflow){
                         if(auto gc=std::unique_ptr<wxGraphicsContext>(wxGraphicsContext::CreateFromUnknownDC(dc))){
                             gc->Translate(x,y+.5);gc->Scale(dip(20)/20.,dip(20)/20.);
                             gc->SetPen(wxPen(ink,dip(2)));gc->SetBrush(*wxTRANSPARENT_BRUSH);
-                            if(a==Overflow){
+                            if(view){
+                                // Use the same 20 DIP canvas and vertical centre as the Prepare cube.
+                                auto eye=gc->CreatePath();
+                                eye.MoveToPoint(-10,.5);
+                                eye.AddCurveToPoint(-4,-7.5,4,-7.5,10,.5);
+                                eye.AddCurveToPoint(4,8.5,-4,8.5,-10,.5);
+                                eye.CloseSubpath();
+                                gc->StrokePath(eye);
+                                gc->SetBrush(wxBrush(ink));
+                                gc->DrawEllipse(-2.8,-2.3,5.6,5.6);
+                            }else if(a==Overflow){
                                 gc->DrawRoundedRectangle(-9,-9,7,7,1.3);
                                 gc->DrawEllipse(2,-9,7,7);
                                 auto triangle=gc->CreatePath();
@@ -1492,7 +1525,7 @@ public:
             else if(i==SliceMore)label="SLICE OPTIONS\nSelect the slicing scope.";
             else if(i==Slice){
                 for(auto& cell:cells)if(cell.action==Slice)
-                    label=cell.text=="Preview"?"PREVIEW\nInspect layers and toolpaths.":cell.text=="Reslice"?"RESLICE\nUpdate the preview with your changed settings.":"SLICE\nGenerate toolpaths for printing.";
+                    label=sliced?"VIEW\nInspect layers and toolpaths.":cell.text=="Reslice"?"RESLICE\nUpdate the preview with your changed settings.":"SLICE\nGenerate toolpaths for printing.";
             }
             if(label.empty())return;
             wxClientDC dc(this);dc.SetFont(tip->GetFont());

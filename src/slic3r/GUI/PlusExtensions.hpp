@@ -1,4 +1,11 @@
+#pragma once
+#include "PlusGridfinityArt.hpp"
+#include "slic3r/plugin/PythonInterpreter.hpp"
 #include "PlusNotice.hpp"
+#include <wx/dcbuffer.h>
+#include <wx/panel.h>
+#include <cmath>
+#include <memory>
 #include "Widgets/Button.hpp"
 #pragma once
 #include "slic3r/plugin/PluginManager.hpp"
@@ -27,6 +34,8 @@ struct Entry {
     PluginCapabilityId id;
     wxString label,icon;
     Json form;
+    bool gridfinity() const { return id.name == "Gridfinity Generator" && form.contains("categories"); }
+    wxString caption() const { return gridfinity() ? wxString("Plugin") : label; }
 };
 inline std::vector<Entry> tools;
 inline std::array<std::vector<Entry>,3> tabs;
@@ -95,6 +104,32 @@ inline void complete(const ScriptCompletion& result){
 }
 using Readers = std::map<PluginCapabilityId,std::map<std::string,std::function<Json()>>>;
 
+inline wxWindow* fieldControl(wxScrolledWindow* pane, const Json& field, const Json& value,
+                              const std::string& key, Readers::mapped_type& target, bool compact = false)
+{
+    auto px = [pane](int n) { return pane->FromDIP(n); };
+    wxWindow* control=nullptr;
+    if(value.is_boolean()){
+        auto* box=new wxCheckBox(pane,wxID_ANY,"");
+        box->SetValue(value.get<bool>());control=box;target[key]=[box]{return Json(box->GetValue());};
+    }else if(value.is_number()){
+        const bool integral=value.is_number_integer();
+        double lo=field.value("min",-100000.),hi=field.value("max",100000.);
+        double step=field.value("step",integral?1.:.1);
+        if(hi<lo||step<=0)throw std::runtime_error("Invalid control range");
+        auto* spin=new wxSpinCtrlDouble(pane,wxID_ANY,"",wxDefaultPosition,wxSize(px(115),-1),
+                wxSP_ARROW_KEYS,lo,hi,value.get<double>(),step);
+        spin->SetDigits(integral ? 0 : compact ? (step < .1 ? 2 : 1) : 3);control=spin;
+        target[key]=[spin,integral]{return integral?Json(std::llround(spin->GetValue())):Json(spin->GetValue());};
+    }else if(value.is_string()){
+        auto* input=new wxTextCtrl(pane,wxID_ANY,wxString::FromUTF8(value.get<std::string>()),wxDefaultPosition,wxSize(px(compact ? 178 : 115),-1));
+        control=input;target[key]=[input]{return Json(input->GetValue().ToStdString(wxConvUTF8));};
+    }
+    return control;
+}
+
+#include "PlusGridfinityPage.ipp"
+
 // Tool flyouts and settings tabs use the same schema and native controls.
 inline wxScrolledWindow* makePage(wxWindow* parent, Entry& entry, Readers& readers)
 {
@@ -120,23 +155,7 @@ inline wxScrolledWindow* makePage(wxWindow* parent, Entry& entry, Readers& reade
             const auto& value=config.at(key);
             auto* row=new wxBoxSizer(wxHORIZONTAL);
             row->Add(label(text(field,"label",key.c_str())),1,wxALIGN_CENTER_VERTICAL);
-            wxWindow* control=nullptr;
-            if(value.is_boolean()){
-                auto* box=new wxCheckBox(pane,wxID_ANY,"");
-                box->SetValue(value.get<bool>());control=box;target[key]=[box]{return Json(box->GetValue());};
-            }else if(value.is_number()){
-                const bool integral=value.is_number_integer();
-                double lo=field.value("min",-100000.),hi=field.value("max",100000.);
-                double step=field.value("step",integral?1.:.1);
-                if(hi<lo||step<=0)throw std::runtime_error("Invalid control range");
-                auto* spin=new wxSpinCtrlDouble(pane,wxID_ANY,"",wxDefaultPosition,wxSize(px(115),-1),
-                        wxSP_ARROW_KEYS,lo,hi,value.get<double>(),step);
-                spin->SetDigits(integral?0:3);control=spin;
-                target[key]=[spin,integral]{return integral?Json(std::llround(spin->GetValue())):Json(spin->GetValue());};
-            }else if(value.is_string()){
-                auto* input=new wxTextCtrl(pane,wxID_ANY,wxString::FromUTF8(value.get<std::string>()),wxDefaultPosition,wxSize(px(115),-1));
-                control=input;target[key]=[input]{return Json(input->GetValue().ToStdString(wxConvUTF8));};
-            }
+            auto* control=fieldControl(pane,field,value,key,target);
             if(control)row->Add(control,0,wxALIGN_CENTER_VERTICAL);
             col->Add(row,0,wxEXPAND|wxALL,px(6));
         }
@@ -210,6 +229,12 @@ class ToolPanel final : public PlusFlyout {
     bool autoHide() const override { return true; }
     void onDismiss() override { slide.Stop(); }
 
+    wxPoint panelPosition() const
+    {
+        const int x = grid ? std::max(0, canvas->GetClientSize().x - GetSize().x) : 0;
+        return canvas->ClientToScreen(wxPoint(x, d(24)));
+    }
+
     void animate()
     {
         const double t = std::min(1., double(GetTickCount64() - started) / 160.);
@@ -217,15 +242,52 @@ class ToolPanel final : public PlusFlyout {
         const int offset = int(size.x * (1. - t) * (1. - t));
         // Slide the contents inside a clipped frame. Never move a popup
         // through a second monitor or show its shadow at full width first.
-        body->Move(-offset, 0);
+        body->Move(grid ? offset : -offset, 0);
         if (offset == 0) {
             slide.Stop();
             deferShade = false;
             restoreShape();
             return;
         }
-        auto mask = ::CreateRoundRectRgn(0, 0, size.x - offset + 1, size.y + 1, d(12), d(12));
+        const int left = grid ? offset : 0;
+        auto mask = ::CreateRoundRectRgn(left, 0, left + size.x - offset + 1, size.y + 1, d(12), d(12));
         if (mask && !::SetWindowRgn((HWND)GetHandle(), mask, TRUE)) ::DeleteObject(mask);
+    }
+
+    GridfinityPage *grid = nullptr;
+
+    wxSizer *gridActions() {
+        auto *bar = new wxBoxSizer(wxHORIZONTAL);
+        auto add = [&](wxWindowID command, const wxString &name, const wxColour &fill, int width) {
+            auto *btn = new Button(body, name, "", 0, 0, command);
+            btn->SetFont(plusBodyFont().Bold());
+            btn->SetPaddingSize(wxSize(d(6), d(3)));
+            btn->SetMinSize(wxSize(d(width), d(28)));
+            btn->SetCornerRadius(d(7));
+            btn->SetBorderWidth(0);
+            btn->SetBackgroundColor(StateColor(std::make_pair(fill.ChangeLightness(84), int(StateColor::Pressed)),
+                                               std::make_pair(fill.ChangeLightness(115), int(StateColor::Hovered)),
+                                               std::make_pair(fill, int(StateColor::Normal))));
+            btn->SetTextColor(StateColor(wxColour(command == wxID_CANCEL ? "#FFFFFF" : "#161622")));
+            btn->Bind(wxEVT_BUTTON, [this, command](wxCommandEvent &) {
+                if (command == wxID_RESET) grid->reset();
+                else if (command == wxID_HELP)
+                    plusNotice("Select a shape at the top. Each grid cell is 42 x 42 mm. A bin height unit is 7 mm.\n\n"
+                               "Divided lets you set the number of compartments. For round pockets, set the diameter and chamfer. "
+                               "Choose Solid for a blank or Plate for a matching baseplate.\n\n"
+                               "Hover over the arrows or scroll to see mounting options. OpenSCAD is only needed for the optional Rebuilt engine.\n\n"
+                               "Make adds the model to the plate. Reset restores the default shape and sizes, keeping your OpenSCAD paths. "
+                               "Cancel discards these edits.", "Gridfinity Help", wxOK, this);
+                else finish(command);
+            });
+            bar->Add(btn, 0, wxLEFT | wxRIGHT, d(3));
+        };
+        add(wxID_RESET, "Reset", wxColour("#74B5FF"), 61);
+        add(wxID_HELP, "Help", wxColour("#FFD267"), 56);
+        bar->AddStretchSpacer();
+        add(wxID_OK, "Make", wxColour("#FF995E"), 74);
+        add(wxID_CANCEL, "Cancel", wxColour("#C83650"), 71);
+        return bar;
     }
 
     void finish(int command)
@@ -252,7 +314,13 @@ public:
 
     bool open(Entry& entry)
     {
-        auto* page = makePage(body, entry, readers);
+        if (entry.gridfinity()) {
+            auto saved = PluginManager::instance().get_config().get_config(entry.id);
+            if (saved && GridfinityPage::supported(entry, saved->config))
+                grid = new GridfinityPage(body, entry, readers, saved->config);
+        }
+        wxWindow *page = grid;
+        if (!page) page = makePage(body, entry, readers);
         if (!page) return false;
         auto* layout = new wxBoxSizer(wxVERTICAL);
         auto* title = new wxStaticText(body, wxID_ANY, entry.label.Upper(), wxDefaultPosition, wxDefaultSize,
@@ -262,14 +330,16 @@ public:
         title->SetBackgroundColour(wxColour(plusSectionBarColor));
         title->SetMinSize(wxSize(-1, d(28)));
         layout->Add(title, 0, wxEXPAND | wxALL, d(6));
+        if (grid) page->SetMinSize(wxSize(1, 1));
         layout->Add(page, 1, wxEXPAND | wxLEFT | wxRIGHT, d(5));
-        layout->Add(actions(body, _L("Make"), [this](int choice) { finish(choice); }), 0, wxEXPAND | wxALL, d(3));
+        auto *footer = grid ? gridActions() : actions(body, _L("Make"), [this](int choice) { finish(choice); });
+        layout->Add(footer, 0, wxEXPAND | wxALL, d(grid ? 6 : 3));
         body->SetSizer(layout);
         deferShade = true;
         resize();
         started = GetTickCount64();
         animate();
-        attach(canvas.get(), canvas->ClientToScreen(wxPoint(0, d(24))));
+        attach(canvas.get(), panelPosition());
         Bind(wxEVT_TIMER, [this](wxTimerEvent&) { if (!closing) animate(); }, slide.GetId());
         slide.Start(15);
         return true;
@@ -279,13 +349,20 @@ public:
     {
         if (!canvas || canvas->IsBeingDeleted() || !canvas->IsShownOnScreen()) { dismiss(); return; }
         const auto area = canvas->GetClientSize();
-        const wxSize size(std::min(d(350), std::max(1, area.x)), std::min(d(650), std::max(1, area.y - d(36))));
+        const wxSize size(std::min(d(grid ? 372 : 350), std::max(1, area.x)),
+                          std::min(d(grid ? 540 : 650), std::max(1, area.y - d(36))));
         if (size != GetClientSize()) {
             SetClientSize(size);
             body->SetSize(size);
             body->Layout();
         }
-        if (IsShown()) follow();
+        if (!IsShown()) return;
+        if (!grid) { follow(); return; }
+        // The right edge moves when the canvas width changes.
+        auto *root = dynamic_cast<wxTopLevelWindow *>(wxGetTopLevelParent(GetParent()));
+        if (root && (root->IsIconized() || !root->IsShown())) { dismiss(); return; }
+        const auto position = panelPosition();
+        if (position != GetPosition()) placeAt(position);
     }
 };
 }

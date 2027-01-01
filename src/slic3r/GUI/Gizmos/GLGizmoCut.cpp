@@ -9,6 +9,9 @@
 #include "nanosvg/nanosvg.h"
 #include "nanosvg/nanosvgrast.h"
 #include "libslic3r/MeshBoolean.hpp"
+#include "libslic3r/PlusSurfaceSplit.hpp"
+#include <atomic>
+#include <future>
 #include "slic3r/GUI/SyntheticInput.hpp"
 #include "slic3r/GUI/GLCanvas3D.hpp"
 #include "slic3r/GUI/GUI_Colors.hpp"
@@ -29,6 +32,7 @@
 #include "libslic3r/libslic3r.h"
 #include <string>
 #include "slic3r/GUI/GLModel.hpp"
+#include "slic3r/GUI/OpenGLManager.hpp"
 #include "libslic3r/Point.hpp"
 #include <utility>
 #include "slic3r/GUI/Gizmos/GLGizmoBase.hpp"
@@ -131,7 +135,7 @@ struct PlusShapeCut {
         auto& sel=canvas.get_selection();
         int i=sel.get_object_idx();
         auto& objects=wxGetApp().plater()->model().objects;
-        if(!supportedShape()||i<0||size_t(i)>=objects.size()){canvas.toggle_model_objects_visibility(true);return;}
+        if((!supportedShape()&&!PlusToolPanel::splitActive)||i<0||size_t(i)>=objects.size()){canvas.toggle_model_objects_visibility(true);return;}
         canvas.toggle_model_objects_visibility(false);
         canvas.toggle_model_objects_visibility(true,objects[i],sel.get_instance_idx());
     }
@@ -260,11 +264,12 @@ struct PlusShapeCut {
         }
         if(fixedMode||projection){
         ImGui::SetNextItemWidth(-1);
-        if(ImGui::Combo("##depthMode",&depthMode,"Through All\0Limited Depth\0")){lastRays.clear();pins.clear();areaEnabled=false;}
+        if(ImGui::Combo("##depthMode",&depthMode,"Through All\0Limited Depth\0")){lastRays.clear();pins.clear();areaEnabled=false;canvas.set_as_dirty();}
         if(limited()){
             ImGui::TextDisabled(onFace()?"From picked surface":"From front of model");
-            plusToolSlider("Start offset",&startOffset,-200.f,200.f,"%.2f mm",ImGuiSliderFlags_AlwaysClamp);
-            plusToolSlider("Cut depth",&cutDepth,.01f,500.f,"%.2f mm",ImGuiSliderFlags_AlwaysClamp);
+            bool depthChanged=plusToolSlider("Start offset",&startOffset,-200.f,200.f,"%.2f mm",ImGuiSliderFlags_AlwaysClamp);
+            depthChanged|=plusToolSlider("Cut depth",&cutDepth,.01f,500.f,"%.2f mm",ImGuiSliderFlags_AlwaysClamp);
+            if(depthChanged)canvas.set_as_dirty();
         }
         }
         if(!points.empty()&&projection){
@@ -663,9 +668,10 @@ struct PlusShapeCut {
         else if(selectedPin>=0)pins[selectedPin]=pin;
         warning.clear();return true;
     }
-    void endPreview(GLCanvas3D& canvas){
+    void endPreview(GLCanvas3D& canvas, bool closing=false){
         if(cutView)wxGetApp().plater()->get_camera()=*cutView;
-        canvas.toggle_model_objects_visibility(true);
+        if(PlusToolPanel::splitActive && !closing) showCutTarget(canvas);
+        else canvas.toggle_model_objects_visibility(true);
         cutView.reset();for(int k:{0,1}){bodies[k].reset();outlines[k].reset();cuts[k].reset();pickers[k].reset();}axes.clear();movingPin=false;addPin=false;
         canvas.set_as_dirty();canvas.request_extra_frame();
     }
@@ -1234,11 +1240,9 @@ struct PlusShapeCut {
             }
         }
         if(its_num_open_edges(skin)||its_volume(skin)<=1e-6)return {};
-        TriangleMesh tool(std::move(skin)),part=body;
+        TriangleMesh tool(std::move(skin));
         if(MeshBoolean::cgal::does_self_intersect(tool))return {};
-        MeshBoolean::cgal::intersect(part,tool);
-        MeshBoolean::cgal::minus(body,tool);
-        return part;
+        return MeshBoolean::cgal::split_surface(body,tool);
     }
     float radius=2.f;
     int slot=-1;
@@ -1343,90 +1347,219 @@ struct PlusShapeCut {
         piece.invalidate_bounding_box();
         piece.ensure_on_bed();
     }
+    // A flat painted face has no volume when closed with a coplanar cap.
+    // Extrude the exact painted triangles inward, preserving holes in the mask.
+    float flatPaintDepth = .6f;
+    static TriangleMesh splitFlatPaint(TriangleMesh& body, const indexed_triangle_set& face,
+                                       const Vec3d& outward, const Transform3d& world, double depth)
+    {
+        const auto adjacent = its_face_neighbors(face);
+        const int n = int(face.vertices.size());
+        const Vec3d step = world.linear().inverse() * outward;
+        indexed_triangle_set tool;
+        tool.vertices.reserve(2 * n);
+        for (double offset : { .01, -depth })
+            for (const auto& p : face.vertices)
+                tool.vertices.emplace_back((p.cast<double>() + step * offset).cast<float>());
+        for (size_t i = 0; i < face.indices.size(); ++i) {
+            const auto& f = face.indices[i];
+            tool.indices.push_back(f);
+            tool.indices.emplace_back(n+f[2], n+f[1], n+f[0]);
+            for (int j = 0; j < 3; ++j) if (adjacent[i][j] < 0) {
+                const int a = f[j], b = f[(j+1)%3];
+                tool.indices.emplace_back(b, a, n+a);
+                tool.indices.emplace_back(b, n+a, n+b);
+            }
+        }
+        if (its_num_open_edges(tool) || its_volume(tool) <= 1.e-6) return {};
+        TriangleMesh cutter(std::move(tool));
+        if (MeshBoolean::cgal::does_self_intersect(cutter)) return {};
+        return MeshBoolean::cgal::split_surface(body, cutter);
+    }
+
+    struct SplitPiece {
+        TriangleMesh insert;
+        Vec3d axis = Vec3d::Zero();
+    };
+    static std::string cutColor(TriangleMesh& base, const indexed_triangle_set& region, SplitPiece& out,
+                                const Transform3d& world, const PlusArea::SplitSurface* connector,
+                                double flat_depth, const std::atomic<bool>& cancel)
+    {
+        auto islands = its_split(region);
+        if (islands.empty()) return "No painted faces found.";
+        if (islands.size() > 64) return "More than 64 separate regions. Split a smaller selection.";
+        double largest_area = 0.;
+        const bool mirrored = world.linear().determinant() < 0;
+        for (auto& piece : islands) {
+            if (cancel.load()) return "Auto Split cancelled.";
+            Vec3d axis = Vec3d::Zero();
+            double total = 0.;
+            auto point = [&](int i) -> Vec3d { return world * piece.vertices[i].cast<double>(); };
+            for (const auto& f : piece.indices) {
+                const Vec3d a = point(f[0]), n = (point(f[1])-a).cross(point(f[2])-a);
+                axis += n;
+                total += n.norm();
+            }
+            if (total < 1.e-6 || axis.norm() < .08 * total)
+                return "This region wraps around the model. Select a smaller area facing one direction.";
+            axis.normalize();
+            if (mirrored) axis = -axis;
+            if (total > largest_area) { largest_area = total; out.axis = axis; }
+            const Vec3d origin = point(piece.indices.front()[0]);
+            const bool flat = !connector && flat_depth > 0. && std::all_of(piece.vertices.begin(),piece.vertices.end(),
+                [&](const auto& v) { return std::abs(axis.dot(world * v.template cast<double>() - origin)) < 1.e-5; });
+            TriangleMesh cut;
+            if (connector) cut = connector->extract(base, std::move(piece), world);
+            else if (flat) cut = splitFlatPaint(base, piece, axis, world, flat_depth);
+            else cut = separateSkin(base, std::move(piece));
+            if (base.empty() || cut.empty()) {
+                if (connector) return "No valid split. Reduce inset depth or clearance.";
+                if (flat) return "No valid split. Reduce the flat paint depth.";
+                return "Select a protrusion with one closed border or enable Connectors.";
+            }
+            if (its_num_open_edges(cut.its) || its_num_open_edges(base.its) ||
+                its_volume(cut.its) <= 0. || its_volume(base.its) <= 0.)
+                return "Open cut. Try a different region.";
+            its_merge(out.insert.its,cut.its);
+        }
+        return {};
+    }
     bool separate(GLCanvas3D& canvas,bool all=false){
         auto* pl=wxGetApp().plater();
         int id=canvas.get_selection().get_object_idx();
         if(id<0 || size_t(id)>=pl->model().objects.size() || (!all && patch.indices.empty()))return false;
         auto* obj=pathBody(pl->model().objects[id]);
-        if(!obj||obj->volumes.size()!=1 || obj->instances.size()!=1 || (!obj->is_cut() && !obj->cut_connectors.empty()))return false;
+        if(!obj||obj->volumes.size()!=1 || obj->instances.size()!=1 || (!obj->is_cut() && !obj->cut_connectors.empty())){
+            warning="Use one part and one instance without pending connectors.";return false;
+        }
         auto* vol=obj->volumes.front();
         if(vol->is_texture_displacement_painted() || vol->has_texture_uv() || !vol->is_model_part()){
             warning="Use one model part without UV or displacement textures.";return false;
         }
+        if (all && (asParts || !keep[0] || !keep[1])) {
+            warning = "Select Objects and keep both pieces for Auto Split."; return false;
+        }
+        warning.clear();
         wxBusyCursor busy;
         Model results;
-        try{
-            auto original=vol->mesh();
-            if(its_num_open_edges(original.its) || MeshBoolean::cgal::does_self_intersect(original)){
-                warning="Repair the mesh before splitting.";return false;
-            }
-            auto saved=vol->save_painting();
-            
-            TriangleMesh base=original;
-            std::vector<int> targets=all?slots:std::vector<int>{slot};
-            int bodyColor=0;
-            if(all && !paint.empty() && paint.front().indices.empty() && !targets.empty()){
-                auto areaOf=[](const indexed_triangle_set& m){
-                    double total=0.;
-                    for(const auto& f:m.indices)total+=(m.vertices[f[1]]-m.vertices[f[0]]).cross(m.vertices[f[2]]-m.vertices[f[0]]).norm();
-                    return total;
-                };
-                auto largest=std::max_element(targets.begin(),targets.end(),[&](int a,int b){return areaOf(paint[a])<areaOf(paint[b]);});
-                bodyColor=*largest;targets.erase(largest);
-            }
-            if(targets.empty()){warning="Paint at least two colors.";return false;}
-            Vec3d bodyAxis=Vec3d::Zero();
-            for(int color:targets){
-            TriangleMesh insert;
-            auto islands=its_split(all?paint.at(color):patch);
-            // Use the largest selected surface as the reference when separate
-            // islands have different normals. Body and insert face opposite ways.
-            Vec3d cut_axis=Vec3d::Zero();
-            double largest_area=0.;
-            if(islands.empty() || islands.size()>64){warning="Select a smaller region.";return false;}
-            for(auto& piece:islands){
-                Vec3d axis=Vec3d::Zero();double total=0;
-                auto world=[&](int i)->Vec3d{return pathMatrix*piece.vertices[i].cast<double>();};
-                for(auto& f:piece.indices){
-                    Vec3d a=world(f[0]),b=world(f[1]),c=world(f[2]),n=(b-a).cross(c-a);
-                    axis+=n;total+=n.norm();
+        int workingColor = 0;
+        try {
+            // The dialog can process paint events. Only the worker touches the
+            // temporary geometry, and it never accesses the live model or GUI.
+            const auto source = vol->get_mesh_shared_ptr();
+            const auto stamp = vol->mmu_segmentation_facets.timestamp();
+            const auto session = pathRay;
+            const auto transform = pathMatrix;
+            const auto connector = splitSurface;
+            const bool useConnectors = splitConnectors;
+            const double flatDepth = all ? flatPaintDepth : 0.;
+            auto current = [&] {
+                return !all || (wxGetApp().plater() == pl && pl->canvas3D() == &canvas &&
+                    PlusToolPanel::splitActive && mode == 7 && pathRay == session &&
+                    canvas.get_selection().get_object_idx() == id && size_t(id) < pl->model().objects.size() &&
+                    pl->model().objects[id] == obj && obj->volumes.size() == 1 && obj->volumes.front() == vol &&
+                    vol->get_mesh_shared_ptr() == source && vol->mmu_segmentation_facets.timestamp() == stamp &&
+                    obj->instances.size() == 1 &&
+                    (obj->instances.front()->get_matrix()*vol->get_matrix()).matrix().isApprox(transform.matrix()));
+            };
+            std::vector<int> targets = all ? slots : std::vector<int>{slot};
+            int bodyColor = 0;
+            if (all && !paint.empty() && paint.front().indices.empty() && !targets.empty()) {
+                auto largest = targets.begin();
+                double maxArea = -1.;
+                for (auto it = targets.begin(); it != targets.end(); ++it) {
+                    const auto& mesh = paint.at(*it);
+                    double area = 0.;
+                    for (const auto& f : mesh.indices)
+                        area += (mesh.vertices[f[1]]-mesh.vertices[f[0]]).cross(mesh.vertices[f[2]]-mesh.vertices[f[0]]).norm();
+                    if (area > maxArea) { maxArea = area; largest = it; }
                 }
-                if(total<1.e-6 || axis.norm()<.08*total){warning="Pick a region facing one direction.";return false;}
-                axis.normalize();
-                if(pathMatrix.linear().determinant()<0)axis=-axis;
-                if(total>largest_area){largest_area=total;cut_axis=axis;}
-                auto cut=splitConnectors ? splitSurface.extract(base,piece,pathMatrix) : separateSkin(base,piece);
-                if(base.empty() || cut.empty()){warning=splitConnectors?"No valid split. Reduce depth.":"Select a protrusion with one closed border or enable Connectors.";return false;}
-                if(its_num_open_edges(cut.its) || its_num_open_edges(base.its) || its_volume(cut.its)<=0 || its_volume(base.its)<=0){
-                    warning="Open cut. Try a different region.";return false;
+                bodyColor = *largest;
+                targets.erase(largest);
+            }
+            if (targets.empty()) { warning = "Paint at least two colors."; return false; }
+            std::atomic<bool> cancel{false};
+            std::unique_ptr<ProgressDialog> progress;
+            if (all)
+                progress = std::make_unique<ProgressDialog>("Auto Split by Color", "Checking the painted model...", 100,
+                    find_toplevel_parent(pl), wxPD_APP_MODAL | wxPD_AUTO_HIDE | wxPD_CAN_ABORT, true);
+            auto calculate = [&](const wxString& message, auto operation) {
+                if (!progress) return operation();
+                if (!progress->Pulse(message) || !current()) { warning = "Auto Split cancelled."; return false; }
+                auto work = std::async(std::launch::async, std::move(operation));
+                while (work.wait_for(std::chrono::milliseconds(80)) != std::future_status::ready) {
+                    if (!progress->Pulse(message) || !current()) cancel.store(true);
                 }
-                its_merge(insert.its,cut.its);
+                const bool valid = work.get();
+                if (cancel.load() || !current()) { warning = "Auto Split cancelled."; return false; }
+                return valid;
+            };
+            TriangleMesh base;
+            if (!calculate("Checking the painted model...", [&] {
+                if (its_num_open_edges(source->its) || MeshBoolean::cgal::does_self_intersect(*source)) return false;
+                base = *source;
+                return true;
+            })) {
+                if (warning.empty()) warning = "Repair the mesh before splitting.";
+                return false;
             }
-            for(int k:{0,1}){
-                if(all && !k)continue;
-                if(!all && !keep[k] && !asParts)continue;
-                auto* piece=(asParts && k)?results.objects.front():results.add_object(*obj);
-                auto* v=(asParts && k)?piece->add_volume(*vol):piece->volumes.front();
-                v->reset_extra_facets();v->set_mesh(k?std::move(insert):std::move(base));v->calculate_convex_hull();
-                if(saved && (!k || wxGetApp().app_config->get_bool("keep_painting")))v->restore_painting(saved);
-                if(k && color>0)v->config.set_key_value("extruder",new ConfigOptionInt(color));
-                if(all)v->mmu_segmentation_facets.reset();
-                v->name=k?"Insert":"Body";piece->invalidate_bounding_box();
-                if(!asParts)piece->name+=all?(" - Color "+std::to_string(color)):(k?" - Insert":" - Body");
-                if(!asParts && (place[k] || flip[k] || showCuts))
-                    orient_result(*piece, k, cut_axis * (k ? -1. : 1.));
-            }
-            if(bodyAxis.isZero())bodyAxis=cut_axis;
+            // Each automatic insert has a single extruder. Remapping MMU paint
+            // only to discard it afterwards is particularly costly on dense meshes.
+            const bool keepPaint = wxGetApp().app_config->get_bool("keep_painting");
+            const bool otherPaint = vol->is_fdm_support_painted() || vol->is_seam_painted() ||
+                vol->is_fuzzy_skin_painted() || !vol->painted_modifier_facets.empty();
+            auto saved = (!all || (keepPaint && otherPaint)) ? vol->save_painting() : std::nullopt;
+            if (all && saved) saved->mmu = {};
+            Vec3d bodyAxis = Vec3d::Zero();
+            for (size_t i = 0; i < targets.size(); ++i) {
+                const int color = targets[i];
+                workingColor = color;
+                SplitPiece result;
+                std::string error;
+                const wxString message = wxString::Format("Splitting filament %d  (%d of %d)",color,int(i+1),int(targets.size()));
+                if (!calculate(message, [&, region = all ? paint.at(color) : patch] {
+                    error = cutColor(base, region, result, transform, useConnectors ? &connector : nullptr, flatDepth, cancel);
+                    return error.empty();
+                })) {
+                    if (warning.empty()) warning = (all ? "Filament " + std::to_string(color) + " - " : std::string()) + error;
+                    return false;
+                }
+                auto& insert = result.insert;
+                const Vec3d& cut_axis = result.axis;
+                for(int k:{0,1}){
+                    if(all && !k)continue;
+                    if(!all && !keep[k] && !asParts)continue;
+                    auto* piece=(asParts && k)?results.objects.front():results.add_object(*obj);
+                    auto* v=(asParts && k)?piece->add_volume(*vol):piece->volumes.front();
+                    v->reset_extra_facets();v->set_mesh(k?std::move(insert):std::move(base));v->calculate_convex_hull();
+                    if(saved && (!k || keepPaint))v->restore_painting(saved);
+                    if(k && color>0)v->config.set_key_value("extruder",new ConfigOptionInt(color));
+                    v->name=k?"Insert":"Body";piece->invalidate_bounding_box();
+                    if(!asParts)piece->name+=all?(" - Color "+std::to_string(color)):(k?" - Insert":" - Body");
+                    if(!asParts && (place[k] || flip[k] || showCuts))
+                        orient_result(*piece, k, cut_axis * (k ? -1. : 1.));
+                }
+                if(bodyAxis.isZero())bodyAxis=cut_axis;
             }
             if(all){
+                if (!progress->Pulse("Preparing the separate objects...") || !current()) {
+                    warning = "Auto Split cancelled."; return false;
+                }
                 auto* piece=results.add_object(*obj);
                 auto* v=piece->volumes.front();
                 v->reset_extra_facets();v->set_mesh(std::move(base));v->calculate_convex_hull();
+                if(saved)v->restore_painting(saved);
                 if(bodyColor)v->config.set_key_value("extruder",new ConfigOptionInt(bodyColor));
                 piece->name+=" - Body";piece->invalidate_bounding_box();
                 if(place[0] || flip[0] || showCuts)orient_result(*piece,0,bodyAxis);
+                progress.reset();
+                if (!current()) { warning = "Auto Split cancelled."; return false; }
             }
-        }catch(const std::exception&){warning=splitConnectors?"Check edge offset, depth and surface curvature.":"Cannot close the selected surface.";return false;}
+        } catch(const std::exception&) {
+            warning = (all && workingColor > 0 ? "Filament " + std::to_string(workingColor) + " - " : std::string()) +
+                (splitConnectors ? "Check edge offset, depth and surface curvature." : "Cannot close the selected surface. Try a smaller region.");
+            return false;
+        }
         canvas.reset_all_gizmos();
         Plater::TakeSnapshot snapshot(pl,"Surface split");for(auto* p:results.objects)if(p->is_cut()){p->invalidate_cut();p->cut_connectors.clear();}
         pl->apply_cut_object_to_model(id,results.objects);
@@ -1530,7 +1663,7 @@ struct PlusShapeCut {
         };
         std::vector<Eigen::Vector3i> fill;
         bool good=mode==5 ? pathVisible : triangulate(fill);
-        if(good && !projected){
+        if(good && !projected && !tintShown){
             auto flags=dl->Flags;dl->Flags&=~ImDrawListFlags_AntiAliasedFill;
             for(auto& t:fill)dl->AddTriangleFilled(xy(points[t[0]]),xy(points[t[1]]),xy(points[t[2]]),IM_COL32(255,136,54,76));
             dl->Flags=flags;
@@ -1690,6 +1823,9 @@ struct PlusShapeCut {
     }
     struct TintPreview {
         std::unique_ptr<GLModel> parts[2];
+        std::unique_ptr<GLModel> source, cutter;
+        bool stencil=false;
+        int width=0, height=0;
         std::vector<Vec2d> outline;
         Transform3d pose=Transform3d::Identity();
         Matrix4d project=Matrix4d::Identity();
@@ -1700,27 +1836,38 @@ struct PlusShapeCut {
         std::future<Pair> work;
         unsigned generation=0,running=0;
     };
-    void updateTint(GLCanvas3D& canvas,TintPreview& tint){
+    bool tintShown = false;
+    bool updateTint(GLCanvas3D& canvas,TintPreview& tint){
         auto* pl=wxGetApp().plater();
         int id=canvas.get_selection().get_object_idx();
-        if(id<0||size_t(id)>=pl->model().objects.size())return;
+        if(id<0||size_t(id)>=pl->model().objects.size())return false;
         auto obj=pl->model().objects[id];
-        if(obj->instances.size()!=1||obj->volumes.size()!=1)return;
+        if(obj->instances.size()!=1||obj->volumes.size()!=1)return false;
         auto vol=obj->volumes.front();
-        auto pose=obj->instances.front()->get_matrix()*vol->get_matrix();
+        const Transform3d pose=obj->instances.front()->get_matrix()*vol->get_matrix();
         const auto& cam=cutCamera();
-        Matrix4d matrix=cam.get_projection_matrix().matrix()*cam.get_view_matrix().matrix();
-        double ref=onFace()&&faceOrigin?cam.get_dir_forward().dot(*faceOrigin):0;
-        if(tint.original.lock()!=vol->get_mesh_shared_ptr()||tint.outline!=points||tint.start!=startOffset||
-           tint.depth!=cutDepth||tint.reference!=ref||tint.limited!=limited()||
-           !tint.pose.matrix().isApprox(pose.matrix())||!matrix.isApprox(tint.project)){
+        const Matrix4d matrix=cam.get_projection_matrix().matrix()*cam.get_view_matrix().matrix();
+        const double ref=onFace()&&faceOrigin?cam.get_dir_forward().dot(*faceOrigin):0;
+        const bool stencil=OpenGLManager::stencil_bits()>0;
+        const bool sourceChanged=tint.original.lock()!=vol->get_mesh_shared_ptr();
+        const auto& vp=cam.get_viewport();
+        if(sourceChanged || tint.stencil!=stencil || tint.outline!=points || tint.start!=startOffset ||
+           tint.depth!=cutDepth || tint.reference!=ref || tint.limited!=limited() ||
+           tint.width!=vp[2] || tint.height!=vp[3] ||
+           !tint.pose.matrix().isApprox(pose.matrix()) || !matrix.isApprox(tint.project)){
             ++tint.generation;
+            if(sourceChanged) tint.source.reset();
+            tint.cutter.reset();
             tint.parts[0].reset();tint.parts[1].reset();
+            tint.stencil=stencil;tint.width=vp[2];tint.height=vp[3];
             tint.original=vol->get_mesh_shared_ptr();tint.pose=pose;tint.project=matrix;tint.outline=points;
             tint.start=startOffset;tint.depth=cutDepth;tint.reference=ref;tint.limited=limited();
         }
-        if(tint.work.valid()){
-            if(tint.work.wait_for(std::chrono::milliseconds(0))!=std::future_status::ready){canvas.request_extra_frame();return;}
+        // Only framebuffers without a stencil attachment need mesh booleans.
+        if(!stencil && tint.work.valid()){
+            if(tint.work.wait_for(std::chrono::milliseconds(0))!=std::future_status::ready){
+                canvas.request_extra_frame();return false;
+            }
             auto pieces=tint.work.get();
             if(tint.running==tint.generation&&!pieces[0].empty()&&!pieces[1].empty()){
                 for(int k:{0,1}){
@@ -1729,13 +1876,17 @@ struct PlusShapeCut {
                 }
             }
         }
-        if(tint.running!=tint.generation&&!ImGui::GetIO().MouseDown[0]){
+        if(tint.running!=tint.generation){
+            if(!stencil && ImGui::GetIO().MouseDown[0]){
+                canvas.request_extra_frame();return false;
+            }
             tint.running=tint.generation;
             auto prior=warning;
             apply(canvas,false,&tint);
             warning=prior;
-            canvas.request_extra_frame();
+            if(!stencil)canvas.request_extra_frame();
         }
+        return stencil ? tint.cutter && tint.source : tint.parts[0] && tint.parts[1];
     }
     bool apply(GLCanvas3D& canvas,bool preview=false,TintPreview* tint=nullptr) {
         auto* pl=wxGetApp().plater();
@@ -1781,15 +1932,23 @@ struct PlusShapeCut {
         }
         }
         if(!(ringAxis>=0&&localDisc)&&its_volume(its)<0)its_flip_triangles(its);
+        if(tint && tint->stencil) {
+            if (!tint->source) {
+                tint->source=std::make_unique<GLModel>();
+                tint->source->init_from(vol->mesh());
+            }
+            tint->cutter=std::make_unique<GLModel>();
+            tint->cutter->init_from(its);
+            return true;
+        }
         if(tint){
             tint->work=std::async(std::launch::async,[source=vol->get_mesh_shared_ptr(),tool=std::move(its)]()mutable->TintPreview::Pair{
                 try{
                     TriangleMesh cutter(std::move(tool));
                     if(its_num_open_edges(source->its)||MeshBoolean::cgal::does_self_intersect(*source)||
                        MeshBoolean::cgal::does_self_intersect(cutter))return {};
-                    TintPreview::Pair out{*source,*source};
-                    MeshBoolean::cgal::minus(out[0],cutter);
-                    MeshBoolean::cgal::intersect(out[1],cutter);
+                    TintPreview::Pair out{*source,TriangleMesh{}};
+                    out[1]=MeshBoolean::cgal::split_surface(out[0],cutter);
                     return out;
                 }catch(...){return {};}
             });
@@ -3556,7 +3715,7 @@ void GLGizmoCut3D::apply_color_clip_plane_colors()
 
 void GLGizmoCut3D::on_set_state()
 {
-    if(plusShape.cutView)plusShape.endPreview(m_parent);
+    if(plusShape.cutView)plusShape.endPreview(m_parent, true);
     PlusStamp::off(&plusShape);plusShape=PlusShapeCut{};
     PlusToolPanel::splitActive=m_state==On && PlusToolPanel::splitRequested;
     if (m_state == On) {
@@ -4472,16 +4631,51 @@ void GLGizmoCut3D::on_render()
     if(plusShape.mode){
         auto& sh=plusShape;
 
-        if(sh.supportedShape()&&sh.projection&&!sh.cutView&&!sh.addPin&&sh.points.size()>=3){
+        sh.tintShown = false;
+        if(sh.supportedShape() && !sh.cutView && !sh.addPin && sh.points.size()>=3){
             static thread_local PlusShapeCut::TintPreview tint;
-            sh.updateTint(m_parent,tint);
-            if(tint.parts[0]&&tint.parts[1]){
-                glPushAttrib(GL_ENABLE_BIT|GL_POLYGON_BIT|GL_DEPTH_BUFFER_BIT);
-                glEnable(GL_DEPTH_TEST);glEnable(GL_POLYGON_OFFSET_FILL);glPolygonOffset(-2,-2);
-                auto view=wxGetApp().plater()->get_camera().get_view_matrix();
-                render_model(*tint.parts[0],upper_part_color(),view);
-                render_model(*tint.parts[1],lower_part_color(),view);
+            if (sh.updateTint(m_parent,tint)) {
+                const auto view = wxGetApp().plater()->get_camera().get_view_matrix();
+                glPushAttrib(GL_ENABLE_BIT | GL_POLYGON_BIT | GL_DEPTH_BUFFER_BIT |
+                             GL_COLOR_BUFFER_BIT | GL_STENCIL_BUFFER_BIT);
+                glEnable(GL_DEPTH_TEST);
+                glDepthFunc(GL_LEQUAL);
+                glDepthMask(GL_TRUE);
+                glDisable(GL_BLEND);
+                glDisable(GL_STENCIL_TEST);
+                glEnable(GL_POLYGON_OFFSET_FILL);
+                glPolygonOffset(tint.stencil ? -.02f : -2.f, tint.stencil ? -8.f : -2.f);
+                if (tint.stencil) {
+                    const Transform3d pose = view * tint.pose;
+                    glDisable(GL_CULL_FACE);
+                    render_model(*tint.source,upper_part_color(),pose);
+
+                    // Each visible point is inside the cutter if an odd number of
+                    // cutter walls lie behind it. Leave both selection bits intact.
+                    constexpr GLuint inside = 0x01;
+                    glDisable(GL_POLYGON_OFFSET_FILL);
+                    glColorMask(GL_FALSE,GL_FALSE,GL_FALSE,GL_FALSE);
+                    glDepthMask(GL_FALSE);
+                    glEnable(GL_STENCIL_TEST);
+                    glStencilMask(inside);
+                    glClearStencil(0);
+                    glClear(GL_STENCIL_BUFFER_BIT);
+                    glStencilFunc(GL_ALWAYS,0,inside);
+                    glStencilOp(GL_KEEP,GL_INVERT,GL_KEEP);
+                    render_model(*tint.cutter,lower_part_color(),pose);
+
+                    glColorMask(GL_TRUE,GL_TRUE,GL_TRUE,GL_TRUE);
+                    glEnable(GL_POLYGON_OFFSET_FILL);
+                    glStencilFunc(GL_EQUAL,inside,inside);
+                    glStencilOp(GL_KEEP,GL_KEEP,GL_KEEP);
+                    render_model(*tint.source,lower_part_color(),pose);
+                    glClear(GL_STENCIL_BUFFER_BIT);
+                } else {
+                    render_model(*tint.parts[0],upper_part_color(),view);
+                    render_model(*tint.parts[1],lower_part_color(),view);
+                }
                 glPopAttrib();
+                sh.tintShown = true;
             }
         }
         if(sh.mode>=7 && sh.patchModel && !sh.cutView){
@@ -5744,11 +5938,28 @@ void GLGizmoCut3D::on_render_input_window(float x, float y, float bottom_limit)
                 shape.detectBox(vol->mesh().its);
 
                     if(shape.mode==7||shape.mode==8){
-                        vol->mmu_segmentation_facets.get_facets(*vol,shape.paint);
-                        if(!shape.paint.empty())shape.paint[0]=vol->mmu_segmentation_facets.get_facets_strict(*vol,EnforcerBlockerType(0));
-                        for(int k=1;k<int(shape.paint.size());++k)if(!shape.paint[k].indices.empty()){
-                            shape.paint[k]=vol->mmu_segmentation_facets.get_facets_strict(*vol,EnforcerBlockerType(k));
-                            shape.slots.push_back(k);
+                        // Decode the subdivision tree once. Read the actual leaves, including
+                        // unpainted faces, even if an imported file has no used_states cache.
+                        struct SplitPalette : TriangleSelector {
+                            using TriangleSelector::TriangleSelector;
+                            auto used() const {
+                                std::array<bool, size_t(EnforcerBlockerType::ExtruderMax)+1> states{};
+                                for(const auto& f : m_triangles)
+                                    if(f.valid() && !f.is_split() && size_t(f.get_state()) < states.size())
+                                        states[size_t(f.get_state())] = true;
+                                return states;
+                            }
+                        } palette(vol->mesh());
+                        palette.deserialize(vol->mmu_segmentation_facets.get_data(),false);
+                        const auto used = palette.used();
+                        shape.slots.clear();
+                        shape.paint.clear();
+                        shape.paint.resize(used.size());
+                        for(size_t k=0;k<used.size();++k)if(used[k]){
+                            auto& mesh=shape.paint[k];
+                            mesh=palette.get_facets_strict(EnforcerBlockerType(k));
+                            its_compactify_vertices(mesh);
+                            if(k && !mesh.indices.empty())shape.slots.push_back(int(k));
                         }
                     }
                 }
@@ -5882,13 +6093,47 @@ void GLGizmoCut3D::on_render_input_window(float x, float y, float bottom_limit)
                 if(!shape.warning.empty())ImGui::TextWrapped("%s",shape.warning.c_str());
                 shape.draw();
                 if(shape.mode==7){
-                    m_imgui->disabled_begin(shape.slots.empty() || shape.asParts || !shape.keep[0] || !shape.keep[1]);
+                    if (!shape.splitConnectors) {
+                        plusToolSlider("Flat paint depth",&shape.flatPaintDepth,.1f,5.f,"%.2f mm",ImGuiSliderFlags_AlwaysClamp);
+                        if(ImGui::IsItemHovered())ImGui::SetTooltip("Auto Split cuts flat painted areas this far into the model. Use less than the wall thickness.");
+                    }
+                    const bool blocked = shape.slots.empty() || shape.asParts || !shape.keep[0] || !shape.keep[1];
+                    ImGui::TextWrapped("%s", blocked ? (shape.slots.empty() ? "Paint the model before Auto Split." :
+                        "Choose Objects and keep both pieces to use Auto Split.") :
+                        "Auto Split can take a while on detailed or heavily painted models.");
+                    m_imgui->disabled_begin(blocked);
                     GLGizmoUtils::push_orca_button_style();
                     ImGui::PushStyleVar(ImGuiStyleVar_FrameRounding,7.f*m_parent.get_scale());
                     bool autoCut=ImGui::Button("Auto Split",ImVec2(-1,0));
                     ImGui::PopStyleVar();GLGizmoUtils::pop_orca_button_style();
                     m_imgui->disabled_end();
-                    if(autoCut && !shape.slots.empty()){GizmoImguiEnd();ImGuiWrapper::pop_toolbar_style();shape.separate(m_parent,true);return;}
+                    if(autoCut && !blocked){
+                        // Render and close this ImGui frame before the progress dialog
+                        // starts pumping native events. Ignore a stale tool session.
+                        auto session = shape.pathRay;
+                        auto mesh = vol->get_mesh_shared_ptr();
+                        auto stamp = vol->mmu_segmentation_facets.timestamp();
+                        auto* owner = &m_parent;
+                        const int index = m_parent.get_selection().get_object_idx();
+                        wxGetApp().CallAfter([session,mesh,stamp,owner,index] {
+                            auto* pl = wxGetApp().plater();
+                            if (!pl || pl->canvas3D() != owner || !PlusToolPanel::splitActive ||
+                                plusShape.mode != 7 || plusShape.pathRay != session ||
+                                index < 0 || size_t(index) >= pl->model().objects.size() ||
+                                owner->get_selection().get_object_idx() != index) return;
+                            auto* obj = pl->model().objects[index];
+                            if (obj->volumes.size()!=1 || obj->volumes.front()->get_mesh_shared_ptr()!=mesh ||
+                                obj->volumes.front()->mmu_segmentation_facets.timestamp()!=stamp) return;
+                            if (!plusShape.separate(*owner,true) && plusShape.pathRay == session) {
+                                owner->set_as_dirty();
+                                owner->request_extra_frame();
+                                if (plusShape.warning != "Auto Split cancelled.")
+                                    plusNotice(wxString::FromUTF8(plusShape.warning.c_str()) +
+                                        "\n\nThe original model is unchanged.", "Auto Split by Color", wxOK | wxICON_WARNING, pl);
+                            }
+                        });
+                        GizmoImguiEnd();ImGuiWrapper::pop_toolbar_style();return;
+                    }
                 }
                 auto action=render_actions(ready,[&]{
                     shape.colors.clear();shape.brush.reset();shape.patch={};shape.patchModel.reset();shape.warning.clear();
@@ -6985,7 +7230,9 @@ void GLGizmoCut3D::data_changed(bool is_serializing)
         auto* obj=info?info->model_object():nullptr;
         if(!obj)return;
         if(plusShape.mode==7&&!obj->is_mm_painted())plusShape.mode=5;
-        if(!plusShape.cutView)m_parent.toggle_model_objects_visibility(true);
+        // InstancesHider already isolated the selected instance. The connector
+        // preview draws its own halves in place of that instance.
+        if(plusShape.cutView)m_parent.toggle_model_objects_visibility(false, obj);
         if(auto* oc=m_c->object_clipper())oc->set_position_by_ratio(0.,Vec3d::UnitZ());
         return;
     }
