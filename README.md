@@ -1,19 +1,35 @@
-<img src="resources/images/orca_plus_mark.svg" width="80" alt="Orca+">
+# Orca+ 1.0.0
 
-# Orca+
-
-**Made with the help of [CODEX](https://openai.com/codex/)**
+## Bambu Cloud printing requires a separate plugin
 
 > [!IMPORTANT]
-> **Highly recommended for Bambu Lab printers** — [Persano's Bamboo Network Plugin on OrcaCloud](https://cloud.orcaslicer.com/app/plugins/shared-plugins/5d35283e-0378-474d-8d3a-6d8f718fddeb)
+> **[Get Persano’s Bamboo Network Plugin on OrcaCloud →](https://cloud.orcaslicer.com/app/plugins/shared-plugins/5d35283e-0378-474d-8d3a-6d8f718fddeb)**
 >
-> You’ll need this plugin to print from Orca+ through Bambu Cloud. I could have built it straight into Orca+, but a separate plugin is safer for the main build. You can update or disable it independently. 😉
+> **This plugin is not included in the ZIP.** I highly recommend it for Bambu Lab printers. You’ll need it to send prints from Orca+ through Bambu Cloud. Keeping it separate lets you update or disable networking independently of the main build. 😉
+>
+> **Setup** — Subscribe on OrcaCloud, open **Plugins** in Orca+, refresh the list and enable **Persano’s Bamboo Network Plugin**. Restart Orca+, finish setup in the **Bamboo Network** tab and sign in to **Bambu Cloud**. You can skip this for local Snapmaker U1 printing.
+
+<img src="resources/images/orca_plus_mark.svg" width="72" alt="Orca+">
+
+**Made with the help of [CODEX](https://openai.com/codex/)** · I’ve personally tested Orca+ only on **Windows 11** with the **Snapmaker U1** and **Bambu Lab H3C**.
+
+**[Download Orca+ 1.0.0 for Windows x64](https://github.com/drc85/OrcaPlus/releases/tag/v1.0.0)** · [Developer guide](docs/OrcaPlus-Developers.md) · [Report a bug](https://github.com/drc85/OrcaPlus/issues)
 
 Orca+ is my independent fork of [OrcaSlicer](https://github.com/OrcaSlicer/OrcaSlicer). I started with a plugin and wanted more freedom to change the interface. That grew into a new workspace for multiple printers, tools for building models directly on the plate and experiments with how the nozzle lays down material.
 
-**Windows x64 beta** · I’ve personally tested Orca+ only on **Windows 11** with the **Snapmaker U1** and **Bambu Lab H3C**.
+## What’s in the ZIP
 
-**[Download the portable ZIP with plugins](https://github.com/drc85/OrcaPlus/releases)** · [Developer guide](docs/OrcaPlus-Developers.md) · [Report a bug](https://github.com/drc85/OrcaPlus/issues)
+- **Four texture plugins** — I’ve included **BumpMesh Textures** and all three **FilamentHub Surface Libraries** up front. That gives you **199 texture images** across Hard Surface, Nature & Organics, Textiles & Materials and BumpMesh.
+- **My Gridfinity example plugin** — Open **Plugins** and activate **Gridfinity** to try it. You can also [read the Python example](resources/orca_plus/examples/orca_gridfinity_plugin_any.py) to see how to add a tool.
+- **Eight ready-to-use web shortcuts** — Open the **+** tab to browse models and tools. Choose **Edit List** to change the order, add your own sites or launch desktop apps.
+
+### 10 useful links
+
+| Where to find them | Links |
+| --- | --- |
+| **+ tab** · Models and design | [MakerWorld](https://makerworld.com/) · [Aimia](https://makerworld.com/de/makerlab/aimia/landingPage) · [Printables](https://www.printables.com/) · [Snapmaker Models](https://space.snapmaker.com/en/models?tab=featured) |
+| **+ tab** · 3D tools | [Split3MF](https://split3mf.com/) · [Sloyd](https://www.sloyd.ai/) · [Tripo](https://studio.tripo3d.com/) · [iDither](https://idither.com/) |
+| **Additional resources** | [Bamboo Network Plugin on OrcaCloud](https://cloud.orcaslicer.com/app/plugins/shared-plugins/5d35283e-0378-474d-8d3a-6d8f718fddeb) · [BumpMesh by CNC Kitchen](https://bumpmesh.com/) |
 
 ## What changed at a glance
 
@@ -29,10 +45,10 @@ Orca+ is my independent fork of [OrcaSlicer](https://github.com/OrcaSlicer/OrcaS
 
 ## Quick start
 
-1. Download the **Windows x64 portable ZIP with plugins** from Releases. Extract the entire folder to a short, writable path.
+1. Download **OrcaPlus-1.0.0-Windows-x64-Portable.zip** from Releases. Extract the entire folder to a short, writable path.
 2. Launch **Orca-PLUS.exe**. Leave **OrcaPLUS.portable** beside it. Your settings and accounts stay in **orca_plus_data**. Keep this folder private.
 3. Add a printer and check its nozzle, build plate and filament. For a local U1 or another Klipper printer, enter the printer’s address in the host settings.
-4. For Bambu Cloud, enable the Bamboo Network plugin, open its tab, follow the library setup and restart if prompted. Sign in to **Bambu Cloud**. OrcaCloud manages plugin subscriptions separately.
+4. For Bambu Cloud printing, follow the [separate plugin setup](#bambu-cloud-printing-requires-a-separate-plugin) at the top of this page.
 
 ## A redesigned interface
 
@@ -132,7 +148,7 @@ Choose sounds for completion and errors. A green check marks a finished job. A r
 
 ## Plugins and AI
 
-- **Included in the ZIP** — The Gridfinity example, BumpMesh Textures, all three FilamentHub Surface Libraries and Persano’s Bamboo Network Plugin. Activate Gridfinity in Plugins and review permission requests before use.
+- **Included in the ZIP** — BumpMesh Textures, all three FilamentHub Surface Libraries and my Gridfinity example. Review permission requests before use.
 - **Plugin manager** — Select a local Python file or wheel with **Install local plugin**. The starter menu can fetch missing packages through your own OrcaCloud account.
 - **Plugin extensions** — Add toolbar tools, settings pages for printers, filaments and processes, and custom theme colors through the existing OrcaSlicer plugin system.
 - **Assistant sidebar** — Connect configured Codex, Claude Code or OpenCode clients. MCP can open supported tools and adjust Creator dimensions, wall thickness and twist. Chat mode supports Gemini or a local Ollama model.
@@ -174,7 +190,7 @@ I built Orca+ on the work of many other developers. Thank you to everyone who sh
 
 ### Plugins, artwork and libraries
 
-- **Persano** — [Bamboo Network Plugin](https://github.com/persano/bamboo-network-plugin), [network library fork](https://github.com/persano/bamboo-network) and [ClusterM’s original open-bamboo-networking](https://github.com/ClusterM/open-bamboo-networking). This unofficial plugin ships separately from the core executable. Its [NOTICE](https://github.com/persano/bamboo-network-plugin/blob/HEAD/NOTICE) describes the bundled libraries and their embedded application credential.
+- **Persano** — [Bamboo Network Plugin](https://github.com/persano/bamboo-network-plugin), [network library fork](https://github.com/persano/bamboo-network) and [ClusterM’s original open-bamboo-networking](https://github.com/ClusterM/open-bamboo-networking). This optional plugin is a [separate download](https://cloud.orcaslicer.com/app/plugins/shared-plugins/5d35283e-0378-474d-8d3a-6d8f718fddeb) and is excluded from the portable ZIP. Its [NOTICE](https://github.com/persano/bamboo-network-plugin/blob/HEAD/NOTICE) describes the bundled libraries and their embedded application credential.
 - **xcaliburr101** — [BumpMesh Textures](https://cloud.orcaslicer.com/app/plugins/shared-plugins/3688fd9b-34ad-4446-bc55-7abaa7389dca). Thanks to [CNC Kitchen](https://bumpmesh.com/) and [Steve Schoger’s Hero Patterns](https://heropatterns.com/) for the texture resources.
 - **FilamentHub** — [Hard Surface](https://cloud.orcaslicer.com/app/plugins/shared-plugins/39e01610-37b6-43e5-a950-bf5b40f1348b), [Nature & Organics](https://cloud.orcaslicer.com/app/plugins/shared-plugins/36c49e1e-b7f5-46ce-9f43-16b4e72fb55c) and [Textiles & Materials](https://cloud.orcaslicer.com/app/plugins/shared-plugins/3d6d63b7-bee0-4b14-bbd1-4f977e4dbaa5).
 - [wxWidgets](https://github.com/wxWidgets/wxWidgets), [Dear ImGui](https://github.com/ocornut/imgui), [ImGuizmo](https://github.com/CedricGuillemet/ImGuizmo), [NanoSVG](https://github.com/memononen/nanosvg) and [libigl](https://github.com/libigl/libigl) support the desktop UI, on-canvas controls, transforms, SVG parsing and mesh processing.
