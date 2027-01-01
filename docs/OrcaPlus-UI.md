@@ -136,6 +136,14 @@ For a supported Bambu printer, open **Device**, hover over the camera preview or
 - Click a toolhead card to choose a loaded toolhead with the matching nozzle diameter. For multiple filaments, select a filament first. If another filament already uses that head, the two assignments swap. Check each assignment, color and material before selecting **Start Print**.
 - Choose **Extrusion Flow Calibration**, **Time-lapse Camera** and **Auto Leveling** as needed. Only **Start Print** sends the job. **Cancel** returns to the plate. The arrow beside **Print** lists only file exports. Review one plate at a time. Sending a job leaves the preview open. The built-in dialog works independently of Set & Send.
 
+### Recommended texture plugins
+
+For **Texture Displacement**, I recommend these four optional OrcaCloud downloads. Subscribe to the libraries you want, then refresh **Plugins** in Orca+ and activate them. The portable ZIP includes Gridfinity and leaves the four texture libraries out.
+
+[BumpMesh Textures](https://cloud.orcaslicer.com/app/plugins/shared-plugins/3688fd9b-34ad-4446-bc55-7abaa7389dca) · [FHSL - Hard Surface](https://cloud.orcaslicer.com/app/plugins/shared-plugins/39e01610-37b6-43e5-a950-bf5b40f1348b) · [FHSL - Nature & Organics](https://cloud.orcaslicer.com/app/plugins/shared-plugins/36c49e1e-b7f5-46ce-9f43-16b4e72fb55c) · [FHSL - Textiles & Materials](https://cloud.orcaslicer.com/app/plugins/shared-plugins/3d6d63b7-bee0-4b14-bbd1-4f977e4dbaa5)
+
+### Plugin controls and automation
+
 - **Plugin UI.** The existing OrcaSlicer plugin manager supplies enabled capabilities. A version 1 `orca_plus` configuration block can contribute a script tool, settings pages targeting `printer`, `filament` or `process`, and theme colors. The native form reads existing configuration fields and supports booleans, numbers and strings. Tool ordering uses the plugin key and capability name. The extension adds controls to the existing loader and permission model.
 - **MCP.** The `gizmo_plus_tool` command requires Prepare. It can activate compatible tools and set Creator dimensions, polygon sides, wall thickness and twist. Creator accepts `make` to commit geometry. Other tools require their own Make control. Opening a tool does not complete an interactive operation.
 - **Assistant.** The Python bridge detects configured Codex, Claude Code and OpenCode clients. Codex can target the current project's MCP endpoint after checking its process ID. Other clients have restrictions in multi-project sessions. Chat fallback can use Gemini with a user-supplied key or a local Ollama model. Chat mode has no printer controls. External providers have their own account, data and quota policies.

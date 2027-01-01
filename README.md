@@ -17,9 +17,19 @@
 
 Orca+ is my independent fork of [OrcaSlicer](https://github.com/OrcaSlicer/OrcaSlicer). I started with a plugin and wanted more freedom to change the interface. That grew into a new workspace for multiple printers, tools for building models directly on the plate and experiments with how the nozzle lays down material.
 
-## What’s in the ZIP
+## Recommended texture plugins
 
-- **Four texture plugins** — I’ve included **BumpMesh Textures** and all three **FilamentHub Surface Libraries** up front. That gives you **199 texture images** across Hard Surface, Nature & Organics, Textiles & Materials and BumpMesh.
+I highly recommend these four libraries for **Texture Displacement**. Together they offer 199 texture images. They are separate downloads on OrcaCloud, which keeps the portable ZIP about 244 MB smaller.
+
+- [**BumpMesh Textures**](https://cloud.orcaslicer.com/app/plugins/shared-plugins/3688fd9b-34ad-4446-bc55-7abaa7389dca) — BumpMesh height maps and repeated patterns.
+- [**FHSL - Hard Surface**](https://cloud.orcaslicer.com/app/plugins/shared-plugins/39e01610-37b6-43e5-a950-bf5b40f1348b) — Manufactured surfaces and geometric details.
+- [**FHSL - Nature & Organics**](https://cloud.orcaslicer.com/app/plugins/shared-plugins/36c49e1e-b7f5-46ce-9f43-16b4e72fb55c) — Natural and organic surfaces.
+- [**FHSL - Textiles & Materials**](https://cloud.orcaslicer.com/app/plugins/shared-plugins/3d6d63b7-bee0-4b14-bbd1-4f977e4dbaa5) — Fabric and material finishes.
+
+**How to install** — Follow the links above and subscribe to the packs you want. In Orca+, open **Plugins**, refresh the list, review the permissions and activate the packs.
+
+## Included in the portable ZIP
+
 - **My Gridfinity example plugin** — Open **Plugins** and activate **Gridfinity** to try it. You can also [read the Python example](resources/orca_plus/examples/orca_gridfinity_plugin_any.py) to see how to add a tool.
 - **Eight ready-to-use web shortcuts** — Open the **+** tab to browse models and tools. Choose **Edit List** to change the order, add your own sites or launch desktop apps.
 
@@ -39,13 +49,13 @@ Orca+ is my independent fork of [OrcaSlicer](https://github.com/OrcaSlicer/OrcaS
 - **Surface & Toolpath** with Live Slice 3D, Stitches, Distortion, Swell, Blobs, Fuzzy top and spiral Z effects.
 - **Slicing** with painted Fine Layers, staggered inner walls, wave bridges and custom SVG or radial infill.
 - **Printer workflows** with editable Bambu hotend racks, U1 toolhead mapping and local print notifications.
-- **Extensions** with bundled plugins, an assistant sidebar, MCP tool controls and bug reporting.
+- **Extensions** with the Gridfinity example, optional texture libraries, an assistant sidebar, MCP tool controls and bug reporting.
 
 [New UI](#a-redesigned-interface) · [Modeling](#modeling-on-the-plate) · [Painting](#painting-stamps-and-masks) · [Surface & Toolpath](#surface--toolpath) · [Slicing](#slicing) · [Printers](#printers-and-monitoring) · [Plugins and AI](#plugins-and-ai) · [Credits](#credits-and-project-links)
 
 ## Quick start
 
-1. Download **OrcaPlus-1.0.0-Windows-x64-Portable.zip** from Releases. Extract the entire folder to a short, writable path.
+1. Download **OrcaPlus-1.0.0-Windows-x64-Portable-Core.zip** from Releases. Extract the entire folder to a short, writable path.
 2. Launch **Orca-PLUS.exe**. Leave **OrcaPLUS.portable** beside it. Your settings and accounts stay in **orca_plus_data**. Keep this folder private.
 3. Add a printer and check its nozzle, build plate and filament. For a local U1 or another Klipper printer, enter the printer’s address in the host settings.
 4. For Bambu Cloud printing, follow the [separate plugin setup](#bambu-cloud-printing-requires-a-separate-plugin) at the top of this page.
@@ -148,7 +158,7 @@ Choose sounds for completion and errors. A green check marks a finished job. A r
 
 ## Plugins and AI
 
-- **Included in the ZIP** — BumpMesh Textures, all three FilamentHub Surface Libraries and my Gridfinity example. Review permission requests before use.
+- **Gridfinity** — Activate the included example in **Plugins**. For surface detail, install the [four recommended texture libraries](#recommended-texture-plugins) separately from OrcaCloud.
 - **Plugin manager** — Select a local Python file or wheel with **Install local plugin**. The starter menu can fetch missing packages through your own OrcaCloud account.
 - **Plugin extensions** — Add toolbar tools, settings pages for printers, filaments and processes, and custom theme colors through the existing OrcaSlicer plugin system.
 - **Assistant sidebar** — Connect configured Codex, Claude Code or OpenCode clients. MCP can open supported tools and adjust Creator dimensions, wall thickness and twist. Chat mode supports Gemini or a local Ollama model.

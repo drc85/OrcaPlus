@@ -81,6 +81,10 @@ Use simulated replies for an empty head, duplicate mapping, changed diameter and
 
 ## Extend the workspace
 
+**Recommended texture plugins** — For testing Texture Displacement, install these four libraries separately from OrcaCloud. The portable ZIP includes the Gridfinity example and leaves the texture libraries out. Subscribe, refresh **Plugins** in Orca+ and activate the packs you want.
+
+[BumpMesh Textures](https://cloud.orcaslicer.com/app/plugins/shared-plugins/3688fd9b-34ad-4446-bc55-7abaa7389dca) · [FHSL - Hard Surface](https://cloud.orcaslicer.com/app/plugins/shared-plugins/39e01610-37b6-43e5-a950-bf5b40f1348b) · [FHSL - Nature & Organics](https://cloud.orcaslicer.com/app/plugins/shared-plugins/36c49e1e-b7f5-46ce-9f43-16b4e72fb55c) · [FHSL - Textiles & Materials](https://cloud.orcaslicer.com/app/plugins/shared-plugins/3d6d63b7-bee0-4b14-bbd1-4f977e4dbaa5)
+
 Start with the [Gridfinity example](../resources/orca_plus/examples/orca_gridfinity_plugin_any.py). Its `register_capabilities` requests tool access and registers a script. `get_default_config` exposes defaults and a version 1 `orca_plus` block. The [extension adapter](../src/slic3r/GUI/PlusExtensions.hpp) uses named fields to build controls. The generator submits geometry through `object_add_mesh`. Keep field keys aligned with configuration defaults and validate inputs again in the script.
 
 - **Discovery** — [GUI_App.cpp](../src/slic3r/GUI/GUI_App.cpp) stages the example once per Windows profile. The user activates it and grants access. The public package obtains the optional starter libraries and network plugin through the recipient's OrcaCloud account.
