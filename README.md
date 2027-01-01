@@ -184,7 +184,6 @@ Choose one of these two infill modes at a time. Both affect internal sparse fill
 
 
 
-<img width="1912" height="1027" alt="Screenshot 2027-01-01 135043" src="https://github.com/user-attachments/assets/fa60107e-0c2c-40d0-bbf1-2ebd7310c594" />
 
 <img width="1919" height="1031" alt="Screenshot 2027-01-01 135735" src="https://github.com/user-attachments/assets/a905caef-2f2b-4d9f-879f-432628022fd2" />
 
@@ -234,10 +233,17 @@ I built Orca+ on the work of many other developers. Thank you to everyone who sh
 - [Snapmaker Orca’s print window](https://github.com/Snapmaker/OrcaSlicer/blob/main/src/slic3r/GUI/WebPreprintDialog.cpp) inspired the U1 dialog. Special thanks to **Marty at LayerLab** for [Set & Send](https://layerlab.store/pages/set-and-send) on [OrcaCloud](https://cloud.orcaslicer.com/app/plugins/plugin-hub/5ff7e03e-bb1e-4bba-9c19-43ab523801e7), the reference for tool mapping, status queries and print options.
 
 
+
+
+
+
 <img width="1919" height="1030" alt="Screenshot 2027-01-01 135718" src="https://github.com/user-attachments/assets/4b2a60b1-bd03-449a-84e3-1f4dd88c31b0" />
 
 
 <img width="1919" height="1027" alt="Screenshot 2027-01-01 135428" src="https://github.com/user-attachments/assets/e182c981-0f90-4f18-a843-a9ce4a8a15ba" />
+
+
+
 
 
 
