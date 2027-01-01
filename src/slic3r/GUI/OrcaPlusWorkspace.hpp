@@ -81,6 +81,7 @@ class PlusWorkspace final : public wxPanel {
     wxBitmap halos[40];
     wxWeakRef<PlusDropdown> views;
     wxWeakRef<PlusFlyout> toolDock;
+    wxWeakRef<PlusExtensions::ToolPanel> extensionPanel;
     ULONGLONG closeToolsAfter=0;
     std::function<void(bool)> openCloud;
     wxPanel* footer;
@@ -148,7 +149,12 @@ class PlusWorkspace final : public wxPanel {
             if(home)home->follow();
             return;
         }
-        if(PlusExtensions::refresh()){cachedLayout.reset();if(toolDock)toolDock->dismiss();Refresh(false);}
+        if(PlusExtensions::refresh()){
+            cachedLayout.reset();
+            if(toolDock)toolDock->dismiss();
+            if(extensionPanel)extensionPanel->dismiss();
+            Refresh(false);
+        }
         if(assemblyShown!=assembly()){assemblyShown=!assemblyShown;Refresh(false);}
         if(themeEpoch!=PlusTheme::generation){themeEpoch=PlusTheme::generation;Refresh(false);}
         auto* pl=frame->plater();
@@ -173,7 +179,11 @@ class PlusWorkspace final : public wxPanel {
         }
         const bool editing=(prepare || selected==TAB_ID_PREVIEW) && book->IsShownOnScreen() && pl->IsShownOnScreen();
         for(auto& panel:groups) if(panel) {if(frame->IsIconized() || !frame->IsShown())panel->follow();else if(!editing)panel->dismiss();else panel->sync();}
-        updateDock(editing);
+        if(extensionPanel && extensionPanel->IsShown()){
+            if(!editing || !prepare || assembly())extensionPanel->dismiss();
+            else extensionPanel->resize();
+        }
+        updateDock(editing && !(extensionPanel && extensionPanel->IsShown()));
         if(home) home->follow();
         if(toolDock && toolDock->IsShown()){
             toolDock->follow();
@@ -335,6 +345,7 @@ class PlusWorkspace final : public wxPanel {
         if(!c || page!=TAB_ID_PREPARE || i<0 || i>=toolCount)return false;
         if(run&&std::string(commands[i].id)!="layersediting"&&c->get_main_toolbar().is_item_pressed("layersediting"))
             c->force_main_toolbar_left_action(c->get_main_toolbar_item_id("layersediting"));
+        if(run && extensionPanel)extensionPanel->dismiss();
         if(run&&i<=plannedStart)PlusShapePanel::mode=0;
         if(run&&i!=plannedStart&&PlusLiveVase::active){PlusLiveVase::close();c->set_as_dirty();}
         if(i==plannedStart){
@@ -407,7 +418,35 @@ class PlusWorkspace final : public wxPanel {
         if(run)c->set_as_dirty();
         return true;
     }
+    void launchExtension(PlusExtensions::Entry entry) {
+        auto* pl = frame->plater();
+        auto* canvas = pl ? pl->get_view3D_canvas3D() : nullptr;
+        auto* view = canvas ? canvas->get_wxglcanvas() : nullptr;
+        if(!view || !view->IsShownOnScreen() || page!=TAB_ID_PREPARE || assembly() || PlusLiveVase::generating)return;
+        if(extensionPanel && extensionPanel->IsShown()){
+            const bool same = extensionPanel->id == entry.id;
+            extensionPanel->dismiss();
+            if(same)return;
+        }
+        if(groups[2])groups[2]->dismiss();
+        if(toolDock)toolDock->dismiss();
+        if(PlusLiveVase::active)PlusLiveVase::close();
+        PlusShapePanel::mode=0;
+        canvas->reset_all_gizmos();
+        canvas->set_as_dirty();
+        canvas->request_extra_frame();
+        auto* panel = new PlusExtensions::ToolPanel(view, entry);
+        try {
+            if(panel->open(entry))extensionPanel=panel;
+            else panel->Destroy();
+        } catch(const std::exception&) {
+            panel->Destroy();
+            plusNotice("Check the plugin's orca_plus settings schema.", entry.label, wxOK, frame);
+        }
+        Refresh(false);
+    }
     void drawExtension(wxDC& dc,const wxRect& area,const PlusExtensions::Entry& item,bool hot){
+        hot = hot || (extensionPanel && extensionPanel->IsShown() && extensionPanel->id == item.id);
         auto old=dc.GetFont();auto font=GetFont();font.SetFaceName("Segoe UI Symbol");
         if(hot){dc.SetBrush(wxBrush(PlusTheme::color(2)));dc.SetPen(*wxTRANSPARENT_PEN);dc.DrawRoundedRectangle(area,dip(5));}
         dc.SetTextForeground(PlusTheme::color(hot?22:21));
@@ -1009,7 +1048,7 @@ class PlusWorkspace final : public wxPanel {
     }
     void dispatch(int a,wxRect anchor) {
         if(a>=Extension){
-            if(size_t(a-Extension)<PlusExtensions::tools.size())PlusExtensions::launch(frame,PlusExtensions::tools[a-Extension]);
+            if(size_t(a-Extension)<PlusExtensions::tools.size())launchExtension(PlusExtensions::tools[a-Extension]);
             return;
         }
         auto* pl=frame->plater();
@@ -1089,10 +1128,9 @@ class PlusWorkspace final : public wxPanel {
                 });
                 btn->Bind(wxEVT_ENTER_WINDOW,[btn](wxMouseEvent&){btn->Refresh(false);});
                 btn->Bind(wxEVT_LEAVE_WINDOW,[btn](wxMouseEvent&){btn->Refresh(false);});
-                btn->Bind(wxEVT_LEFT_DOWN,[weak,dock,item](wxMouseEvent&){
+                btn->Bind(wxEVT_LEFT_DOWN,[weak,item](wxMouseEvent&){
                     if(!weak)return;
-                    if(!dock->isPinned())dock->dismiss();
-                    PlusExtensions::launch(weak->frame,item);
+                    weak->launchExtension(item);
                 });
                 grid->Add(btn,0,wxEXPAND);
             }
@@ -1292,6 +1330,7 @@ class PlusWorkspace final : public wxPanel {
             return;
 
         case Printer: case Filaments: case Process: {
+            if(a==Process && extensionPanel)extensionPanel->dismiss();
             if(!groups[0] && !PlusSection::split(pl,groups)) {
                 wxLogWarning("Orca PLUS: unexpected sidebar layout");return;
             }

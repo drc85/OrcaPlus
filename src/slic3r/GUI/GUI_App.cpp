@@ -3769,13 +3769,9 @@ bool GUI_App::on_init_inner()
 #endif
     plugin_mgr.initialize();
 
-    // Set cloud plugin directory from previous session so cloud-installed
-    // plugins are discovered even before the network agent is ready.
-    const std::string preset_folder = app_config->get("preset_folder");
-    if (!preset_folder.empty()) {
-        plugin_mgr.set_cloud_user(preset_folder);
-    }
-
+    // A remembered preset folder is not proof of an active OrcaCloud session.
+    // Stage local plugins first, then discover only the restored account's packages.
+    plugin_mgr.set_cloud_user("");
     plugin_mgr.discover_plugins(false, true);
 
 #ifdef __WXMSW__
@@ -3878,7 +3874,7 @@ bool GUI_App::on_init_inner()
     if (m_agent && m_agent->is_user_login()) {
         enable_user_preset_folder(true);
         const std::string cloud_user_id = m_agent->get_user_id();
-        plugin_mgr.set_cloud_user(cloud_user_id);
+        plugin_mgr.discover_plugins(/*async=*/false, /*clear=*/false);
         // Sync cloud plugin metadata off the UI thread; the network round trips took ~2 s of startup.
         m_startup_cloud_plugin_fetch_thread = Slic3r::create_thread([this, cloud_user_id] {
             std::vector<std::string> not_found, unauthorized;
@@ -3937,7 +3933,6 @@ bool GUI_App::on_init_inner()
         });
     } else {
         enable_user_preset_folder(false);
-        plugin_mgr.set_cloud_user("");
     }
 
     // BBS if load user preset failed
@@ -6514,18 +6509,44 @@ void GUI_App::on_user_login_handle(wxCommandEvent &evt)
         ProgressDialog dlg(_L("Loading"), _L("Syncing your account…"), 100, mainframe, wxPD_AUTO_HIDE | wxPD_APP_MODAL);
 
         dlg.Update(10, _L("Migrating presets…"));
+        const std::string account = m_agent->get_user_id(provider);
+        if (!m_agent->is_user_login(provider) || account.empty())
+            return;
+        const std::string previous = app_config->get("preset_folder");
+        PluginManager& plugins = PluginManager::instance();
+        if (!previous.empty() && previous != account) {
+            if (m_startup_cloud_plugin_fetch_thread.joinable())
+                m_startup_cloud_plugin_fetch_thread.join();
+            plugins.clear_cloud_plugin_metadata();
+        }
         maybe_migrate_user_presets_on_login();
         remove_user_presets();
         enable_user_preset_folder(true);
 
+        // A login after a local-only startup must rediscover installed packages
+        // before overlaying the remote catalog, even when the network is offline.
+        if (previous != account)
+            plugins.discover_plugins(/*async=*/false, /*clear=*/false);
+
         dlg.Update(40, _L("Fetching plugins…"));
-        PluginManager::instance().fetch_plugins_from_cloud();
+        plugins.fetch_plugins_from_cloud();
         if (m_plugins_dlg)
             m_plugins_dlg->update_plugin_dialog_ui();
 
         dlg.Update(70, _L("Loading user presets…"));
-        preset_bundle->load_user_presets(m_agent->get_user_id(provider), ForwardCompatibilitySubstitutionRule::Enable);
+        if (!m_agent->is_user_login(provider) || m_agent->get_user_id(provider) != account)
+            return;
+        preset_bundle->load_user_presets(account, ForwardCompatibilitySubstitutionRule::Enable);
         mainframe->update_side_preset_ui();
+
+        // Restore only the signed-in user's previously enabled cloud packages.
+        if (previous != account) {
+            for (const PluginDescriptor& entry : plugins.get_plugin_descriptors()) {
+                if (entry.is_cloud_plugin() && entry.enabled && entry.has_local_package() &&
+                    !plugins.is_plugin_loaded(entry.plugin_key) && !plugins.is_plugin_load_in_progress(entry.plugin_key))
+                    plugins.load_plugin(entry.plugin_key);
+            }
+        }
 
         dlg.Update(100);
         GUI::wxGetApp().mainframe->show_sync_dialog();

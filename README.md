@@ -13,25 +13,27 @@
 
 **Made with the help of [CODEX](https://openai.com/codex/)** · I’ve personally tested Orca+ only on **Windows 11** with the **Snapmaker U1** and **Bambu Lab H3C**.
 
-**[Download Orca+ 1.0.0 for Windows x64](https://github.com/drc85/OrcaPlus/releases/tag/v1.0.0)** · [Developer guide](docs/OrcaPlus-Developers.md) · [Report a bug](https://github.com/drc85/OrcaPlus/issues)
+**[Download Orca+ 1.0.0 for Windows x64](https://github.com/drc85/OrcaPlus/releases/tag/v1.0.0)** · [Changelog](CHANGELOG.md) · [Developer guide](docs/OrcaPlus-Developers.md) · [Report a bug](https://github.com/drc85/OrcaPlus/issues)
 
 Orca+ is my independent fork of [OrcaSlicer](https://github.com/OrcaSlicer/OrcaSlicer). I started with a plugin and wanted more freedom to change the interface. That grew into a new workspace for multiple printers, tools for building models directly on the plate and experiments with how the nozzle lays down material.
 
-## Recommended texture plugins
+## What’s in the ZIP
 
-I highly recommend these four libraries for **Texture Displacement**. Together they offer 199 texture images. They are separate downloads on OrcaCloud, which keeps the portable ZIP about 244 MB smaller.
+- **Gridfinity** is the only bundled example plugin. Enable it in **Plugins** to generate bins and baseplates, or [read the Python example](resources/orca_plus/examples/orca_gridfinity_plugin_any.py).
+- **Eight web shortcuts** come with the **+** tab. Choose **Edit List** to change the order, add websites or launch desktop apps.
 
-- [**BumpMesh Textures**](https://cloud.orcaslicer.com/app/plugins/shared-plugins/3688fd9b-34ad-4446-bc55-7abaa7389dca) — BumpMesh height maps and repeated patterns.
-- [**FHSL - Hard Surface**](https://cloud.orcaslicer.com/app/plugins/shared-plugins/39e01610-37b6-43e5-a950-bf5b40f1348b) — Manufactured surfaces and geometric details.
-- [**FHSL - Nature & Organics**](https://cloud.orcaslicer.com/app/plugins/shared-plugins/36c49e1e-b7f5-46ce-9f43-16b4e72fb55c) — Natural and organic surfaces.
-- [**FHSL - Textiles & Materials**](https://cloud.orcaslicer.com/app/plugins/shared-plugins/3d6d63b7-bee0-4b14-bbd1-4f977e4dbaa5) — Fabric and material finishes.
+### Recommended texture plugins
 
-**How to install** — Follow the links above and subscribe to the packs you want. In Orca+, open **Plugins**, refresh the list, review the permissions and activate the packs.
+**The four texture plugins are separate downloads.** I highly recommend them for **Texture Displacement**. Together they add 199 texture images. Keeping them on OrcaCloud saves about 244 MB in the portable download.
 
-## Included in the portable ZIP
+| Texture library | Best for | Download |
+| --- | --- | --- |
+| [**BumpMesh Textures**](https://cloud.orcaslicer.com/app/plugins/shared-plugins/3688fd9b-34ad-4446-bc55-7abaa7389dca) | Height maps and repeating patterns | [Open on OrcaCloud ↗](https://cloud.orcaslicer.com/app/plugins/shared-plugins/3688fd9b-34ad-4446-bc55-7abaa7389dca) |
+| [**FHSL — Hard Surface**](https://cloud.orcaslicer.com/app/plugins/shared-plugins/39e01610-37b6-43e5-a950-bf5b40f1348b) | Manufactured surfaces and geometric details | [Open on OrcaCloud ↗](https://cloud.orcaslicer.com/app/plugins/shared-plugins/39e01610-37b6-43e5-a950-bf5b40f1348b) |
+| [**FHSL — Nature & Organics**](https://cloud.orcaslicer.com/app/plugins/shared-plugins/36c49e1e-b7f5-46ce-9f43-16b4e72fb55c) | Natural and organic surfaces | [Open on OrcaCloud ↗](https://cloud.orcaslicer.com/app/plugins/shared-plugins/36c49e1e-b7f5-46ce-9f43-16b4e72fb55c) |
+| [**FHSL — Textiles & Materials**](https://cloud.orcaslicer.com/app/plugins/shared-plugins/3d6d63b7-bee0-4b14-bbd1-4f977e4dbaa5) | Fabric and material finishes | [Open on OrcaCloud ↗](https://cloud.orcaslicer.com/app/plugins/shared-plugins/3d6d63b7-bee0-4b14-bbd1-4f977e4dbaa5) |
 
-- **My Gridfinity example plugin** — Open **Plugins** and activate **Gridfinity** to try it. You can also [read the Python example](resources/orca_plus/examples/orca_gridfinity_plugin_any.py) to see how to add a tool.
-- **Eight ready-to-use web shortcuts** — Open the **+** tab to browse models and tools. Choose **Edit List** to change the order, add your own sites or launch desktop apps.
+Sign in to OrcaCloud and subscribe to the libraries you want. In Orca+, open **Plugins**, click **Refresh**, review the permissions and activate your downloads.
 
 ### 10 useful links
 
@@ -39,7 +41,7 @@ I highly recommend these four libraries for **Texture Displacement**. Together t
 | --- | --- |
 | **+ tab** · Models and design | [MakerWorld](https://makerworld.com/) · [Aimia](https://makerworld.com/de/makerlab/aimia/landingPage) · [Printables](https://www.printables.com/) · [Snapmaker Models](https://space.snapmaker.com/en/models?tab=featured) |
 | **+ tab** · 3D tools | [Split3MF](https://split3mf.com/) · [Sloyd](https://www.sloyd.ai/) · [Tripo](https://studio.tripo3d.com/) · [iDither](https://idither.com/) |
-| **Additional resources** | [Bamboo Network Plugin on OrcaCloud](https://cloud.orcaslicer.com/app/plugins/shared-plugins/5d35283e-0378-474d-8d3a-6d8f718fddeb) · [BumpMesh by CNC Kitchen](https://bumpmesh.com/) |
+| **Additional resources** | [Bamboo Network Plugin on OrcaCloud](https://cloud.orcaslicer.com/app/plugins/shared-plugins/5d35283e-0378-474d-8d3a-6d8f718fddeb) · [BumpMesh Textures on OrcaCloud](https://cloud.orcaslicer.com/app/plugins/shared-plugins/3688fd9b-34ad-4446-bc55-7abaa7389dca) |
 
 ## What changed at a glance
 
@@ -159,7 +161,7 @@ Choose sounds for completion and errors. A green check marks a finished job. A r
 ## Plugins and AI
 
 - **Gridfinity** — Activate the included example in **Plugins**. For surface detail, install the [four recommended texture libraries](#recommended-texture-plugins) separately from OrcaCloud.
-- **Plugin manager** — Select a local Python file or wheel with **Install local plugin**. The starter menu can fetch missing packages through your own OrcaCloud account.
+- **Plugin manager** — Choose **Install plugin** to browse OrcaCloud or **Install local plugin** to select a Python file or wheel.
 - **Plugin extensions** — Add toolbar tools, settings pages for printers, filaments and processes, and custom theme colors through the existing OrcaSlicer plugin system.
 - **Assistant sidebar** — Connect configured Codex, Claude Code or OpenCode clients. MCP can open supported tools and adjust Creator dimensions, wall thickness and twist. Chat mode supports Gemini or a local Ollama model.
 - **Report Bug** — Prepare a report, search for duplicates, export Markdown or draft a GitHub issue. Review screenshots and logs before sharing. The composer needs Python 3.11+ with Tcl/Tk.
@@ -201,7 +203,7 @@ I built Orca+ on the work of many other developers. Thank you to everyone who sh
 ### Plugins, artwork and libraries
 
 - **Persano** — [Bamboo Network Plugin](https://github.com/persano/bamboo-network-plugin), [network library fork](https://github.com/persano/bamboo-network) and [ClusterM’s original open-bamboo-networking](https://github.com/ClusterM/open-bamboo-networking). This optional plugin is a [separate download](https://cloud.orcaslicer.com/app/plugins/shared-plugins/5d35283e-0378-474d-8d3a-6d8f718fddeb) and is excluded from the portable ZIP. Its [NOTICE](https://github.com/persano/bamboo-network-plugin/blob/HEAD/NOTICE) describes the bundled libraries and their embedded application credential.
-- **xcaliburr101** — [BumpMesh Textures](https://cloud.orcaslicer.com/app/plugins/shared-plugins/3688fd9b-34ad-4446-bc55-7abaa7389dca). Thanks to [CNC Kitchen](https://bumpmesh.com/) and [Steve Schoger’s Hero Patterns](https://heropatterns.com/) for the texture resources.
+- **xcaliburr101** — [BumpMesh Textures on OrcaCloud](https://cloud.orcaslicer.com/app/plugins/shared-plugins/3688fd9b-34ad-4446-bc55-7abaa7389dca). Thanks to [CNC Kitchen](https://bumpmesh.com/) and [Steve Schoger’s Hero Patterns](https://heropatterns.com/) for the texture resources.
 - **FilamentHub** — [Hard Surface](https://cloud.orcaslicer.com/app/plugins/shared-plugins/39e01610-37b6-43e5-a950-bf5b40f1348b), [Nature & Organics](https://cloud.orcaslicer.com/app/plugins/shared-plugins/36c49e1e-b7f5-46ce-9f43-16b4e72fb55c) and [Textiles & Materials](https://cloud.orcaslicer.com/app/plugins/shared-plugins/3d6d63b7-bee0-4b14-bbd1-4f977e4dbaa5).
 - [wxWidgets](https://github.com/wxWidgets/wxWidgets), [Dear ImGui](https://github.com/ocornut/imgui), [ImGuizmo](https://github.com/CedricGuillemet/ImGuizmo), [NanoSVG](https://github.com/memononen/nanosvg) and [libigl](https://github.com/libigl/libigl) support the desktop UI, on-canvas controls, transforms, SVG parsing and mesh processing.
 

@@ -172,8 +172,7 @@ struct PluginDialogItem
     PluginAvailableActions available_actions;
 };
 
-constexpr bool kFetchCloudMeta      = true;
-constexpr bool kUseCurrentCloudMeta = false;
+constexpr bool kFetchCloudMeta = true;
 
 // The type of a package's first loaded capability. A package that is not loaded has no type.
 PluginCapabilityType primary_capability_type_of(PluginManager& manager, const std::string& plugin_key)
@@ -471,7 +470,7 @@ void send_permissions_result(WebViewHostDialog& dialog,
 namespace {
 
 // Snapshot of the currently-known cloud plugin descriptors, used to refresh metadata without a
-// network round-trip (kUseCurrentCloudMeta).
+// network round-trip when fetch_cloud is false.
 std::vector<PluginDescriptor> current_cloud_metadata_snapshot()
 {
     std::vector<PluginDescriptor> cloud_entries;
@@ -606,7 +605,7 @@ bool install_local_plugin_package(const boost::filesystem::path& package_file,
         }
     }
 
-    // ---- install + refresh on a worker behind a modal progress dialog (keeps the UI live) ----
+    // ---- install on a worker behind a modal progress dialog (keeps the UI live) ----
     bool installed = false;
     {
         struct Result
@@ -627,10 +626,6 @@ bool install_local_plugin_package(const boost::filesystem::path& package_file,
                     error = GUI::format(_u8L("Plugin installation failed: %1%"), ex.what());
                 } catch (...) {
                     error.clear();
-                }
-                if (ok) {
-                    // Reflect the new package in discovery/cloud metadata without blocking the caller.
-                    try { refresh_plugin_metadata_blocking(kUseCurrentCloudMeta); } catch (...) {}
                 }
                 std::lock_guard<std::mutex> lock(state->mutex);
                 state->ok    = ok;
@@ -890,42 +885,6 @@ void PluginsDialog::handle_web_command(const nlohmann::json& payload)
     } else if (command == "toggle_plugin_capability") {
         toggle_plugin_capability(payload.value("plugin_key", ""), plugin_capability_type_from_string(payload.value("capability_type", "")),
                                  payload.value("capability_name", ""), payload.value("enabled", false));
-    } else if (command == "install_starter_plugins") {
-        // Public product IDs only. Resolve subscriptions and permissions for
-        // the signed-in recipient using the standard OrcaCloud installer.
-        struct Starter { const char *name; const char *uuid; const char *capability; const char *wheel; };
-        static constexpr Starter starters[] = {
-            {"BumpMesh Textures", "3688fd9b-34ad-4446-bc55-7abaa7389dca", "BumpMesh Textures by xcaliburr101", "rt-1.0.1-py3-none-any.whl"},
-            {"FHSL — Hard Surface", "39e01610-37b6-43e5-a950-bf5b40f1348b", "FilamentHub Surface Library — Hard Surface", "filamenthub_surface_hard_surface-1.0.2-py3-none-any.whl"},
-            {"FHSL — Nature & Organics", "36c49e1e-b7f5-46ce-9f43-16b4e72fb55c", "FilamentHub Surface Library — Nature & Organics", "filamenthub_surface_nature_organics-1.0.2-py3-none-any.whl"},
-            {"FHSL — Textiles & Materials", "3d6d63b7-bee0-4b14-bbd1-4f977e4dbaa5", "FilamentHub Surface Library — Textiles & Materials", "filamenthub_surface_textiles_materials-1.0.2-py3-none-any.whl"},
-            {"Persano's Bamboo Network Plugin", "5d35283e-0378-474d-8d3a-6d8f718fddeb", "Bamboo Network", "open_bambu_networking-0.2.83-py3-none-any.whl"},
-        };
-        std::vector<std::string> missing;
-        wxString names;
-        for (const auto& item : starters) {
-            PluginDescriptor existing;
-            const auto local_key = make_local_plugin_key(boost::filesystem::path(item.wheel).stem().string());
-            auto& manager = PluginManager::instance();
-            if ((manager.try_get_plugin_descriptor(item.uuid, existing) && existing.has_local_package()) ||
-                (manager.try_get_plugin_descriptor(local_key, existing) && existing.has_local_package()))
-                continue;
-            missing.emplace_back(std::string(item.name) + ";" + item.uuid + ";" + item.capability);
-            names += "\n  - " + wxString::FromUTF8(item.name);
-        }
-        if (missing.empty()) {
-            show_status(_L("All starter plugins are installed."), "success");
-            return;
-        }
-        if (!wxGetApp().check_login()) {
-            show_status(_L("Sign in to OrcaCloud, then select Install starter plugins again."), "warn");
-            return;
-        }
-        if (plusNotice(_L("Subscribe to these plugins on your OrcaCloud account and install them?") + "\n" + names,
-                       _L("Install starter plugins"), wxYES_NO | wxNO_DEFAULT, this) != wxYES)
-            return;
-        if (auto* plater = wxGetApp().plater())
-            plater->install_missing_cloud_plugins(missing);
     } else if (command == "install_local_plugin") {
         install_plugin_from_file();
     } else if (command == "plugin_menu_action") {
@@ -1397,7 +1356,6 @@ bool PluginsDialog::install_plugin_package(const std::string& package_path)
     }
 
     show_status(message, "success");
-    prompt_for_missing_plugins();
     send_plugins();
     return true;
 }

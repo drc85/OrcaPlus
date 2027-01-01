@@ -65,6 +65,13 @@ test("a permission source's boolean switches reach the draft with their values",
   assert.equal(draft.values.tools, true);
 });
 
+test("the install menu exposes only OrcaCloud and local files", () => {
+  const html = fs.readFileSync(path.join(__dirname, "index.html"), "utf8");
+  const items = [...html.matchAll(/<button\b[^>]*role="menuitem"[^>]*>/g)];
+  const actions = items.map(([tag]) => tag.match(/data-install-action="([^"]+)"/)?.[1]);
+  assert.deepEqual(actions, ["explore", "install-local"]);
+});
+
 for (const [action, command, label] of [
   ["install-local", "install_local_plugin", "Install local plugin"],
   ["explore", "open_plugin_hub", "Install plugin"]
@@ -82,7 +89,7 @@ for (const [action, command, label] of [
     }
     const menu = control();
     const main = control();
-    const controls = { exploreMenu: menu, explore_btn: main, explore_menu_btn: control(), install_starters: control() };
+    const controls = { exploreMenu: menu, explore_btn: main, explore_menu_btn: control() };
     dialog.document = {
       body: control(),
       getElementById: id => controls[id],
@@ -110,10 +117,5 @@ for (const [action, command, label] of [
     messages.length = 0;
     main.click();
     assert.deepEqual(messages.map(m => m.command), [command]);
-
-    messages.length = 0;
-    controls.install_starters.click();
-    assert.deepEqual(messages.map(m => m.command), ["install_starter_plugins"]);
-    assert.equal(main.textContent, label);
   });
 }

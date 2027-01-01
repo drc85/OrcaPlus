@@ -1700,7 +1700,17 @@ bool PluginManager::inspect_local_plugin_package(const boost::filesystem::path& 
 bool PluginManager::install_plugin(const boost::filesystem::path& filepath, std::string& error)
 {
     PluginDescriptor descriptor{};
-    return install_plugin(filepath, descriptor, error);
+    if (!install_plugin(filepath, descriptor, error))
+        return false;
+
+    // A local install changes one package. A full rescan can flag unrelated cloud
+    // packages as missing while their account directory is unavailable.
+    {
+        std::lock_guard<std::mutex> state_lock(install_state_mutex());
+        descriptor.install_state_valid = read_install_state(boost::filesystem::path(descriptor.plugin_root), descriptor);
+    }
+    merge_discovered_plugins({descriptor}, /*clear=*/false);
+    return true;
 }
 
 bool PluginManager::install_plugin(const boost::filesystem::path& filepath, PluginDescriptor& plugin_descriptor, std::string& error)
@@ -1736,6 +1746,11 @@ bool PluginManager::install_plugin_impl(const boost::filesystem::path& filepath,
     // namespace while the installer replaces the package on disk.
     if (!plugin_descriptor.is_cloud_plugin()) {
         const std::string local_plugin_key = make_local_plugin_key(filepath.stem().string());
+        PluginDescriptor existing;
+        if (try_get_plugin_descriptor(local_plugin_key, existing) && existing.is_cloud_plugin()) {
+            error = GUI::format(_u8L("Duplicate plugin key discovered: %1%"), local_plugin_key);
+            return false;
+        }
         if (is_plugin_loaded(local_plugin_key))
             unload_plugin(local_plugin_key);
     }

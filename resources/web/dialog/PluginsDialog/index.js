@@ -65,10 +65,6 @@ function OnInit() {
   exploreMenuButton?.addEventListener("click", ToggleExploreMenu);
   exploreMenuButton?.addEventListener("keydown", OnExploreMenuButtonKeyDown);
   exploreMenu?.addEventListener("click", OnExploreMenuClick);
-  document.getElementById("install_starters")?.addEventListener("click", () => {
-    HideExploreMenu();
-    SendMessage("install_starter_plugins");
-  });
   document.getElementById("open_terminal")?.addEventListener("click", () => SendMessage("open_terminal"));
   document.getElementById("detailUpdateBtn")?.addEventListener("click", UpdateSelectedPlugin);
 

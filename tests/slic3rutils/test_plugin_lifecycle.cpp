@@ -1222,6 +1222,57 @@ TEST_CASE("Re-enabling a disabled capability writes the sidecar back", "[PluginL
     manager.unload_plugin("Echo_Plugin");
 }
 
+TEST_CASE("Installing a local script leaves subscribed plugins alone", "[PluginLifecycle][Python][Regression]")
+{
+    ScopedPluginManager plugin_system;
+    if (!plugin_system.initialized)
+        SKIP("Bundled Python interpreter unavailable: " + PythonInterpreter::instance().last_error());
+
+    ScopedDataDir data_dir_guard("local-install-cloud-catalog");
+    PluginManager& manager = PluginManager::instance();
+    manager.discover_plugins(/*async=*/false, /*clear=*/true);
+
+    // Model a subscribed package whose account directory is currently outside the scan.
+    PluginDescriptor subscription;
+    subscription.plugin_key = "cloud_subscription";
+    subscription.name       = "Subscribed library";
+    subscription.cloud      = CloudPluginState{subscription.plugin_key, true, true, false};
+    subscription.enabled    = true;
+    manager.update_cloud_metadata({subscription});
+
+    const fs::path package = data_dir_guard.dir / "Local_Script.py";
+    {
+        std::ofstream out(package.string(), std::ios::binary);
+        out << ECHO_PLUGIN_SOURCE;
+    }
+
+    std::string error;
+    REQUIRE(manager.install_plugin(package, error));
+    PluginDescriptor local;
+    REQUIRE(manager.try_get_valid_plugin_descriptor("Local_Script", local));
+    CHECK(local.install_state_valid);
+    CHECK(local.installed_version == "1.0");
+    CHECK_FALSE(local.is_cloud_plugin());
+    CHECK_FALSE(manager.is_plugin_loaded(local.plugin_key));
+
+    const auto missing = manager.get_missing_plugin_descriptors();
+    CHECK(std::none_of(missing.begin(), missing.end(), [&](const PluginDescriptor& row) {
+        return row.plugin_key == subscription.plugin_key;
+    }));
+
+    // A filename matching a subscription key must never replace it.
+    const fs::path collision = data_dir_guard.dir / (subscription.plugin_key + ".py");
+    fs::copy_file(package, collision);
+    CHECK_FALSE(manager.install_plugin(collision, error));
+    PluginDescriptor after;
+    REQUIRE(manager.try_get_plugin_descriptor(subscription.plugin_key, after));
+    REQUIRE(after.is_cloud_plugin());
+    CHECK(after.name == subscription.name);
+    CHECK(after.enabled);
+    CHECK(after.cloud->update_available);
+    manager.clear_cloud_plugin_metadata();
+}
+
 TEST_CASE("Overwriting a local plugin unloads its live module", "[PluginLifecycle][Python]")
 {
     ScopedPluginManager plugin_system;

@@ -173,7 +173,7 @@ class PlusSection final : public PlusFlyout {
         pluginTabs=pluginButton;
         pluginButton->SetToolTip("Plugin settings");
         pluginButton->Bind(wxEVT_BUTTON,[k=kind](wxCommandEvent&){
-            PlusExtensions::edit(wxGetApp().mainframe,PlusExtensions::tabs[k],false,
+            PlusExtensions::edit(wxGetApp().mainframe,PlusExtensions::tabs[k],
                 k==2?"Process plugins":k==1?"Filament plugins":"Printer plugins");
         });
         bar->Add(pluginButton,0,wxALIGN_CENTER_VERTICAL);
