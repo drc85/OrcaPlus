@@ -218,7 +218,7 @@ class PlusTabs final : public CenteredTitle {
             tabs.erase(tabs.begin()+i);if(active>i)--active;Refresh(false);
         }
         auto scanTime=GetTickCount64();
-        if(periodic && !launchedAt && tabs.size()==1 && scanTime<nextPeerScan)return;
+        if(periodic && !launchedAt && scanTime<nextPeerScan)return;
         nextPeerScan=scanTime+1000;
         EnumWindows([](HWND w,LPARAM ctx)->BOOL{
             auto* self=reinterpret_cast<PlusTabs*>(ctx);
@@ -1699,6 +1699,10 @@ public:
     bool quitAfterLaunch=false;
     ~PlusTabs() override {
         if(profileView)UnmapViewOfFile(profileView);if(profileMap)CloseHandle(profileMap);for(auto& t:tabs)if(t.web)releaseApp(t.appHandle);if(jobAtom)GlobalDeleteAtom(jobAtom);hidePreview();releaseGate();if(caption)GlobalDeleteAtom(caption);}
+    void onFrameShow(wxShowEvent& e) {
+        e.Skip();
+        if (e.IsShown()) install();
+    }
     void onRestore(wxIconizeEvent& e){
         e.Skip();
         if(e.IsIconized()){hidePreview();return;}
@@ -1754,6 +1758,7 @@ public:
             }
         },previewTimer.GetId());
         timer.Start(350);
+        frame->Bind(wxEVT_SHOW,&PlusTabs::onFrameShow,this);
         frame->Bind(wxEVT_ICONIZE,&PlusTabs::onRestore,this);
         frame->Bind(wxEVT_MOVE,&PlusTabs::followSplit,this);
         CallAfter([this]{ install();if(installed)update(); });

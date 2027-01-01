@@ -610,13 +610,13 @@ void wgtDeviceNozzleRackDirect::OnBtnReadAll(wxCommandEvent& evt)
 // Filament view for a direct-connected rack (H3C)
 // ---------------------------------------------------------------------------
 static const int RACK_FILA_W        = 566; // DIP; sits in the 586-wide AMS box with 10 px margins
-static const int RACK_FILA_H        = 424;
+static const int RACK_FILA_H        = 380;
 static const int RACK_FILA_PITCH    = 58;  // centre-to-centre between neighbouring positions, narrower when more fit
 static const int RACK_FILA_CARD_W   = 86;
 static const int RACK_FILA_CARD_H   = 108;
-static const int RACK_FILA_TOP_Y    = 48;  // even positions (2, 4, 6, 8)
-static const int RACK_FILA_BOTTOM_Y = 186; // odd positions (1, 3, 5, 7, 9)
-static const int RACK_FILA_NOZZLE_Y = 340;
+static const int RACK_FILA_TOP_Y    = 18;  // reserve one line for dryer labels without side clearance
+static const int RACK_FILA_BOTTOM_Y = 152; // odd positions (1, 3, 5, 7, 9)
+static const int RACK_FILA_NOZZLE_Y = 296;
 
 wgtDeviceRackFilament::wgtDeviceRackFilament(wxWindow* parent)
     : wxPanel(parent, wxID_ANY, wxDefaultPosition, wxDefaultSize, wxTAB_TRAVERSAL | wxFULL_REPAINT_ON_RESIZE)
@@ -854,6 +854,11 @@ void wgtDeviceRackFilament::OnPaint(wxPaintEvent& WXUNUSED(evt))
     memdc.SelectObject(wxNullBitmap);
 }
 
+static wxString s_h3c_humidity_text(int humidity)
+{
+    return humidity >= 0 ? wxString::Format("%d%%", humidity) : wxString("--%");
+}
+
 // A small drawn droplet followed by "NN%", and a second line under it.
 void wgtDeviceRackFilament::DrawHumidityChip(wxDC& dc, int x, int y, int humidity, const wxString& second_line, const wxColour& second_clr, bool one_line)
 {
@@ -871,7 +876,7 @@ void wgtDeviceRackFilament::DrawHumidityChip(wxDC& dc, int x, int y, int humidit
 
     dc.SetFont(Label::Body_12);
     dc.SetTextForeground(text_clr);
-    const wxString hum = humidity >= 0 ? wxString::Format("%d%%", humidity) : wxString("--%");
+    const wxString hum = s_h3c_humidity_text(humidity);
     dc.DrawText(hum, x + FromDIP(13), y + FromDIP(1));
     const int line_h = dc.GetTextExtent(hum).y;
     if (one_line && !second_line.empty()) { // "NN%  Drying" on one line
@@ -916,7 +921,8 @@ void wgtDeviceRackFilament::Render(wxDC& dc)
     auto top_y = [&](int idx) { return FromDIP((idx + 1) % 2 == 0 ? RACK_FILA_TOP_Y : RACK_FILA_BOTTOM_Y); };
     auto white_ish = [](const wxColour& c) { return c.Red() > 230 && c.Green() > 230 && c.Blue() > 230; };
 
-    // dryer boxes behind their positions, with the dryer chip at the right edge
+    const int sensor_y = FromDIP(RACK_FILA_TOP_Y + 26);
+    // Dryer boxes behind their positions, including the clickable sensor area.
     m_dryer_rects.clear();
     for (const DryerInfo& d : m_dryers) {
         int min_idx = -1, max_idx = -1;
@@ -929,18 +935,35 @@ void wgtDeviceRackFilament::Render(wxDC& dc)
         const int left  = cx(min_idx) - card_w / 2 - FromDIP(8);
         const int right = cx(max_idx) + card_w / 2 + FromDIP(8);
         const int top   = top_y(min_idx) - FromDIP(8);
+        // The last upper card (slot 8 on a nine-position rack) leaves room beside it, opposite the ambient sensor.
+        dc.SetFont(Label::Body_12);
+        const int  width   = GetClientSize().x;
+        const int  hum_w   = FromDIP(13) + dc.GetTextExtent(s_h3c_humidity_text(d.humidity)).x;
+        const bool at_side = min_idx % 2 == 1 && max_idx % 2 == 1 && max_idx + 2 >= count && right + hum_w <= width;
+        wxString   status  = d.drying ? _L("Drying") : wxString();
+        wxRect   box(left, top, (at_side ? width : right) - left, card_h + FromDIP(16));
         dc.SetPen(*wxTRANSPARENT_PEN);
         dc.SetBrush(wxBrush(dryer_bg));
-        dc.DrawRoundedRectangle(wxRect(left, top, right - left, card_h + FromDIP(16)), FromDIP(6));
-        // one line above the box, where the next card cannot cover it
-        DrawHumidityChip(dc, left + FromDIP(4), std::max(0, top - FromDIP(20)), d.humidity, d.drying ? _L("Drying") : wxString(), teal, true);
-        m_dryer_rects.emplace_back(wxRect(left, std::max(0, top - FromDIP(22)), right - left, card_h + FromDIP(38)), std::to_string(d.key / 1000));
+        dc.DrawRoundedRectangle(box, FromDIP(6));
+        if (at_side) {
+            const int chip_w = std::max(hum_w, FromDIP(2) + dc.GetTextExtent(status).x);
+            const int chip_x = std::max(right, width - FromDIP(8) - chip_w);
+            status = wxControl::Ellipsize(status, dc, wxELLIPSIZE_END, width - chip_x - FromDIP(2));
+            DrawHumidityChip(dc, chip_x, sensor_y, d.humidity, status, teal);
+        } else {
+            // Keep the label above an interior dryer so it cannot cover another spool.
+            DrawHumidityChip(dc, left + FromDIP(4), std::max(0, top - FromDIP(12)), d.humidity, status, teal, true);
+            const int extra = std::min(top, FromDIP(14));
+            box.y -= extra;
+            box.height += extra;
+        }
+        m_dryer_rects.emplace_back(box, std::to_string(d.key / 1000));
     }
 
     // ambient sensor chip on the left
     if (m_env_humidity >= 0 || m_env_temp != -1000) {
         const wxString temp = m_env_temp != -1000 ? wxString::Format("%d", m_env_temp) + wxString::FromUTF8("\xE2\x84\x83") : wxString();
-        DrawHumidityChip(dc, FromDIP(8), FromDIP(74), m_env_humidity, temp, text_clr);
+        DrawHumidityChip(dc, FromDIP(8), sensor_y, m_env_humidity, temp, text_clr);
     }
 
     // feed lines first, so the cards and hotends sit on top of them

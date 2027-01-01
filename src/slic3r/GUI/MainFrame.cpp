@@ -72,6 +72,7 @@
 #include <wx/icon.h>
 #ifdef __WXMSW__
 #include <wx/iconbndl.h>
+#include <dwmapi.h>
 #endif
 #include <wx/sizer.h>
 #include <wx/menu.h>
@@ -894,6 +895,7 @@ DPIFrame(NULL, wxID_ANY, "", wxDefaultPosition, wxDefaultSize, BORDERLESS_FRAME_
         if (manger) {
             evt.IsShown() ? manger->start_refresher() : manger->stop_refresher();
         }
+        evt.Skip(); // The title bar also installs its controls on the first show.
     });
 
 #ifdef _MSW_DARK_MODE
@@ -4562,10 +4564,32 @@ void MainFrame::select_prepare_for_gl_init()
 // may build; the first show completes that page.
 bool MainFrame::Show(bool show)
 {
+#ifdef __WXMSW__
+    // Windows can present the original wxFrame caption until the first paint, even after
+    // WS_CAPTION has been removed. Keep that backing surface off screen during startup.
+    const bool opening = show && !IsShown() && !wxGetApp().initialized();
+    const BOOL cloak = TRUE;
+    const bool cloaked = opening && SUCCEEDED(::DwmSetWindowAttribute(GetHandle(), DWMWA_CLOAK, &cloak, sizeof(cloak)));
+#endif
     const bool changed = DPIFrame::Show(show);
     if (show && changed && m_tabpanel != nullptr)
         if (wxWindow* page = m_tabpanel->GetCurrentPage())
             page->Show(true);
+#ifdef __WXMSW__
+    if (opening && changed) {
+        // Paint just the chrome. The canvas initializes its OpenGL context in post_init().
+        const UINT flags = RDW_INVALIDATE | RDW_UPDATENOW | RDW_ERASE;
+        ::RedrawWindow(GetHandle(), nullptr, nullptr, flags | RDW_FRAME | RDW_NOCHILDREN);
+        if (m_topbar)
+            ::RedrawWindow(m_topbar->GetHandle(), nullptr, nullptr, flags | RDW_ALLCHILDREN);
+        if (m_tabpanel && m_tabpanel->GetBtnsListCtrl())
+            ::RedrawWindow(m_tabpanel->GetBtnsListCtrl()->GetHandle(), nullptr, nullptr, flags | RDW_ALLCHILDREN);
+    }
+    if (cloaked) {
+        const BOOL reveal = FALSE;
+        ::DwmSetWindowAttribute(GetHandle(), DWMWA_CLOAK, &reveal, sizeof(reveal));
+    }
+#endif
     return changed;
 }
 

@@ -2760,6 +2760,68 @@ void GUI_App::init_webview_runtime()
 }
 #endif
 
+// Only seed a new editor profile. Accounts, printer data, paths, plugins and local services
+// are deliberately outside the workspace defaults.
+static void set_plus_workspace_defaults(AppConfig &config)
+{
+    config.set("language", "en");
+    config.set("user_mode", "expert");
+    config.set_bool("developer_mode", true);
+    config.set("ui_color_set", "default");
+    config.set_bool("show_hints", true);
+    config.set_bool("enable_multi_machine", true);
+    config.set("import_project_action", "1");
+    config.set_bool("import_names_3mf_show_dialog", false);
+    config.set_bool("texture_displacement_panel_undocked", true);
+
+    config.set_bool("show_axes", false);
+    config.set_bool("show_overhang", true);
+    config.set_bool("show_gcode_window", true);
+    config.set_bool("preview_dim_previous_layers", false);
+    config.set("preview_last_view_type", "feature_type");
+
+    config.set_bool("show_outline", true);
+    config.set("opengl_outline_color", "#000000");
+    config.set("opengl_selection_outline_color", "#FD4A31");
+    config.set_bool("opengl_outline_persistent", true);
+    config.set("opengl_antialiasing_samples", "16");
+    config.set_bool("opengl_fxaa_enabled", true);
+    config.set_bool("opengl_phong_ssao", true);
+    config.set_bool("opengl_realistic_mode", true);
+    config.set("opengl_realistic_shadows", "orbit");
+    config.set("printer_webview_zoom", "1");
+    config.set("camera_orbit_mult", "1.0");
+
+    config.set("color_picker_ui", "palette", "basic");
+    config.set("color_picker_ui", "sidebar_open", "1");
+
+    config.set("toolbar", "library_columns", "3");
+    config.set("toolbar", "library_rows", "3");
+    config.set("toolbar", "library_size", "70");
+    config.set("toolbar", "wheel_step", "5");
+    config.set("toolbar", "plus_object_snap", "1");
+    config.set("toolbar", "plus_navigation", "1");
+    config.set("toolbar", "plus_notification_sound", "0");
+    config.set("toolbar", "plus_bar", "#38383D");
+    config.set("toolbar", "plus_button", "#303034");
+    config.set("toolbar", "plus_hover", "#46464B");
+    config.set("toolbar", "plus_left", "#FFAE7E");
+    config.set("toolbar", "plus_right", "#F77E9E");
+    config.set("toolbar", "plus_menu", "#40444E");
+    config.set("toolbar", "plus_print", "#06FD9A");
+    config.set("toolbar", "plus_splash_glow", "#FF7725");
+    config.set("toolbar", "plus_splash_glow_right", "#F77E9E");
+
+    config.set("toolbar", "layout", R"json({
+        "gizmos": ["flatten","move","rotate","scale","measure","brim_ears","emboss","fdm_supports",
+                   "seam","fuzzy_skin","painted_modifier","texture_displacement","mmu_segmentation","mesh_boolean","cut","plus_split","Vase",
+                   "plus_shell","plus_array","plus_fins","assembly"],
+        "main": ["add","addplate","arrange","orient","layersediting","|","more","fewer","splitobjects","splitvolumes"],
+        "main_hidden": ["|"],
+        "version": 1
+    })json");
+}
+
 void GUI_App::init_app_config()
 {
 	// Profiles for the alpha are stored into the PrusaSlicer-alpha directory to not mix with the current release.
@@ -2859,6 +2921,8 @@ void GUI_App::init_app_config()
         m_last_config_version = app_config->orig_version();//parse_semver_from_ini(app_config->config_path());
     }
     else {
+        if (is_editor())
+            set_plus_workspace_defaults(*app_config);
 #ifdef _WIN32
         // update associate files from registry information
         if (is_associate_files(L"3mf")) {

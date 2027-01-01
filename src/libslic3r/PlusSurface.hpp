@@ -40,15 +40,33 @@ inline std::string bind(const Model& model,const ModelVolume& part,const FacetsA
     }
     return {};
 }
+// Object and volume positions in F1 are hints: removing another part, adding a
+// modifier or undoing an edit can move a painted part within the same project.
+// Facet indices are safe only on the same ordered triangle mesh.
+inline const ModelVolume* locate(const Model& model,size_t oi,size_t vi,uint64_t sig,size_t n){
+    auto matches=[&](const ModelVolume* v){
+        return v && v->is_model_part() && v->mesh().its.indices.size()==n && signature(*v)==sig;
+    };
+    const ModelVolume* hint=nullptr;
+    if(oi<model.objects.size() && vi<model.objects[oi]->volumes.size()){
+        hint=model.objects[oi]->volumes[vi];
+        if(matches(hint))return hint;
+    }
+    const ModelVolume* found=nullptr;
+    for(const auto* obj:model.objects)for(const auto* v:obj->volumes){
+        if(v==hint || !matches(v))continue;
+        if(found)return nullptr; // ambiguous copies, never guess
+        found=v;
+    }
+    return found;
+}
 inline const ModelVolume* resolve(const Model& model,const std::string& value,FacetsAnnotation& paint){
     if(value.size()>32000000)return nullptr;
     std::istringstream s(value);s.imbue(std::locale::classic());
     size_t oi,vi,n;uint64_t sig;std::string ver;
-    if(!(s>>ver>>oi>>vi>>sig>>n)||ver!="F1"||oi>=model.objects.size())return nullptr;
-    const auto& vols=model.objects[oi]->volumes;
-    if(vi>=vols.size())return nullptr;
-    auto* part=vols[vi];
-    if(!part->is_model_part()||part->mesh().its.indices.size()!=n||signature(*part)!=sig)return nullptr;
+    if(!(s>>ver>>oi>>vi>>sig>>n)||ver!="F1"||!n)return nullptr;
+    const auto* part=locate(model,oi,vi,sig,n);
+    if(!part)return nullptr;
     int prev=-1;
     std::string code;
     while((s>>std::ws).peek()!=EOF){

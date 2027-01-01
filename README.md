@@ -1,6 +1,6 @@
 
 
-# Orca+ 1.0.1
+# Orca+ 1.0.2
 
 
 <img width="1919" height="1029" alt="image" src="https://github.com/user-attachments/assets/0fcde65c-d11b-4632-81bf-298d529d0183" />
@@ -21,22 +21,25 @@
 
 **Made with the help of [CODEX](https://openai.com/codex/)** · I’ve personally tested Orca+ only on **Windows 11** with the **Snapmaker U1** and **Bambu Lab H3C**.
 
-**[Download Orca+ 1.0.1 for Windows x64 (portable ZIP)](https://github.com/drc85/OrcaPlus/releases/download/v1.0.1/OrcaPlus-1.0.1-Windows-x64-Portable-Core.zip)** · [Changelog](CHANGELOG.md) · [Developer guide](docs/OrcaPlus-Developers.md) · [Report a bug](https://github.com/drc85/OrcaPlus/issues)
+**[Download Orca+ 1.0.2 for Windows x64 (portable ZIP)](https://github.com/drc85/OrcaPlus/releases/download/v1.0.2/OrcaPlus-1.0.2-Windows-x64-Portable-Core.zip)** · [Changelog](CHANGELOG.md) · [Developer guide](docs/OrcaPlus-Developers.md) · [Report a bug](https://github.com/drc85/OrcaPlus/issues)
 
 Orca+ is my independent fork of [OrcaSlicer](https://github.com/OrcaSlicer/OrcaSlicer). I started with a plugin and wanted more freedom to change the interface. That grew into a new workspace for multiple printers, tools for building models directly on the plate and experiments with how the nozzle lays down material.
 
-### New in 1.0.1
+### New in 1.0.2
 
-- **Gridfinity Plugin** slides in from the top left of **Prepare**. You can still rotate and inspect the model with the panel open.
-- **Local plugin installs** now update only the plugin you selected. Your other OrcaCloud plugins stay listed, and Orca+ checks for installed cloud plugins when you sign in.
-- **Plugins** now has two install options. Choose **Install plugin** for OrcaCloud or **Install local plugin** for a Python file or wheel. The starter pack button is gone.
+- **Texture Displacement** keeps all three saved masks under your active texture, even in Stamp mode. Reset, Bake and Close now fit side by side at the default size.
+- **SET / LOAD** can recover masks after painting, texture edits, smoothing and baking. Switching filaments keeps paint outside the mask intact.
+- **Snapmaker U1** lets you select flow directly on the T1–T4 nozzle cards. **Bambu Lab H3C** gains a 3D plate and a more compact Device view with dryer humidity next to spool 8.
+- **Filament sync** clears the orange check on the edited slot when you change its colour, preset or settings. Sync again to restore it.
+- **First launch** opens in English with expert controls, the Orca+ toolbar and colours, a 3×3 library and the updated 3D and preview settings. Existing preferences stay in place.
+- **Windows** startup and background behaviour improved. See the [full changelog](CHANGELOG.md) for details.
 
 ## What’s in the ZIP
 
 - **Gridfinity** is the only bundled example plugin. Enable it in **Plugins** to generate bins and baseplates, or [read the Python example](resources/orca_plus/examples/orca_gridfinity_plugin_any.py).
 - **Eight web shortcuts** come with the **+** tab. Choose **Edit List** to change the order, add websites or launch desktop apps.
 
-### Recommended texture heightmaps plugins
+### Recommended texture plugins
 
 **The four texture plugins are separate downloads.** I highly recommend them for **Texture Displacement**. Together they add 199 texture images. Keeping them on OrcaCloud saves about 244 MB in the portable download.
 
@@ -71,7 +74,7 @@ Sign in to OrcaCloud and subscribe to the libraries you want. In Orca+, open **P
 
 ## Quick start
 
-1. Download [**OrcaPlus-1.0.1-Windows-x64-Portable-Core.zip**](https://github.com/drc85/OrcaPlus/releases/tag/v1.0.1) under **Assets**. Extract the entire folder to a short, writable path.
+1. Download [**OrcaPlus-1.0.2-Windows-x64-Portable-Core.zip**](https://github.com/drc85/OrcaPlus/releases/tag/v1.0.2) under **Assets**. Extract the entire folder to a short, writable path.
 2. Launch **Orca-PLUS.exe**. Leave **OrcaPLUS.portable** beside it. Your settings and accounts stay in **orca_plus_data**. Keep this folder private.
 3. Add a printer and check its nozzle, build plate and filament. For a local U1 or another Klipper printer, enter the printer’s address in the host settings.
 4. For Bambu Cloud printing, follow the [separate plugin setup](#bambu-cloud-printing-requires-a-separate-plugin) at the top of this page.

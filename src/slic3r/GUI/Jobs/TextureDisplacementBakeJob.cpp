@@ -25,6 +25,7 @@
 #include "slic3r/GUI/I18N.hpp"
 #include "slic3r/GUI/NotificationManager.hpp"
 #include "slic3r/GUI/Plater.hpp"
+#include "../PlusMaskRemap.hpp"
 #include "slic3r/Utils/UndoRedo.hpp"
 #include "libslic3r/ObjectID.hpp"
 #include "libslic3r/TriangleMesh.hpp"
@@ -206,8 +207,7 @@ void TextureDisplacementBakeJob::finalize(bool canceled, std::exception_ptr &ept
                 before[3] = volume->fuzzy_skin_facets.get_data();
             }
 
-            volume->set_mesh(std::move(m_results[i].mesh));
-            volume->set_new_unique_id();
+            PlusMasks::replace_texture_mesh(plater->model(), *volume, std::move(m_results[i].mesh), topology_changed);
             volume->calculate_convex_hull();
 
             if (topology_changed) {

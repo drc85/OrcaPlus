@@ -1696,14 +1696,14 @@ std::string edit_filament_slot(int slot)
     const std::string& name   = bundle.filament_presets[size_t(slot - 1)];
     const std::string  before = bundle.filaments.get_edited_preset().name;
     Tab*               tab    = wxGetApp().get_tab(Preset::TYPE_FILAMENT);
-    if (tab == nullptr || before == name)
+    if (tab == nullptr)
         return {};
-    // The filament tab edits one preset at a time; the normal switch asks about its unsaved changes.
-    if (!tab->select_preset(name))
+    // Bind the requested slot even when several rows share the open preset.
+    if (before != name && !tab->select_preset(name))
         throw ToolFailure("Switching the filament tab to \"" + name + "\" was cancelled");
     if (TabPresetComboBox* combo = tab->get_combo_box())
         combo->set_filament_idx(slot - 1);
-    return before;
+    return before == name ? std::string() : before;
 }
 
 std::string to_config_string(const json& v, const std::string& key)

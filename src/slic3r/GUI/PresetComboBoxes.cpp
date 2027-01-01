@@ -611,6 +611,7 @@ int PresetComboBox::selected_connected_printer() const
 
 bool PresetComboBox::add_ams_filaments(std::string selected, bool alias_name)
 {
+    m_first_ams_filament = m_last_ams_filament = 0;
     bool selected_in_ams      = false;
     bool is_bbl_vendor_preset = m_preset_bundle->is_bbl_vendor();
     if (is_bbl_vendor_preset && !m_preset_bundle->filament_ams_list.empty()) {
@@ -1111,11 +1112,11 @@ void PlaterPresetComboBox::item_picked(int item)
         update_ams_color();
 }
 
-void PlaterPresetComboBox::update_badge_according_flag() {
-    auto selection   = GetSelection();
-    auto select_flag = GetFlag(selection);
-    auto ok          = select_flag == (int) PresetComboBox::FilamentAMSType::FROM_AMS;
-    ShowBadge(m_sync_badge || ok);
+void PlaterPresetComboBox::update_badge_according_flag()
+{
+    // A regular preset can match an AMS entry by name and colour even after editing its settings.
+    // Only the sidebar knows whether this row still represents a synchronized slot.
+    ShowBadge(m_sync_badge);
 }
 
 void PlaterPresetComboBox::set_sync_badge(bool show)
@@ -1724,6 +1725,10 @@ void PlaterPresetComboBox::sync_colour_config(const std::vector<std::string> &cl
     }
     clr_str.pop_back();
 
+    if (colour_opt->values[m_filament_idx] != clrs[0] || multi_colour_opt->values[m_filament_idx] != clr_str ||
+        (clrs.size() > 1 && colour_type_opt->values[m_filament_idx] != (is_gradient ? "0" : "1")))
+        set_sync_badge(false);
+
     multi_colour_opt->values[m_filament_idx] = clr_str;
     colour_opt->values[m_filament_idx] = clrs[0];
     colour_type_opt->values[m_filament_idx] = is_gradient ? "0" : "1";
@@ -2023,6 +2028,15 @@ void TabPresetComboBox::update_dirty()
 {
     // 1) Update the dirty flag of the current preset.
     m_collection->update_dirty();
+
+    // Multiple rows may use the same preset. Only the row bound to this editor was changed.
+    if (m_type == Preset::TYPE_FILAMENT && m_filament_idx >= 0 && m_collection->get_edited_preset().is_dirty && wxGetApp().plater()) {
+        auto &rows = wxGetApp().plater()->sidebar().combos_filament();
+        const size_t slot = size_t(m_filament_idx);
+        if (slot < rows.size() && slot < m_preset_bundle->filament_presets.size() &&
+            m_preset_bundle->filament_presets[slot] == m_collection->get_edited_preset().name)
+            rows[slot]->set_sync_badge(false);
+    }
 
     // 2) Update the labels.
     wxWindowUpdateLocker noUpdates(this);

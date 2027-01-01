@@ -20,6 +20,7 @@
 #include "slic3r/GUI/GUI_ObjectList.hpp"
 #include "slic3r/GUI/I18N.hpp"
 #include "slic3r/GUI/Plater.hpp"
+#include "../PlusMaskRemap.hpp"
 #include "slic3r/GUI/Gizmos/GLGizmoTextureDisplacement.hpp"
 #include "slic3r/Utils/UndoRedo.hpp"
 #include "libslic3r/CutUtils.hpp"
@@ -123,8 +124,7 @@ void TextureDisplacementPrepareJob::finalize(bool canceled, std::exception_ptr &
             // exactly, from the source triangles the refinement records - so they are put back after
             // restore_painting(), which resets every extra facet before remapping the channels it knows.
             std::optional<TriangleSelector::SavedPainting> saved_painting = volume->save_painting();
-            volume->set_mesh(TriangleMesh(std::move(m_results[i].mesh)));
-            volume->set_new_unique_id();
+            PlusMasks::replace_texture_mesh(plater->model(), *volume, TriangleMesh(std::move(m_results[i].mesh)), true);
             volume->calculate_convex_hull();
             volume->restore_painting(saved_painting);
             for (int slot = 0; slot < int(TEXTURE_DISPLACEMENT_MAX_LAYERS); ++slot)

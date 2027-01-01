@@ -909,24 +909,81 @@ struct ExtruderGroup : StaticBox
     }
 };
 
-// The U1 exchanges whole tools. The four cards are read-only and never enter
-// the Bambu rack editor. Diameters are always the selected slicing preset's.
+// Both the regular nozzle rows and the U1 cards apply the profile's actual
+// NozzleVolumeType. The menu position is not the enum value.
+static void apply_nozzle_flow(int index, ComboBox &combo, int choice)
+{
+    if (choice < 0 || unsigned(choice) >= combo.GetCount())
+        return;
+    auto *printer_tab = dynamic_cast<TabPrinter *>(wxGetApp().get_tab(Preset::TYPE_PRINTER));
+    if (!printer_tab)
+        return;
+    const auto type = NozzleVolumeType(intptr_t(combo.GetClientData(choice)));
+    printer_tab->set_extruder_volume_type(index, type);
+    if (auto *plater = wxGetApp().plater()) {
+        // Replace stale per-filament volume choices on every plate for this tool.
+        plater->update_filament_volume_map(index, static_cast<int>(type));
+        plater->update_machine_sync_status();
+    }
+}
+
+static bool is_u1_device(const MachineObject *machine)
+{
+    return machine && (machine->printer_type == "snapmaker-snapmaker-u1" || machine->printer_type == "Snapmaker U1");
+}
+
+// Use the same ComboBox as the regular nozzle rows. Painting just the closed
+// control as a card keeps its popup anchored to the tool, including in a flyout.
 class PlusU1Toolheads final : public wxPanel {
+    std::array<ComboBox *, 4> cards{};
     std::vector<double> diameters;
     int active = -1;
     wxBitmap icon;
 public:
     explicit PlusU1Toolheads(wxWindow *parent) : wxPanel(parent, wxID_ANY) {
         Hide();
-        SetBackgroundStyle(wxBG_STYLE_PAINT);
-        SetToolTip(_L("U1 toolheads and profile diameters. Orange marks the active tool reported by the selected printer."));
-        Bind(wxEVT_PAINT, &PlusU1Toolheads::paint, this);
+        auto *grid = new wxGridSizer(1, 4, 0, 0);
+        for (int i = 0; i < int(cards.size()); ++i) {
+            auto *card = cards[i] = new ComboBox(this, wxID_ANY, wxEmptyString, wxDefaultPosition,
+                                                  wxDefaultSize, 0, nullptr, wxCB_READONLY);
+            card->SetBackgroundStyle(wxBG_STYLE_PAINT);
+            card->GetDropDown().SetUseContentWidth(true);
+            card->SetCursor(wxCursor(wxCURSOR_HAND));
+            card->Bind(wxEVT_PAINT, [this, i](wxPaintEvent &) { paint(i); });
+            auto repaint = [card](wxMouseEvent &e) { card->Refresh(false); e.Skip(); };
+            card->Bind(wxEVT_ENTER_WINDOW, repaint);
+            card->Bind(wxEVT_LEAVE_WINDOW, repaint);
+            card->Bind(wxEVT_COMBOBOX, [this, i](wxCommandEvent &e) {
+                if (IsShown()) {
+                    auto *card = cards[i];
+                    card->Refresh(false);
+                    apply_nozzle_flow(i, *card, e.GetInt());
+                }
+            });
+            grid->Add(card, 0, wxEXPAND | wxTOP);
+        }
+        SetSizer(grid);
+    }
+
+    ComboBox *flow(int index) const {
+        return index >= 0 && index < int(cards.size()) ? cards[index] : nullptr;
     }
 
     void rescale() {
-        SetMinSize(wxSize(-1, FromDIP(56)));
         if (IsShown())
-            icon = create_scaled_bitmap("plus_u1_toolhead", this, 42);
+            icon = create_scaled_bitmap("plus_u1_toolhead", this, 37);
+        auto *grid = static_cast<wxGridSizer *>(GetSizer());
+        const int gap = FromDIP(4);
+        grid->SetHGap(gap);
+        for (auto *card : cards) {
+            grid->GetItem(card)->SetBorder(gap);
+            card->Rescale();
+            card->GetDropDown().SetFont(Label::Body_13);
+            card->SetMinSize(FromDIP(wxSize(40, 66)));
+        }
+        grid->SetMinSize(0, FromDIP(66) + gap);
+        InvalidateBestSize();
+        Layout();
         Refresh();
     }
 
@@ -934,15 +991,17 @@ public:
         const auto *model = cfg.option<ConfigOptionString>("printer_model");
         const auto *sizes = cfg.option<ConfigOptionFloats>("nozzle_diameter");
         if (!model || model->value != "Snapmaker U1" || !sizes || sizes->values.size() != 4) {
-            if (IsShown()) Hide();
+            if (IsShown()) {
+                for (auto *card : cards) card->CloseDropdown();
+                Hide();
+            }
             active = -1;
             return;
         }
         int next = -1;
         auto *devices = wxGetApp().getDeviceManager();
         auto *machine = devices ? devices->get_selected_machine() : nullptr;
-        if (machine && (machine->printer_type == "snapmaker-snapmaker-u1" || machine->printer_type == "Snapmaker U1") &&
-            machine->is_connected()) {
+        if (is_u1_device(machine) && machine->is_connected()) {
             const auto &heads = machine->GetAgentToolheads();
             for (const auto &head : heads.list)
                 if (head.id == heads.active_id && head.id >= 0 && head.id < 4)
@@ -952,6 +1011,13 @@ public:
             return;
         active = next;
         diameters = sizes->values;
+        for (size_t i = 0; i < cards.size(); ++i) {
+            const wxString name = wxString::Format("T%d", int(i + 1)) + "  " +
+                                  from_u8(get_diameter_string(float(diameters[i]))) + " mm";
+            cards[i]->SetName(name);
+            cards[i]->SetToolTip(name + "  /  " + _L_CONTEXT("Flow", "Nozzle Flow") +
+                                 "\n" + _L("Orange marks the active tool reported by the selected printer."));
+        }
         if (!IsShown()) {
             Show();
             rescale();
@@ -960,37 +1026,54 @@ public:
     }
 
 private:
-    void paint(wxPaintEvent &) {
-        wxAutoBufferedPaintDC dc(this);
+    void paint(int i) {
+        auto *card = cards[i];
+        wxAutoBufferedPaintDC dc(card);
         dc.SetBackground(wxBrush(GetParent()->GetBackgroundColour()));
         dc.Clear();
-        const int w = GetClientSize().x;
+        const auto size = card->GetClientSize();
+        if (size.x <= 0 || size.y <= 0 || i >= int(diameters.size())) return;
         const bool dark = wxGetApp().dark_mode();
+        const bool mounted = i == active;
+        const bool available = card->IsEnabled() && card->GetCount() > 0;
+        const bool hovered = available && card->GetScreenRect().Contains(wxGetMousePosition());
         const wxColour accent(dark ? "#FFA36D" : "#B74912");
-        for (int i = 0; i < int(diameters.size()); ++i) {
-            const bool mounted = i == active;
-            const int x = i * w / 4 + FromDIP(2);
-            const int width = (i + 1) * w / 4 - x - FromDIP(2);
-            if (width <= 0) continue;
-            dc.SetPen(mounted ? wxPen(accent) : *wxTRANSPARENT_PEN);
-            dc.SetBrush(wxBrush(wxColour(dark ? (mounted ? "#57423C" : "#3C3C43") : (mounted ? "#FFE7D6" : "#EDEDF1"))));
-            dc.DrawRoundedRectangle(x, FromDIP(3), width, FromDIP(52), FromDIP(5));
-            const int gap = FromDIP(4);
-            const int size = icon.IsOk() ? icon.GetWidth() : 0;
-            const wxString diameter = from_u8(get_diameter_string(float(diameters[i]))) + " mm";
-            dc.SetFont(Label::Body_10);
-            const int label = dc.GetTextExtent(diameter).x;
-            const int left = x + std::max(0, (width - label - size - gap) / 2);
-            const bool draw = size && width >= label + gap + size;
-            if (draw)
-                dc.DrawBitmap(icon, left, FromDIP(8), true);
-            const int tx = draw ? left + size + gap : x + (width - label) / 2;
-            dc.SetTextForeground(mounted ? accent : wxColour(dark ? "#EEEEF2" : "#24242A"));
-            dc.SetFont(Label::Body_12.Bold());
-            dc.DrawText(wxString::Format("T%d", i + 1), tx, FromDIP(10));
-            dc.SetFont(Label::Body_10);
-            dc.SetTextForeground(wxColour(dark ? "#C5C5CE" : "#53535D"));
-            dc.DrawText(diameter, tx, FromDIP(30));
+        const wxColour text(dark ? "#EEEEF2" : "#24242A");
+        const wxColour muted(dark ? "#C5C5CE" : "#53535D");
+        const wxColour fill(dark ? (mounted ? "#57423C" : hovered ? "#48484F" : "#3C3C43")
+                                 : (mounted ? "#FFE7D6" : hovered ? "#E3E3E8" : "#EDEDF1"));
+        dc.SetPen(mounted || hovered || card->HasFocus() ? wxPen(accent) : *wxTRANSPARENT_PEN);
+        dc.SetBrush(wxBrush(fill));
+        dc.DrawRoundedRectangle(0, 0, size.x, size.y, FromDIP(5));
+
+        const wxString diameter = from_u8(get_diameter_string(float(diameters[i]))) + " mm";
+        dc.SetFont(Label::Body_10);
+        const int label = dc.GetTextExtent(diameter).x;
+        const int gap = FromDIP(3);
+        const int image = icon.IsOk() ? icon.GetWidth() : 0;
+        const bool draw = image && size.x >= label + image + 3 * gap;
+        const int left = (size.x - label - (draw ? image + gap : 0)) / 2;
+        if (draw)
+            dc.DrawBitmap(icon, left, FromDIP(4), true);
+        const int tx = draw ? left + image + gap : std::max(0, left);
+        dc.SetTextForeground(mounted ? accent : text);
+        dc.SetFont(Label::Body_12.Bold());
+        dc.DrawText(wxString::Format("T%d", i + 1), tx, FromDIP(5));
+        dc.SetFont(Label::Body_10);
+        dc.SetTextForeground(muted);
+        dc.DrawText(diameter, tx, FromDIP(24));
+        if (available) {
+            const int x = size.x - FromDIP(10), y = FromDIP(12), r = FromDIP(3);
+            const wxPoint arrow[] = {{x-r, y}, {x+r, y}, {x, y+r+1}};
+            dc.SetPen(*wxTRANSPARENT_PEN);
+            dc.SetBrush(wxBrush(hovered ? accent : muted));
+            dc.DrawPolygon(3, arrow);
+        }
+        if (card->GetSelection() >= 0) {
+            const auto value = wxControl::Ellipsize(card->GetValue(), dc, wxELLIPSIZE_END, std::max(1, size.x - 2*gap));
+            const auto extent = dc.GetTextExtent(value);
+            dc.SetTextForeground(hovered ? accent : text);
+            dc.DrawText(value, (size.x - extent.x) / 2, size.y - extent.y - FromDIP(5));
         }
     }
 };
@@ -1121,6 +1204,8 @@ struct Sidebar::priv
     bool                    is_switching_diameter{false};
     Search::OptionsSearcher     searcher;
     std::string ams_list_device;
+    std::string u1_badge_device;
+    void update_u1_filament_badges(const MachineObject &machine);
 
     priv(Plater *plater) : plater(plater) {}
     ~priv();
@@ -1242,6 +1327,7 @@ void Sidebar::priv::layout_printer(bool isBBL, bool isDual)
     panel_printer_bed->Show(preset_bundle.is_bbl_vendor() || cfg.opt_bool("support_multi_bed_types"));
 
     extruder_dual_sizer->Show(isDual);
+    u1_toolheads->sync(cfg);
 
     // NEEDFIX requires AMS check or any type of ???
     // Single nozzle & non ams
@@ -1261,8 +1347,8 @@ void Sidebar::priv::layout_printer(bool isBBL, bool isDual)
         // The variant box switches the machine variant. The card below lists the nozzles when there
         // are flow variants to choose or extruders of different diameters; otherwise the box says it all.
         panel_nozzle_dia->Show(true);
-        extruder_single_sizer->Show(has_flow_variant || (multi_extruder_rows && mixed_diameters) ||
-                                    is_single_ext_multi_nozzle(cfg));
+        extruder_single_sizer->Show(!u1_toolheads->IsShown() &&
+            (has_flow_variant || (multi_extruder_rows && mixed_diameters) || is_single_ext_multi_nozzle(cfg)));
         single_extruder->SetNozzleRowCount(multi_extruder_rows ? size_t(extruder_count) : 1);
     } else {
         panel_nozzle_dia->Show(false);
@@ -1271,7 +1357,6 @@ void Sidebar::priv::layout_printer(bool isBBL, bool isDual)
     }
 
     single_extruder->RefreshNozzles();
-    u1_toolheads->sync(cfg);
 
     // ORCA ensure printer section is visible after changing printer from printer selection dialog
     // this will inform user on printer change when printer section is collapsed
@@ -1853,17 +1938,7 @@ ExtruderGroup::NozzleRow ExtruderGroup::create_nozzle_row()
     combo_flow->Bind(wxEVT_COMBOBOX, [this, row_index, combo_flow](wxCommandEvent &evt) {
         // A one-row card edits the extruder it was created for, a multi-row card one extruder per row.
         const int index = nozzle_row_count > 1 ? int(row_index) : group_index;
-        auto printer_tab = dynamic_cast<TabPrinter *>(wxGetApp().get_tab(Preset::TYPE_PRINTER));
-        NozzleVolumeType volume_type = NozzleVolumeType(intptr_t(combo_flow->GetClientData(evt.GetInt())));
-        printer_tab->set_extruder_volume_type(index, volume_type);
-        auto plater = GUI::wxGetApp().plater();
-        if (plater) {
-            // A new Flow type invalidates the per-filament volume choices stored on the
-            // plates for this extruder; rewrite them so the next apply/grouping sees the
-            // selected volume instead of a stale one.
-            plater->update_filament_volume_map(index, static_cast<int>(volume_type));
-            plater->update_machine_sync_status();
-        }
+        apply_nozzle_flow(index, *combo_flow, evt.GetInt());
     });
     combo_flow->SetToolTip(_L_CONTEXT("Flow", "Nozzle Flow"));
     row.flow = combo_flow;
@@ -2784,6 +2859,50 @@ bool Sidebar::priv::sync_extruder_list(bool &only_external_material, bool is_man
     return true;
 }
 
+// A U1 reports its four spools through the status stream. Unlike a Bambu AMS it has
+// no FROM_AMS combo entries. Read the cached trays here, never poll a printer on the UI thread.
+void Sidebar::priv::update_u1_filament_badges(const MachineObject &machine)
+{
+    auto &bundle = *wxGetApp().preset_bundle;
+    const auto &system = machine.GetFilaSystem();
+    const auto *colours = bundle.project_config.option<ConfigOptionStrings>("filament_colour");
+    const std::string device = machine.get_dev_id();
+    if (!system || !colours || device.empty() || combos_filament.empty())
+        return;
+
+    // Restore a saved palette once, only against the printer it was synced from.
+    // A later status message must never re-check a row that was edited locally.
+    const bool restore = u1_badge_device != device;
+    std::vector<std::string> saved;
+    if (restore) {
+        if (system->GetAmsList().empty())
+            return;
+        u1_badge_device = device;
+        const std::string ids = wxGetApp().app_config->get("ams_filament_ids", device);
+        boost::split(saved, ids, boost::is_any_of(","));
+    }
+
+    for (size_t i = 0; i < combos_filament.size(); ++i) {
+        auto *combo = combos_filament[i];
+        if (!restore && !combo->has_sync_badge())
+            continue;
+        const auto slot = bundle.filament_ams_list.find(combo->synced_slot());
+        const bool mapped = ams_list_device == device && slot != bundle.filament_ams_list.end();
+        const DevAmsTray *tray = mapped ? system->GetAmsTray(slot->second.opt_string("ams_id", 0u), slot->second.opt_string("slot_id", 0u)) :
+                                         i < 4 ? system->GetAmsTray("0", std::to_string(i)) : nullptr;
+        bool match = tray && tray->is_exists && !tray->is_slot_placeholder && !tray->setting_id.empty() &&
+                     i < colours->values.size() && i < bundle.filament_presets.size() && tray->color.size() >= 6 &&
+                     boost::iequals(colours->values[i], "#" + tray->color.substr(0, 6));
+        if (match && mapped)
+            match = slot->second.opt_string("filament_id", 0u) == tray->setting_id;
+        else if (match) {
+            const Preset *preset = bundle.filaments.find_preset(bundle.filament_presets[i], false);
+            match = preset && preset->filament_id == tray->setting_id && (!restore || (i < saved.size() && saved[i] == tray->setting_id));
+        }
+        combo->set_sync_badge(match);
+    }
+}
+
 void Sidebar::priv::update_sync_status(const MachineObject *obj)
 {
     if (single_extruder)
@@ -2836,11 +2955,15 @@ void Sidebar::priv::update_sync_status(const MachineObject *obj)
     bool printer_synced = false;
     // 1. update printer status
     const Preset &cur_preset = wxGetApp().preset_bundle->printers.get_edited_preset();
-    if (preset_bundle && preset_bundle->printers.get_edited_preset().get_printer_type(preset_bundle) == obj->get_show_printer_type()) {
+    const bool u1 = is_u1_device(obj) && cur_preset.config.opt_string("printer_model") == "Snapmaker U1";
+    if (u1 || preset_bundle->printers.get_edited_preset().get_printer_type(preset_bundle) == obj->get_show_printer_type()) {
         panel_printer_preset->ShowBadge(true);
         printer_synced = true;
 
-        wxGetApp().plater()->sidebar().udpate_combos_filament_badge();
+        if (u1)
+            update_u1_filament_badges(*obj);
+        else
+            wxGetApp().plater()->sidebar().udpate_combos_filament_badge();
     } else {
         clear_all_sync_status();
 
@@ -4231,12 +4354,17 @@ void Sidebar::update_presets(Preset::Type preset_type)
 #endif
         const std::string &name = preset_bundle.filaments.get_selected_preset_name();
         if (p->editing_filament >= 0) {
+            const size_t slot = size_t(p->editing_filament);
+            if (slot < filament_cnt && slot < preset_bundle.filament_presets.size() && preset_bundle.filament_presets[slot] != name)
+                p->combos_filament[slot]->set_sync_badge(false);
             preset_bundle.set_filament_preset(p->editing_filament, name);
         } else if (filament_cnt == 1) {
             // Single filament printer, synchronize the filament presets.
             Preset *preset = preset_bundle.filaments.find_preset(name, false);
-            if (preset) {
-                if (preset->is_compatible) preset_bundle.set_filament_preset(0, name);
+            if (preset && preset->is_compatible) {
+                if (!preset_bundle.filament_presets.empty() && preset_bundle.filament_presets[0] != name)
+                    p->combos_filament[0]->set_sync_badge(false);
+                preset_bundle.set_filament_preset(0, name);
             }
 
         }
@@ -4317,14 +4445,14 @@ void Sidebar::update_presets(Preset::Type preset_type)
         auto diameter = printer_preset.config.opt_string("printer_variant");
         const bool has_flow_variant = preset_bundle.support_different_extruders();
         auto update_extruder_variant = [&printer_preset, extruders, nozzle_volumes_def, nozzle_volumes, extruder_variants,
-                                        has_flow_variant](ExtruderGroup &extruder, size_t row, int index) {
-            ComboBox *combo_flow = extruder.rows[row].flow;
+                                        has_flow_variant](ComboBox *combo_flow, int index, bool card = false) {
             combo_flow->Clear();
             // A profile may leave the per-extruder lists shorter than the nozzle count (they are
             // padded when the printer is loaded, but a hand-written preset need not be).
             if (index >= int(extruder_variants->values.size()) || index >= int(extruders->values.size()) ||
                 index >= int(nozzle_volumes->values.size())) {
-                combo_flow->Hide();
+                if (card) combo_flow->Disable();
+                else combo_flow->Hide();
                 return;
             }
             int select = -1;
@@ -4339,7 +4467,13 @@ void Sidebar::update_presets(Preset::Type preset_type)
                 select = combo_flow->GetCount() - 1;
             combo_flow->SetSelection(select);
             // No flow variant for this printer or extruder: the diameter keeps the whole row.
-            combo_flow->Show(has_flow_variant && combo_flow->GetCount() > 0);
+            const bool available = has_flow_variant && combo_flow->GetCount() > 0;
+            if (card) {
+                combo_flow->Enable(available);
+                combo_flow->Refresh(false);
+            } else {
+                combo_flow->Show(available);
+            }
         };
 
         auto update_extruder_diameter = [&diameters, &nozzle_diameter, &diameter](int extruder_index,ExtruderGroup & extruder) {
@@ -4378,8 +4512,8 @@ void Sidebar::update_presets(Preset::Type preset_type)
             p->right_extruder->SetTitle(_L(DevPrinterConfigUtil::get_toolhead_display_name(printer_type, MAIN_EXTRUDER_ID, ToolHeadComponent::Nozzle, ToolHeadNameCase::TitleCase)));
             AMSCountPopupWindow::UpdateAMSCount(0, p->left_extruder);
             AMSCountPopupWindow::UpdateAMSCount(1, p->right_extruder);
-            update_extruder_variant(*p->left_extruder, 0, 0);
-            update_extruder_variant(*p->right_extruder, 0, 1);
+            update_extruder_variant(p->left_extruder->rows[0].flow, 0);
+            update_extruder_variant(p->right_extruder->rows[0].flow, 1);
             //if (!p->is_switching_diameter) {
                 update_extruder_diameter(0, *p->left_extruder);
                 update_extruder_diameter(1, *p->right_extruder);
@@ -4387,8 +4521,13 @@ void Sidebar::update_presets(Preset::Type preset_type)
             p->image_printer_bed->SetBitmap(create_scaled_bitmap(image_path, this, PRINTER_THUMBNAIL_SIZE.GetHeight()));
         } else {
             AMSCountPopupWindow::UpdateAMSCount(0, p->single_extruder);
-            for (size_t row = 0; row < p->single_extruder->NozzleRowCount(); ++row)
-                update_extruder_variant(*p->single_extruder, row, int(row));
+            if (p->u1_toolheads->IsShown()) {
+                for (int i = 0; i < 4; ++i)
+                    update_extruder_variant(p->u1_toolheads->flow(i), i, true);
+            } else {
+                for (size_t row = 0; row < p->single_extruder->NozzleRowCount(); ++row)
+                    update_extruder_variant(p->single_extruder->rows[row].flow, int(row));
+            }
             //if (!p->is_switching_diameter)
                 update_extruder_diameter(0, *p->single_extruder);
             // The card reads the nozzles out, the variant box above is what switches the machine.
@@ -6524,8 +6663,11 @@ void Sidebar::reset_fila_switch()
 
 // The Flow combo of extruder `extruder` (0 base), as Sidebar::update_presets() fills them: a row per extruder of a card
 // with several rows, the left and right cards of a printer with two extruder variants, else the one card's row.
-static ComboBox *flow_combo(const ExtruderGroup &single, const ExtruderGroup &left, const ExtruderGroup &right, int extruder)
+static ComboBox *flow_combo(const ExtruderGroup &single, const ExtruderGroup &left, const ExtruderGroup &right,
+                           const PlusU1Toolheads *u1, int extruder)
 {
+    if (u1 && u1->IsShown())
+        return u1->flow(extruder);
     if (extruder < 0)
         return nullptr;
     if (single.NozzleRowCount() > 1)
@@ -6540,7 +6682,7 @@ static ComboBox *flow_combo(const ExtruderGroup &single, const ExtruderGroup &le
 std::vector<NozzleVolumeType> Sidebar::nozzle_volume_types(int extruder) const
 {
     std::vector<NozzleVolumeType> types;
-    ComboBox *combo = flow_combo(*p->single_extruder, *p->left_extruder, *p->right_extruder, extruder);
+    ComboBox *combo = flow_combo(*p->single_extruder, *p->left_extruder, *p->right_extruder, p->u1_toolheads, extruder);
     // A person picks from the combo while it and the card it is on are shown.
     if (combo != nullptr && combo->IsShown() && combo->GetParent()->IsShown())
         for (unsigned int i = 0; i < combo->GetCount(); ++i)
@@ -6561,7 +6703,7 @@ std::vector<NozzleVolumeType> Sidebar::nozzle_volume_types(const DynamicPrintCon
 
 void Sidebar::pick_nozzle_volume_type(int extruder, NozzleVolumeType type)
 {
-    ComboBox *combo = flow_combo(*p->single_extruder, *p->left_extruder, *p->right_extruder, extruder);
+    ComboBox *combo = flow_combo(*p->single_extruder, *p->left_extruder, *p->right_extruder, p->u1_toolheads, extruder);
     if (combo == nullptr)
         return;
     for (unsigned int i = 0; i < combo->GetCount(); ++i)
@@ -6703,37 +6845,38 @@ void Sidebar::load_ams_list(MachineObject* obj)
         return;
     }
     BOOST_LOG_TRIVIAL(info) << __FUNCTION__ << boost::format(": %1% items") % filament_ams_list.size();
-    wxGetApp().preset_bundle->filament_ams_list = filament_ams_list;
-
-    std::vector<int> synced_slots;
-    for (auto c : p->combos_filament){
-        synced_slots.push_back(c->synced_slot());
-        c->set_sync_badge(false);
-        c->update();
-    }
-
-    if (!device_change) {
-        size_t combo_index = 0;
-        for (const auto &entry : filament_ams_list) {
-            const auto &tray = entry.second;
-            const bool has_filament = !tray.opt_string("filament_id", 0u).empty();
-            const bool is_placeholder = tray.has("filament_slot_placeholder") &&
-                                         tray.opt_bool("filament_slot_placeholder", 0u);
-            if (!has_filament && !is_placeholder) {
-                continue;
+    // Refresh the actual source of each row. Mapped, merged and manually edited
+    // filaments have no reliable positional relationship to the printer's tray list.
+    const bool first_bambu_list = (!same_device || previous_filament_ams_list.empty()) && wxGetApp().preset_bundle->is_bbl_vendor();
+    previous_filament_ams_list.swap(filament_ams_list);
+    const auto &current = previous_filament_ams_list;
+    const auto &previous = filament_ams_list;
+    for (auto *combo : p->combos_filament) {
+        const int source = combo->synced_slot();
+        const auto now = current.find(source);
+        const auto old = previous.find(source);
+        bool keep = same_device && combo->has_sync_badge() && now != current.end() && old != previous.end() &&
+                    now->second == old->second;
+        combo->update();
+        if (first_bambu_list && combo->GetSelection() >= 0 &&
+            combo->GetFlag(combo->GetSelection()) == int(PresetComboBox::FilamentAMSType::FROM_AMS)) {
+            // Recover an existing Bambu assignment on connect, never on a routine list refresh.
+            const auto &bundle = *wxGetApp().preset_bundle;
+            const size_t i = size_t(combo->get_filament_idx());
+            const auto *colours = bundle.project_config.option<ConfigOptionStrings>("filament_colour");
+            const Preset *preset = i < bundle.filament_presets.size() ? bundle.filaments.find_preset(bundle.filament_presets[i], false) : nullptr;
+            if (preset && !preset->is_dirty && colours && i < colours->values.size()) {
+                for (const auto &entry : current) {
+                    if (!preset->filament_id.empty() && entry.second.opt_string("filament_id", 0u) == preset->filament_id &&
+                        entry.second.opt_string("filament_colour", 0u) == colours->values[i]) {
+                        combo->set_synced_slot(entry.first);
+                        keep = true;
+                        break;
+                    }
+                }
             }
-            if (combo_index >= p->combos_filament.size()) {
-                break;
-            }
-            const auto *filament_changed = dynamic_cast<const ConfigOptionBool *>(tray.option("filament_changed"));
-            const bool show_badge = has_filament && !is_placeholder && filament_changed != nullptr && filament_changed->value;
-            p->combos_filament[combo_index]->set_sync_badge(show_badge);
-            // "filament_changed" survives above only in a slot that still holds the filament it was synced with.
-            const auto synced = filament_ams_list.find(synced_slots[combo_index]);
-            if (show_badge && synced != filament_ams_list.end() && synced->second.has("filament_changed"))
-                p->combos_filament[combo_index]->set_synced_slot(synced->first);
-            ++combo_index;
         }
+        combo->set_sync_badge(keep);
     }
     update_filament_levels();
 
@@ -6925,6 +7068,8 @@ Sidebar::AmsSyncApplied Sidebar::apply_ams_sync(bool direct_sync, std::map<int, 
     applied.filaments = n;
     if (n == 0)
         return applied;
+    if (wxGetApp().preset_bundle->printers.get_edited_preset().config.opt_string("printer_model") == "Snapmaker U1")
+        p->u1_badge_device = p->ams_list_device;
     // Replace unknown filament IDs with the resolved preset's filament_id
     auto &filaments        = wxGetApp().preset_bundle->filaments;
     auto &filament_presets = wxGetApp().preset_bundle->filament_presets;
@@ -14082,10 +14227,10 @@ void Plater::priv::filament_preset_picked(int idx, const std::string& preset_nam
     if (was_support != is_support_filament(idx) && wxGetApp().app_config->get("auto_calculate_flush") == "all") {
         sidebar->auto_calc_flushing_volumes(idx);
     }
-    if (combo != nullptr && item >= 0) {
-        const bool from_ams = combo->GetFlag(item) == (int)PresetComboBox::FilamentAMSType::FROM_AMS;
-        combo->set_sync_badge(from_ams);
-        combo->set_synced_slot(from_ams ? combo->selected_ams_filament() : -1);
+    if (combo != nullptr) {
+        const int source = item >= 0 ? combo->selected_ams_filament() : -1;
+        combo->set_sync_badge(source >= 0);
+        combo->set_synced_slot(source);
         sidebar->update_filament_levels();
     }
     q->on_filament_change(idx);

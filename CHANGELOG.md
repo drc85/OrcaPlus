@@ -1,5 +1,29 @@
 # Orca+ changelog
 
+## Unreleased
+
+## [1.0.2](https://github.com/drc85/OrcaPlus/releases/tag/v1.0.2) — 2027-01-01
+
+### Texture and surface masks
+
+- **Stamp** now keeps the three mask thumbnails under the active texture, in the same place as the other painting tools. **Reset**, **Bake** and **Close** use compact buttons that fit their labels. **Stop** remains available during baking.
+- Fixed **SET / LOAD** after colour painting, texture edits and part reordering. You can reuse a mask with a different filament without losing paint outside the mask.
+- Improved mask recovery after smoothing, texture baking and undo/redo. Very fine details may still change on coarser meshes.
+
+### Printer controls
+
+- Improved the **Snapmaker U1** printer panel. The T1–T4 cards show nozzle size and let you select flow per toolhead.
+- Added a 3D build plate base for the **Bambu Lab H3C**. The printable area is unchanged.
+- Made the **H3C Device** view more compact and moved dryer humidity next to spool 8.
+- Fixed filament sync indicators on **Snapmaker and Bambu** printers. Changing a colour, preset or filament setting clears the orange check on the edited slot until the next sync.
+- Updated **Nozzle Settings** to use orange checks for installed hotends.
+
+### Workspace and startup
+
+- Fresh installations start with the Orca+ toolbar, colours, expert controls, library layout, preview and 3D view settings. Existing preferences are preserved. Choose your own printers, filaments and plugins during setup or later.
+- Fixed the brief blue Windows title bar on startup.
+- Reduced toolbar redraws and tab activity while Orca+ runs in the background.
+
 ## [1.0.1](https://github.com/drc85/OrcaPlus/releases/tag/v1.0.1) — 2027-01-01
 
 ### Plugins

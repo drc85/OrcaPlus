@@ -4,22 +4,14 @@
 #include "GUI_ObjectList.hpp"
 #include <functional>
 #include <imgui.h>
-#include "libslic3r/PlusSurface.hpp"
+#include "PlusMaskBinding.hpp"
 namespace Slic3r::GUI::PlusMasks {
 inline std::unique_ptr<GLTexture> thumbnails[3];
 inline int overlay=-1;
 inline std::weak_ptr<ModelInfo> overlaySource;
 inline const void* painterOwner=nullptr;
 inline std::function<void(Field&)> capturePaint;
-inline std::function<bool(const Field&)> restorePaint;
-inline bool selectedSurface(Plater* pl,const Field& f){
-    int i=pl->get_selection().get_object_idx();
-    if(i<0||size_t(i)>=pl->model().objects.size())return false;
-    PlusSurface::Snapshot snapshot;
-    auto* volume=PlusSurface::resolve(pl->model(),f.surface,snapshot.paint);
-    const auto& parts=pl->model().objects[i]->volumes;
-    return volume&&std::find(parts.begin(),parts.end(),volume)!=parts.end();
-}
+inline std::function<bool(const ModelVolume*,const FacetsAnnotation&)> restorePaint;
 inline bool slotsUI(bool available,const std::function<Field()>& capture,const std::function<void(const Field&)>& restore,const void* painter=nullptr,const std::string& creatorId={},ImU32 tint=IM_COL32_WHITE){
     auto* pl=wxGetApp().plater();if(!pl)return false;
     auto& info=pl->model().model_info;
@@ -71,7 +63,7 @@ inline bool slotsUI(bool available,const std::function<Field()>& capture,const s
             std::weak_ptr<ModelInfo> source;
             std::string raw;
             Field field;
-            ObjectID owner,project;
+            ObjectID project;
         };
         static Cache cache[3];auto& entry=cache[k];
         if(entry.source.lock()!=info||entry.project!=pl->model().id()||(!info&&!entry.raw.empty())){
@@ -79,11 +71,7 @@ inline bool slotsUI(bool available,const std::function<Field()>& capture,const s
             if(entry.raw!=raw||entry.project!=pl->model().id()){
                 entry.project=pl->model().id();
                 entry.raw=raw;entry.field=Field::decode(raw);
-                thumbnails[k].reset();entry.owner=ObjectID();
-                std::istringstream ref(entry.field.surface.substr(0,80));
-                size_t index;std::string version;
-                if(ref>>version>>index&&version=="F1"&&index<pl->model().objects.size())
-                    entry.owner=pl->model().objects[index]->id();
+                thumbnails[k].reset();
             }
         }
         const auto& field=entry.field;
@@ -93,7 +81,7 @@ inline bool slotsUI(bool available,const std::function<Field()>& capture,const s
         bool hit=ImGui::InvisibleButton("##mask",{w,h+header});
         if(field.valid()){
             std::string title;
-            for(auto* obj:pl->model().objects)if(obj->id()==entry.owner){title=obj->name;break;}
+            if(auto* part=displayedPart(pl->model(),k))title=part->get_object()->name;
             if(title.empty())title=field.surface.size()>1&&field.surface[1]==':'?"Creator":"Unavailable";
             auto* face=ImGui::GetFont();
             const auto size=face->CalcTextSizeA(font,FLT_MAX,0,title.c_str());
@@ -148,7 +136,7 @@ inline bool slotsUI(bool available,const std::function<Field()>& capture,const s
                 if(hit&&left&&available){
                     auto snapshot=capture();
                     if(painter&&painter==painterOwner&&capturePaint)capturePaint(snapshot);
-                    if(painter&&!selectedSurface(pl,snapshot)){
+                    if(painter&&(!snapshot.valid()||snapshot.surface.empty())){
                         ImGui::OpenPopup("Paint first");snapshot={};
                     }
                     auto data=snapshot.encode();
@@ -158,10 +146,14 @@ inline bool slotsUI(bool available,const std::function<Field()>& capture,const s
                     }
                 }else if(hit&&!left&&field.valid()){
                     if(painter){
-                        loaded=selectedSurface(pl,field)&&
-                            pl->model().objects[pl->get_selection().get_object_idx()]->id()==entry.owner&&
-                            painter==painterOwner&&restorePaint&&restorePaint(field);
-                        if(!loaded)ImGui::OpenPopup("Surface unavailable");
+                        // The open painter knows the actual edited volume. The
+                        // sidebar selection can be empty during a tool switch.
+                        PlusSurface::Snapshot snapshot;
+                        auto* part=PlusSurface::resolve(pl->model(),field.surface,snapshot.paint);
+                        if(!part)ImGui::OpenPopup("Surface unavailable");
+                        else if(!available||painter!=painterOwner||!restorePaint||!restorePaint(part,snapshot.paint))
+                            ImGui::OpenPopup("Mask target");
+                        else loaded=true;
                     }else if(restore){
                         if(!creatorId.empty()&&field.surface!="4:"+creatorId&&field.surface!="5:"+creatorId&&field.surface!="8:"+creatorId)
                             ImGui::OpenPopup("Surface unavailable");
@@ -177,7 +169,12 @@ inline bool slotsUI(bool available,const std::function<Field()>& capture,const s
             ImGui::EndPopup();
         }
         if(ImGui::BeginPopup("Surface unavailable")){
-            ImGui::TextUnformatted("Select the original model and use a mask saved after painting or stamping.");
+            ImGui::TextUnformatted("The saved surface is missing, changed or ambiguous. The mask has been kept.");
+            if(ImGui::Button("OK"))ImGui::CloseCurrentPopup();
+            ImGui::EndPopup();
+        }
+        if(ImGui::BeginPopup("Mask target")){
+            ImGui::TextUnformatted("Open the paint tool on the object shown above the mask.");
             if(ImGui::Button("OK"))ImGui::CloseCurrentPopup();
             ImGui::EndPopup();
         }

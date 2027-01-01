@@ -187,7 +187,7 @@ TroubleshootDialog::TroubleshootDialog()
     m_header_logo     = new wxStaticBitmap(this, wxID_ANY, m_logo.bmp());
     auto logo_line    = new wxPanel(this, wxID_ANY, wxDefaultPosition, wxSize(-1, FromDIP(2)));
     logo_line->SetBackgroundColour(wxColour("#FF986F"));
-    auto version      = new Label(this, "Orca+ 1.0.1 BETA", wxALIGN_CENTRE_HORIZONTAL);
+    auto version      = new Label(this, Slic3r::GUI::plusVersionLabel, wxALIGN_CENTRE_HORIZONTAL);
     wxFont version_font = GetFont();
     version_font = version_font.Scaled(1.10f); // SetPointSize(18) not works on macOS because it uses a 72 PPI reference
     version->SetFont(version_font);

@@ -2,6 +2,7 @@
 #include <algorithm>
 #include <cstddef>
 #include <map>
+#include <string>
 #include <thread>
 #include <utility>
 #include <vector>
@@ -20,6 +21,7 @@
 #include <catch2/matchers/catch_matchers_floating_point.hpp>
 #include "libslic3r/MeshRepair.hpp"
 #include "libslic3r/Model.hpp"
+#include "libslic3r/PlusSurface.hpp"
 #include "libslic3r/ObjectID.hpp"
 #include "libslic3r/TriangleSelector.hpp"
 #include "libslic3r/Geometry.hpp"
@@ -845,4 +847,149 @@ TEST_CASE("An object's small perimeter speeds in percent are taken of its own wa
     object->config.set_key_value(speeds.small_key,
                                  new ConfigOptionFloatsOrPercentsNullable{ FloatOrPercent(200., true) });
     CHECK_THAT(Model::findMaxSpeed(object), Catch::Matchers::WithinAbs(80., 1e-9));
+}
+
+namespace {
+struct SavedSurfaceMask {
+    Model        model;
+    ModelObject *object = model.add_object();
+    ModelVolume *part   = object->add_volume(make_cube(20, 25, 30), ModelVolumeType::MODEL_PART, false);
+
+    std::string save_and_clear() const
+    {
+        auto &paint = part->fuzzy_skin_facets;
+        paint.set_triangle_from_string(1, "4");   // Entire triangle.
+        paint.set_triangle_from_string(5, "401"); // One child of a split triangle.
+        auto saved = PlusSurface::bind(model, *part, paint);
+        paint.reset();
+        return saved;
+    }
+};
+} // namespace
+
+TEST_CASE("A saved surface mask survives clearing paint and moving the part and its instance", "[Model][PlusSurface][Regression]")
+{
+    SavedSurfaceMask fixture;
+    auto *instance = fixture.object->add_instance();
+    const auto saved = fixture.save_and_clear();
+    REQUIRE_FALSE(saved.empty());
+    REQUIRE(fixture.part->fuzzy_skin_facets.empty());
+    fixture.object->name = "Renamed";
+    instance->set_offset(Vec3d(20., -10., 4.));
+    fixture.part->set_offset(Vec3d(-2., 9., 7.));
+
+    PlusSurface::Snapshot restored;
+    REQUIRE(PlusSurface::resolve(fixture.model, saved, restored.paint) == fixture.part);
+    CHECK(restored.paint.get_triangle_as_string(1) == "4");
+    CHECK(restored.paint.get_triangle_as_string(5) == "401");
+    CHECK(fixture.part->fuzzy_skin_facets.empty());
+}
+
+TEST_CASE("A saved surface mask follows the original part when object and volume positions change", "[Model][PlusSurface][Regression]")
+{
+    SavedSurfaceMask fixture;
+    auto *other = fixture.model.add_object();
+    other->add_volume(make_cube(12, 13, 14), ModelVolumeType::MODEL_PART, false);
+    fixture.object->add_volume(make_cube(4, 5, 6), ModelVolumeType::PARAMETER_MODIFIER, false);
+    const auto saved = fixture.save_and_clear();
+
+    SECTION("objects change order") { std::swap(fixture.model.objects[0], fixture.model.objects[1]); }
+    SECTION("a modifier moves before the part") { std::swap(fixture.object->volumes[0], fixture.object->volumes[1]); }
+
+    PlusSurface::Snapshot restored;
+    REQUIRE(PlusSurface::resolve(fixture.model, saved, restored.paint) == fixture.part);
+    CHECK(restored.paint.get_triangle_as_string(1) == "4");
+    CHECK(restored.paint.get_triangle_as_string(5) == "401");
+}
+
+TEST_CASE("A surface mask never guesses between two identical parts after its slot changes", "[Model][PlusSurface][Regression]")
+{
+    SavedSurfaceMask fixture;
+    const auto saved = fixture.save_and_clear();
+    fixture.model.add_object()->add_volume(make_cube(20, 25, 30), ModelVolumeType::MODEL_PART, false);
+    fixture.model.add_object()->add_volume(make_cube(3, 5, 7), ModelVolumeType::MODEL_PART, false);
+    std::swap(fixture.model.objects[0], fixture.model.objects[2]);
+    PlusSurface::Snapshot restored;
+    CHECK(PlusSurface::resolve(fixture.model, saved, restored.paint) == nullptr);
+    CHECK(restored.paint.empty());
+}
+
+TEST_CASE("A surface mask rejects stale triangle indices after mesh reordering", "[Model][PlusSurface][Regression]")
+{
+    SavedSurfaceMask fixture;
+    const auto saved = fixture.save_and_clear();
+    auto mesh = fixture.part->mesh().its;
+    std::swap(mesh.indices[1], mesh.indices[8]);
+    std::swap(mesh.indices[5], mesh.indices[10]);
+    fixture.part->set_mesh(std::move(mesh));
+
+    PlusSurface::Snapshot restored;
+    CHECK(PlusSurface::resolve(fixture.model, saved, restored.paint) == nullptr);
+    CHECK(restored.paint.empty());
+}
+
+TEST_CASE("A color mask restores only the selected filament after clearing the selector", "[Model][PlusSurface]")
+{
+    SavedSurfaceMask fixture;
+    TriangleSelector selector(fixture.part->mesh());
+    selector.set_facet(1, EnforcerBlockerType::Extruder3);
+    selector.set_facet(5, EnforcerBlockerType::Extruder2);
+    EnforcerBlockerStateMap selected{};
+    selected[size_t(EnforcerBlockerType::Extruder3)] = EnforcerBlockerType::FUZZY_SKIN;
+    selector.remap_triangle_state(selected);
+    PlusSurface::Snapshot captured;
+    captured.paint.set(selector);
+    const auto saved = PlusSurface::bind(fixture.model, *fixture.part, captured.paint);
+    selector.reset();
+    captured.paint.reset();
+
+    PlusSurface::Snapshot restored;
+    REQUIRE(PlusSurface::resolve(fixture.model, saved, restored.paint) == fixture.part);
+    selector.deserialize(restored.paint.get_data());
+    EnforcerBlockerStateMap target{};
+    target[size_t(EnforcerBlockerType::FUZZY_SKIN)] = EnforcerBlockerType::Extruder4;
+    selector.remap_triangle_state(target);
+    CHECK(selector.has_facets(EnforcerBlockerType::Extruder4));
+    CHECK_FALSE(selector.has_facets(EnforcerBlockerType::Extruder2));
+    CHECK(restored.paint.get_triangle_as_string(1) == "4");
+    CHECK(restored.paint.get_triangle_as_string(5).empty());
+}
+
+TEST_CASE("A paint selector restores partial texture facets after removing a preceding object", "[Model][PlusSurface][Regression]")
+{
+    Model model;
+    auto *preceding = model.add_object();
+    auto *part = model.add_object()->add_volume(make_cube(20, 25, 30), ModelVolumeType::MODEL_PART, false);
+    PlusSurface::Snapshot seed;
+    seed.paint.set_triangle_from_string(3, "401");
+    TriangleSelector texture(part->mesh());
+    texture.deserialize(seed.paint.get_data());
+    REQUIRE(texture.has_facets(EnforcerBlockerType::ENFORCER));
+    PlusSurface::Snapshot captured;
+    captured.paint.set(texture);
+    const auto saved = PlusSurface::bind(model, *part, captured.paint);
+    texture.reset();
+    REQUIRE(model.delete_object(preceding));
+
+    PlusSurface::Snapshot restored;
+    REQUIRE(PlusSurface::resolve(model, saved, restored.paint) == part);
+    texture.deserialize(restored.paint.get_data());
+    CHECK(texture.has_facets(EnforcerBlockerType::ENFORCER));
+    CHECK(restored.paint.get_triangle_as_string(3) == "401");
+}
+
+TEST_CASE("A surface mask rejects unrelated replacements and invalid paint data", "[Model][PlusSurface][Regression]")
+{
+    SavedSurfaceMask fixture;
+    auto saved = fixture.save_and_clear();
+    REQUIRE_FALSE(saved.empty());
+    SECTION("an unrelated object replaces the original") {
+        fixture.model.delete_object(fixture.object);
+        fixture.model.add_object()->add_volume(make_cube(7, 9, 11), ModelVolumeType::MODEL_PART, false);
+    }
+    SECTION("the saved data has an invalid suffix") { saved += " 12 INVALID"; }
+    SECTION("the saved data is truncated") { saved.resize(2); }
+
+    PlusSurface::Snapshot restored;
+    CHECK(PlusSurface::resolve(fixture.model, saved, restored.paint) == nullptr);
 }

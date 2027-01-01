@@ -5823,11 +5823,10 @@ void GLGizmoCut3D::on_render_input_window(float x, float y, float bottom_limit)
                             PlusSurface::Snapshot snapshot;snapshot.paint.set(*shape.brush);
                             field.surface=PlusSurface::bind(wxGetApp().plater()->model(),*vol,snapshot.paint);
                         };
-                        PlusMasks::restorePaint=[&](const PlusMasks::Field& field){
-                            PlusSurface::Snapshot snapshot;
-                            if(PlusSurface::resolve(wxGetApp().plater()->model(),field.surface,snapshot.paint)!=vol)return false;
+                        PlusMasks::restorePaint=[&](const ModelVolume* part,const FacetsAnnotation& paint){
+                            if(part!=vol)return false;
                             auto selection=std::make_shared<TriangleSelector>(vol->mesh(),.28f);
-                            selection->deserialize(snapshot.paint.get_data(),false);
+                            selection->deserialize(paint.get_data(),false);
                             shape.brush=std::move(selection);shape.invert=false;
                             shape.showPatch(shape.brush->get_facets_strict(EnforcerBlockerType::FUZZY_SKIN),-1);
                             return true;

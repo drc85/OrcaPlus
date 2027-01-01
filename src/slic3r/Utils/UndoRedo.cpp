@@ -695,6 +695,11 @@ private:
 	// their own IDs, therefore there are temporary IDs generated for them and stored to m_shared_ptr_to_object_id.
 	std::map<ObjectID, std::unique_ptr<ObjectHistoryBase>> 	m_objects;
 	std::map<const void*, ObjectID>							m_shared_ptr_to_object_id;
+    // Separate histories keep the large mask strings deduplicated and subject to normal
+    // stack pruning. The fourth entry records which mask was active for a failed remap.
+    ObjectBase m_mask_ids[4];
+    using MaskHistory = MutableObjectHistory<std::string>;
+
 	// Snapshot history (names with timestamps).
 	std::vector<Snapshot>									m_snapshots;
 	// Timestamp of the active snapshot.
@@ -816,6 +821,7 @@ namespace cereal
 }
 
 #include <libslic3r/Model.hpp>
+#include <libslic3r/PlusSurface.hpp>
 #include <slic3r/GUI/Selection.hpp>
 #include <slic3r/GUI/Gizmos/GLGizmosManager.hpp>
 #include "slic3r/GUI/GUI_App.hpp"
@@ -935,6 +941,40 @@ void StackImpl::take_snapshot(const std::string& snapshot_name, const Slic3r::Mo
 }
 
 // Store the current application state onto the Undo / Redo stack, remove all snapshots after m_active_snapshot_time.
+static const std::string mask_keys[] = {"OrcaPlusMask01", "OrcaPlusMask02", "OrcaPlusMask03", "OrcaPlusMaskActive"};
+
+static const std::string &project_mask(const Model &model, size_t i)
+{
+    static const std::string empty;
+    if (model.model_info) {
+        const auto &items = model.model_info->metadata_items;
+        auto it = items.find(mask_keys[i]);
+        if (it != items.end() && (i == 3 || it->second.find("|F1 ") != std::string::npos ||
+                                  it->second.find("|unmapped F1 ") != std::string::npos))
+            return it->second;
+    }
+    return empty;
+}
+
+// Look up the owning part before and after the mesh is restored. A failed transfer
+// deliberately disables the original binding, so only its object/part hint remains.
+static const ModelVolume *mask_part(const Model &model, const std::string &raw)
+{
+    const size_t start = raw.find('|') + 1;
+    const bool unmapped = raw.compare(start, 9, "unmapped ") == 0;
+    std::istringstream input(raw.substr(start + (unmapped ? 9 : 0), 120));
+    input.imbue(std::locale::classic());
+    size_t oi, vi, count;
+    uint64_t sig;
+    std::string version;
+    if (!(input >> version >> oi >> vi >> sig >> count) || version != "F1")
+        return nullptr;
+    if (!unmapped)
+        return PlusSurface::locate(model, oi, vi, sig, count);
+    return oi < model.objects.size() && vi < model.objects[oi]->volumes.size() ?
+        model.objects[oi]->volumes[vi] : nullptr;
+}
+
 void StackImpl::take_snapshot(const std::string& snapshot_name, const Slic3r::Model& model, const Slic3r::GUI::Selection& selection, const Slic3r::GUI::GLGizmosManager& gizmos, const Slic3r::GUI::PartPlateList& plate_list, const SnapshotData& snapshot_data)
 {
 	// Release old snapshot data.
@@ -950,6 +990,12 @@ void StackImpl::take_snapshot(const std::string& snapshot_name, const Slic3r::Mo
 	}
 	// Take new snapshots.
 	this->save_mutable_object<Slic3r::Model>(model);
+    for (size_t i = 0; i < 4; ++i) {
+        auto &history = m_objects[m_mask_ids[i].id()];
+        if (!history)
+            history = std::make_unique<MaskHistory>();
+        static_cast<MaskHistory *>(history.get())->save(m_active_snapshot_time, m_current_time, project_mask(model, i));
+    }
 	m_selection.volumes_and_instances.clear();
 	m_selection.volumes_and_instances.reserve(selection.get_volume_idxs().size());
 	m_selection.mode = selection.get_mode();
@@ -1015,12 +1061,48 @@ void StackImpl::load_snapshot(size_t timestamp, Slic3r::Model& model, Slic3r::GU
 		throw Slic3r::RuntimeError((boost::format("Snapshot with timestamp %1% does not exist") % timestamp).str());
 
 	m_active_snapshot_time = timestamp;
+    // SET, rename and deletion are project operations independent of painting undo. Only
+    // exchange the placement of an existing slot when its preview and owning object agree.
+    const auto load_mask = [&](size_t i) {
+        return static_cast<const MaskHistory *>(m_objects.at(m_mask_ids[i].id()).get())->load(timestamp);
+    };
+    struct PendingMask { std::string raw; ObjectID owner, part; } pending[3];
+    for (size_t i = 0; i < 3; ++i) {
+        const auto &current = project_mask(model, i);
+        if (current.empty())
+            continue;
+        auto saved = load_mask(i);
+        const size_t sep = current.find('|');
+        if (saved.empty() || current == saved || saved.find('|') != sep || current.compare(0, sep, saved, 0, sep))
+            continue;
+        if (const auto *part = mask_part(model, current))
+            pending[i] = {std::move(saved), part->get_object()->id(), part->id()};
+    }
 	// BBS: reuse objects for backup, objects should clear children before load them
 	model.collect_reusable_objects(m_reusable_objects);
 	// model.clear_objects();
 	model.clear_materials();
 	this->load_mutable_object<Slic3r::Model>(ObjectID(it_snapshot->model_id), model);
 	model.update_links_bottom_up_recursive();
+    const auto prior = model.model_info;
+    for (size_t i = 0; i < 3; ++i) {
+        auto &change = pending[i];
+        if (change.raw.empty())
+            continue;
+        const auto *part = mask_part(model, change.raw);
+        if (!part || part->get_object()->id() != change.owner || part->id() == change.part)
+            continue;
+        if (model.model_info == prior)
+            model.model_info = std::make_shared<ModelInfo>(*prior);
+        auto &items = model.model_info->metadata_items;
+        const auto slot = std::to_string(i + 1);
+        if (change.raw.find("|unmapped ") != std::string::npos && project_mask(model, 3) == slot)
+            items.erase(mask_keys[3]);
+        else if (project_mask(model, i).find("|unmapped ") != std::string::npos &&
+                 project_mask(model, 3).empty() && load_mask(3) == slot)
+            items[mask_keys[3]] = slot;
+        items[mask_keys[i]] = std::move(change.raw);
+    }
 	m_selection.volumes_and_instances.clear();
 	this->load_mutable_object<Selection>(m_selection.id(), m_selection);
     //gizmos.reset_all_states(); FIXME: is this really necessary? It is quite unpleasant for the gizmo undo/redo substack

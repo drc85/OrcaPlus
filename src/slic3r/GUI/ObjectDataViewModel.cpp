@@ -35,7 +35,7 @@
 #include <wx/dynarray.h>
 
 
-#include "libslic3r/PlusSurface.hpp"
+#include "PlusMaskBinding.hpp"
 namespace Slic3r {
 
 namespace GUI {
@@ -1835,34 +1835,9 @@ void ObjectDataViewModel::GetValue(wxVariant &variant, const wxDataViewItem &ite
             const auto& model=wxGetApp().model();
             auto* obj=live_model_object(node->m_model_object,model.objects);
             if(obj&&model.model_info){
-                struct Binding {
-                    std::weak_ptr<ModelInfo> info;
-                    const ModelVolume* part=nullptr;
-                    const void* vertices=nullptr;
-                    size_t owner=0;
-                    bool valid=false;
-                };
-                static Binding slots[3];
                 for(int i=0;i<3;++i){
-                    auto& binding=slots[i];
-                    const auto& metadata=model.model_info->metadata_items;
-                    auto it=metadata.find("OrcaPlusMask0"+std::to_string(i+1));
-                    if(it==metadata.end())continue;
-                    size_t oi,vi;std::string ver;
-                    if(binding.info.lock()==model.model_info&&binding.part&&
-                       (binding.owner>=model.objects.size()||model.objects[binding.owner]!=obj))continue;
-                    if(binding.info.lock()!=model.model_info||!binding.part||
-                       std::find(obj->volumes.begin(),obj->volumes.end(),binding.part)==obj->volumes.end()||
-                       binding.vertices!=binding.part->mesh().its.vertices.data()){
-                        auto placement=PlusSurface::placement(it->second);
-                        std::istringstream source(placement);
-                        if(!(source>>ver>>oi>>vi)||ver!="F1"||oi>=model.objects.size()||model.objects[oi]!=obj||vi>=obj->volumes.size())continue;
-                        PlusSurface::Snapshot snapshot;
-                        binding.owner=oi;binding.info=model.model_info;binding.part=obj->volumes[vi];
-                        binding.vertices=binding.part->mesh().its.vertices.data();
-                        binding.valid=PlusSurface::resolve(model,placement,snapshot.paint)!=nullptr;
-                    }
-                    if(!binding.valid)continue;
+                    const auto* part=PlusMasks::displayedPart(model,i);
+                    if(!part||part->get_object()!=obj)continue;
                     variant << create_scaled_bitmap("plus_mask",nullptr,16);
                     return;
                 }

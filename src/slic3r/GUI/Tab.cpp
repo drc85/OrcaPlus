@@ -4223,8 +4223,8 @@ void TabPrint::build()
                         auto active=map.find("OrcaPlusMaskActive");
                         if(active!=map.end()&&active->second==std::to_string(i+1))cache->active=i+1;
                         auto f=PlusMasks::Field::decode(it->second);if(!f.valid()||f.surface.empty())continue;
-                        PlusSurface::Snapshot snapshot;
-                        if(!PlusSurface::resolve(pl->model(),f.surface,snapshot.paint))continue;
+                        // The preview belongs to the saved slot. Recheck the live mesh on LOAD.
+                        if(f.surface.compare(0,3,"F1 ")!=0 && f.surface.compare(0,12,"unmapped F1 ")!=0)continue;
                         auto name=map.find(key+"Name");
                         if(name!=map.end())cache->names[i]=wxString::FromUTF8(name->second.c_str()).Left(10);
                         const double side=panel->FromDIP(56);
@@ -4334,8 +4334,18 @@ void TabPrint::build()
                         if(pos.y>=area.load.y && !area.load.Contains(pos))return;
                         if(!cache->images[i-1].IsOk()){if(cache->stored[i-1])plusNotice("The original painted mesh is unavailable.","Surface Mask",wxOK,panel);return;}
                         auto f=PlusMasks::Field::decode(meta[key]);
-                        if(!PlusMasks::selectedSurface(pl,f) && model.objects.size()!=1){
-                            plusNotice("Select the original painted object to load its mask.","Surface Mask",wxOK,panel);return;
+                        PlusSurface::Snapshot snapshot;
+                        const auto* part=PlusSurface::resolve(model,f.surface,snapshot.paint);
+                        if(!part){
+                            plusNotice("The saved surface is missing, changed or ambiguous. The mask has been kept.","Surface Mask",wxOK,panel);return;
+                        }
+                        // A process mask is already bound to one part. A transiently empty
+                        // selection (for example after leaving Paint) does not change it.
+                        const auto& selection=pl->get_selection();
+                        const int index=selection.get_object_idx();
+                        if(!selection.is_empty() && (index<0 || size_t(index)>=model.objects.size() ||
+                            model.objects[index]!=part->get_object())){
+                            plusNotice("Select the object that owns this mask, or clear the selection.","Surface Mask",wxOK,panel);return;
                         }
                         meta["OrcaPlusMaskActive"]=std::to_string(i);
                     }

@@ -36,6 +36,7 @@
 #include "slic3r/GUI/OpenGLManager.hpp"
 #include "slic3r/GUI/Plater.hpp"
 #include "../PlusMaskUI.hpp"
+#include "../PlusMaskRemap.hpp"
 #include <wx/mstream.h>
 #include "slic3r/GUI/Shortcuts.hpp"
 #include "slic3r/GUI/TextureLibrary.hpp"
@@ -229,7 +230,8 @@ bool point_in_triangle_coplanar(const Vec3f &p, const std::array<Vec3f, 3> &t)
 // and shared across the layers; `dst_to_src` brings the target's vertices into the source's frame.
 TriangleSelector::TriangleSplittingData remap_texture_paint_spatial(
     const TriangleMesh &src_mesh, const TriangleSelector::TriangleSplittingData &src_data,
-    const AABBTreeIndirect::Tree3f &src_tree, const TriangleMesh &dst_mesh, const Vec3f &dst_to_src)
+    const AABBTreeIndirect::Tree3f &src_tree, const TriangleMesh &dst_mesh, const Vec3f &dst_to_src,
+    bool keep_saved_splits = false)
 {
     const indexed_triangle_set &src  = src_mesh.its;
     const indexed_triangle_set &dst  = dst_mesh.its;
@@ -291,6 +293,11 @@ TriangleSelector::TriangleSplittingData remap_texture_paint_spatial(
 
     // Classify in parallel, then write the mask serially - TriangleSelector is not thread safe.
     std::vector<uint8_t> painted(dst.indices.size(), 0);
+    // A rebuild can reorder faces without changing their geometry. For saved masks
+    // preserve the full brush tree on those faces, even for sub-facet dots.
+    std::vector<int> exact;
+    if (keep_saved_splits && src_data.bitstream.size() > 4 * src_data.triangles_to_split.size())
+        exact.assign(dst.indices.size(), -1);
     tbb::parallel_for(tbb::blocked_range<size_t>(0, dst.indices.size()),
                       [&](const tbb::blocked_range<size_t> &range) {
         for (size_t i = range.begin(); i < range.end(); ++i) {
@@ -303,6 +310,14 @@ TriangleSelector::TriangleSplittingData remap_texture_paint_spatial(
                                                                           centroid, hit, hit_pos) < 0.f ||
                 hit >= ntri)
                 continue;
+            if (!exact.empty() && part_start[hit] != part_start[hit + 1]) {
+                const auto &face = src.indices[hit];
+                if (dst.vertices[t[0]] == src.vertices[face[0]] && dst.vertices[t[1]] == src.vertices[face[1]] &&
+                    dst.vertices[t[2]] == src.vertices[face[2]]) {
+                    exact[i] = int(hit);
+                    continue;
+                }
+            }
             if (full[hit]) {
                 painted[i] = 1;
                 continue;
@@ -316,6 +331,21 @@ TriangleSelector::TriangleSplittingData remap_texture_paint_spatial(
     });
 
     TriangleSelector dst_sel(dst_mesh);
+    if (!exact.empty()) {
+        TriangleSelector::TriangleSplittingData copied;
+        const auto &trees = src_data.triangles_to_split;
+        for (size_t i = 0; i < exact.size(); ++i) {
+            if (exact[i] < 0) continue;
+            const auto it = std::lower_bound(trees.begin(), trees.end(), exact[i],
+                [](const auto &tree, int index) { return tree.triangle_idx < index; });
+            if (it == trees.end() || it->triangle_idx != exact[i]) continue;
+            const auto end = it + 1 == trees.end() ? src_data.bitstream.size() : size_t((it + 1)->bitstream_start_idx);
+            copied.triangles_to_split.emplace_back(int(i), int(copied.bitstream.size()));
+            copied.bitstream.insert(copied.bitstream.end(), src_data.bitstream.begin() + it->bitstream_start_idx,
+                                    src_data.bitstream.begin() + end);
+        }
+        dst_sel.deserialize(copied, false);
+    }
     for (size_t i = 0; i < painted.size(); ++i)
         if (painted[i])
             dst_sel.set_facet(int(i), EnforcerBlockerType::ENFORCER);
@@ -5481,6 +5511,72 @@ void GLGizmoTextureDisplacement::select_whole_model()
     m_parent.set_as_dirty();
 }
 
+// Saved masks live in project metadata, independently of the volume's active paint channels.
+// Capture only this part's slots before its old geometry disappears. The caller has already
+// opened a snapshot and, for background jobs, verified the target is still current.
+void PlusMasks::replace_texture_mesh(Model &model, ModelVolume &part, TriangleMesh &&next, bool topology_changed)
+{
+    const auto previous = model.model_info;
+    std::array<std::unique_ptr<PlusSurface::Snapshot>, 3> saved;
+    const auto key = [](size_t i) { return "OrcaPlusMask0" + std::to_string(i + 1); };
+    if (previous) {
+        AABBTreeIndirect::Tree3f tree;
+        for (size_t i = 0; i < saved.size(); ++i) {
+            const auto it = previous->metadata_items.find(key(i));
+            if (it == previous->metadata_items.end())
+                continue;
+            const auto placement = PlusSurface::placement(it->second);
+            if (placement.empty())
+                continue;
+            auto mask = std::make_unique<PlusSurface::Snapshot>();
+            if (PlusSurface::resolve(model, placement, mask->paint) != &part)
+                continue;
+
+            // Smoothing and classic displacement keep every facet and its splits. When the
+            // tessellation changes, project onto the old surface in the same part-local frame.
+            if (topology_changed) {
+                const auto &src = part.mesh().its;
+                if (tree.empty())
+                    tree = AABBTreeIndirect::build_aabb_tree_over_indexed_triangle_set(src.vertices, src.indices);
+                mask->paint.set_data(remap_texture_paint_spatial(part.mesh(), mask->paint.get_data(), tree,
+                                                                next, Vec3f::Zero(), true));
+            }
+            saved[i] = std::move(mask);
+        }
+    }
+
+    part.set_mesh(std::move(next));
+    part.set_new_unique_id();
+
+    // Detach once for undo/redo and for the mask caches. Keep names and preview pixels intact.
+    for (size_t i = 0; i < saved.size(); ++i) {
+        if (!saved[i])
+            continue;
+        if (model.model_info == previous) {
+            model.model_info = std::make_shared<ModelInfo>(*previous);
+            if (overlaySource.lock() == previous)
+                overlaySource = model.model_info;
+        }
+        auto &items = model.model_info->metadata_items;
+        auto &raw = items.at(key(i));
+        const auto placement = PlusSurface::bind(model, part, saved[i]->paint);
+        if (!placement.empty() && placement.size() <= 32000000) {
+            raw.replace(raw.find('|') + 1, std::string::npos, placement);
+        } else {
+            // A patch smaller than every resulting facet may disappear. Keep the saved data
+            // available for undo, but never activate stale indices against another surface.
+            raw.insert(raw.find('|') + 1, "unmapped ");
+            auto active = items.find("OrcaPlusMaskActive");
+            if (active != items.end() && active->second == std::to_string(i + 1))
+                items.erase(active);
+            if (overlay == int(i) && overlaySource.lock() == model.model_info) {
+                overlay = -1;
+                overlaySource.reset();
+            }
+        }
+    }
+}
+
 void GLGizmoTextureDisplacement::subdivide_model()
 {
     ModelObject *mo = m_c->selection_info()->model_object();
@@ -5503,8 +5599,7 @@ void GLGizmoTextureDisplacement::subdivide_model()
         // max_edge_length 0 means "no triangle is ever small enough", so every non-degenerate edge is
         // split on each of the m_subdivide_count passes - i.e. a plain "subdivide the whole mesh N times".
         TriangleMesh new_mesh(subdivide_mesh_uniform(mv->mesh().its, 0.f, m_subdivide_count));
-        mv->set_mesh(std::move(new_mesh));
-        mv->set_new_unique_id();
+        PlusMasks::replace_texture_mesh(plater->model(), *mv, std::move(new_mesh), true);
         mv->calculate_convex_hull();
         mv->restore_painting(saved_painting);
     }
@@ -6448,8 +6543,7 @@ void GLGizmoTextureDisplacement::smooth_model()
     // No save/restore-painting here, unlike subdivide and remesh: smoothing only moves vertices and keeps
     // the triangle list, so every paint channel, texture-displacement mask and the UV channel still refer
     // to the same triangles, and set_mesh() leaves them all in place.
-    mv->set_mesh(TriangleMesh(std::move(smoothed)));
-    mv->set_new_unique_id();
+    PlusMasks::replace_texture_mesh(plater->model(), *mv, TriangleMesh(std::move(smoothed)), false);
     mv->calculate_convex_hull();
 
     if (ObjectList *obj_list = wxGetApp().obj_list()) {
@@ -7702,20 +7796,6 @@ void GLGizmoTextureDisplacement::on_render_input_window(float x, float y, float 
     ease_wheel_scroll(m_panel_scroll_target, m_panel_scroll_applied);
 
     PlusStamp::textureOwner=this;
-    const bool stamp_masks = PlusStamp::active(this) && active;
-    auto active_layer_masks = [&]() {
-        if (PlusMasks::slotsUI(!busy, [] { return PlusMasks::Field{}; }, {}, this)) {
-            m_erase_mode = false;
-            wholeSelection = nullptr;
-        }
-    };
-    if (stamp_masks) {
-        ImGui::PushID("stampMasks");
-        m_imgui->disabled_begin(busy);
-        active_layer_masks();
-        m_imgui->disabled_end();
-        ImGui::PopID();
-    }
     if(PlusStamp::panel(this,false,false)){
         if(PlusStamp::mode==5&&active){
             int direction=active->midlevel>.75f?1:active->midlevel>.25f?2:0;
@@ -7932,10 +8012,13 @@ void GLGizmoTextureDisplacement::on_render_input_window(float x, float y, float 
 
             ImGui::SetCursorPosY(ImGui::GetCursorPosY()-style.ItemSpacing.y+std::max(3.f,frame_h*.12f));
             ImGui::PushID("layerMask");
-            if(is_active){
-                if (!stamp_masks)
-                    active_layer_masks();
-            }else if(ImGui::Button("Activate layer for masks",{-1,0}))activate_slot=layer.slot;
+            // Keep the same mask slots under the active texture in every painting mode.
+            m_imgui->disabled_begin(busy);
+            if (PlusMasks::slotsUI(!busy, [] { return PlusMasks::Field{}; }, {}, this)) {
+                m_erase_mode = false;
+                wholeSelection = nullptr;
+            }
+            m_imgui->disabled_end();
             ImGui::PopID();
                 // Mapping, as one icon per TextureProjectionMethod, in the enum's own order.
                 {
@@ -8962,13 +9045,22 @@ void GLGizmoTextureDisplacement::on_render_input_window(float x, float y, float 
         const int  base_k = int((base_facets + 500) / 1000);
         const bool v2     = mv != nullptr && opts.pipeline_v2;
 
-        const float button_h = std::round(frame_h * 1.25f);
-        const float button_w = std::max({
-            ImGui::CalcTextSize(_u8L("Close").c_str()).x,
-            ImGui::CalcTextSize(_u8L("Stop").c_str()).x,
-            ImGui::CalcTextSize(_u8L("Preparing...").c_str()).x,
-            ImGui::CalcTextSize(_u8L("Baking...").c_str()).x,
-        }) + m_imgui->scaled(0.5f);
+        // Measure the visible labels. Reserving "Preparing..." twice overlapped Reset.
+        const std::string reset_label = _u8L("Reset");
+        const std::string bake_label = m_prepare_in_progress ? _u8L("Preparing...") :
+                                       m_bake_in_progress    ? _u8L("Baking...") :
+                                                               into_u8(m_desc.at("bake"));
+        const std::string end_label = busy ? _u8L("Stop") : _u8L("Close");
+        const float button_h = std::round(frame_h);
+        const float gap = std::max(1.f, std::round(4.f * ui_scale));
+        const auto button_width = [&](const std::string &text) {
+            return std::ceil(std::max(2.35f * button_h, ImGui::CalcTextSize(text.c_str()).x + 12.f * ui_scale));
+        };
+        const float reset_w = button_width(reset_label);
+        const float end_w = button_width(end_label);
+        m_imgui->push_bold_font();
+        const float bake_w = button_width(bake_label);
+        m_imgui->pop_bold_font();
         const float row_y  = ImGui::GetCursorPosY();
         const float icon_h = 21.f * scale;
         const float row_h  = std::max(icon_h, button_h);
@@ -8989,12 +9081,23 @@ void GLGizmoTextureDisplacement::on_render_input_window(float x, float y, float 
         GLGizmoUtils::render_video_guide_button(m_parent, scale, "https://www.youtube.com/watch?v=D7w3tG1kdvE");
         ImGui::PopStyleVar(1);
 
-        ImGui::SameLine();
+        const float right = x0 + panel_w;
+        const float bake_x = right - end_w - gap - bake_w;
+        const float reset_x = bake_x - gap - reset_w;
+        const float guides_end = ImGui::GetItemRectMax().x - ImGui::GetWindowPos().x + gap;
+        // Longer translations can move the action group onto its own row.
+        if (guides_end <= reset_x) {
+            ImGui::SameLine(reset_x);
+            ImGui::SetCursorPosY(row_y + (row_h - button_h) * .5f);
+        } else if (reset_x >= x0) {
+            ImGui::SetCursorPosX(reset_x);
+        } else if (guides_end <= right - reset_w) {
+            ImGui::SameLine(right - reset_w);
+        } else {
+            ImGui::SetCursorPosX(std::max(x0, right - reset_w));
+        }
         m_imgui->disabled_begin(busy);
-        ImGui::PushStyleColor(ImGuiCol_Button,IM_COL32(46,102,181,255));
-        ImGui::PushStyleColor(ImGuiCol_ButtonHovered,IM_COL32(62,133,229,255));
-        ImGui::PushStyleColor(ImGuiCol_ButtonActive,IM_COL32(31,83,166,255));
-        if(ImGui::Button("Reset##textureDefaults",ImVec2(0,button_h))){
+        if (ImGui::Button((reset_label + "##textureDefaults").c_str(), ImVec2(reset_w, button_h))) {
             wholeSelection=nullptr;
             Plater::TakeSnapshot snapshot(wxGetApp().plater(),"Reset texture settings",UndoRedo::SnapshotType::GizmoAction);
             PlusStamp::off(this);
@@ -9017,22 +9120,20 @@ void GLGizmoTextureDisplacement::on_render_input_window(float x, float y, float 
             }
             m_parent.set_as_dirty();
         }
-        ImGui::PopStyleColor(3);
         m_imgui->disabled_end();
         hover_tip(std::string("Reset brush and mesh settings, clear active layer paint and reset its settings. Keep texture and saved masks."));
-        ImGui::SameLine(x0 + panel_w - button_w * 2 - style.ItemSpacing.x);
+        if (reset_x >= x0)
+            ImGui::SameLine(bake_x);
+        else
+            ImGui::SetCursorPosX(std::max(x0, bake_x));
 
         // Read before Close below, which releases the selection any_part_painted() finds the parts through.
         const bool        painted    = mv != nullptr && any_part_painted();
         const bool        can_bake   = !busy && painted;
-        const std::string bake_label = m_prepare_in_progress ? _u8L("Preparing...") :
-                                       m_bake_in_progress    ? _u8L("Baking...") :
-                                                               into_u8(m_desc.at("bake"));
         GLGizmoUtils::push_orca_button_style();
         m_imgui->push_bold_font();
         m_imgui->disabled_begin(!can_bake);
-        ImGui::SetCursorPosY(row_y + (row_h - button_h) * .5f); // center vertically
-        if (ImGui::Button((bake_label + "##bake").c_str(), ImVec2(button_w, button_h))) {
+        if (ImGui::Button((bake_label + "##bake").c_str(), ImVec2(bake_w, button_h))) {
             // Standard mode's Bake is the whole pipeline (remesh -> refine -> displace); Pro's is only the
             // displacement, because there the user has already prepared the mesh with the controls above.
             if (pro_mode())
@@ -9056,16 +9157,19 @@ void GLGizmoTextureDisplacement::on_render_input_window(float x, float y, float 
                                    "density and refined where the texture bends first, so the detail has vertices to "
                                    "land on - all in one step."));
 
-        ImGui::SameLine();
+        if (bake_x >= x0)
+            ImGui::SameLine(right - end_w);
+        else
+            ImGui::SetCursorPosX(std::max(x0, right - end_w));
         if (busy) {
-            if (ImGui::Button((_u8L("Stop") + "##stop").c_str(), ImVec2(button_w, button_h)))
+            if (ImGui::Button((end_label + "##stop").c_str(), ImVec2(end_w, button_h)))
                 wxGetApp().plater()->get_ui_job_worker().cancel_all();
             hover_tip(_u8L("Stops the bake. Whatever it had already finished stays on the model, and can be undone."));
         } else {
             ImGui::PushStyleColor(ImGuiCol_Button,IM_COL32(192,48,68,255));
             ImGui::PushStyleColor(ImGuiCol_ButtonHovered,IM_COL32(227,65,84,255));
             ImGui::PushStyleColor(ImGuiCol_ButtonActive,IM_COL32(161,40,58,255));
-            if (ImGui::Button((_u8L("Close") + "##close").c_str(), ImVec2(button_w, button_h)))
+            if (ImGui::Button((end_label + "##close").c_str(), ImVec2(end_w, button_h)))
                 m_parent.reset_all_gizmos();
             ImGui::PopStyleColor(3);
             hover_tip(_u8L("Closes the tool without baking. Your paint, layers and settings stay with the model."));

@@ -2,6 +2,7 @@
 #include "libslic3r_version.h"
 #include <wx/dcscreen.h>
 #include "OrcaPlusToolPanel.hpp"
+#include "OrcaPlusVersion.hpp"
 #include <wx/graphics.h>
 #pragma once
 #include "Notebook.hpp"
@@ -142,12 +143,19 @@ class PlusWorkspace final : public wxPanel {
         auto* p=frame->plater();
         return p && p->get_assmeble_canvas3D() && p->get_current_canvas3D()==p->get_assmeble_canvas3D();
     }
+    ULONGLONG nextBackgroundRefresh = 0;
     void refreshState() {
         if (frame->IsBeingDeleted() || !frame->plater() || !wxGetApp().preset_bundle) return;
-        if(frame->IsIconized()){
+        if (frame->IsIconized() || !::IsWindowVisible(frame->GetHandle())) {
             for(auto& panel:groups)if(panel)panel->follow();
             if(home)home->follow();
             return;
+        }
+        // Preserve live state for visible split panes while other applications have focus.
+        if (!wxGetApp().IsActive()) {
+            const auto now = ::GetTickCount64();
+            if (now < nextBackgroundRefresh) return;
+            nextBackgroundRefresh = now + 1000;
         }
         if(PlusExtensions::refresh()){
             cachedLayout.reset();
@@ -468,7 +476,7 @@ class PlusWorkspace final : public wxPanel {
         for(int i=0;i<toolCount;i++)if(toolActive(i)){tool=commands[i].label;break;}
         nlohmann::json info={{"profile",data_dir()},{"pid",GetCurrentProcessId()},
             {"printer",coverPreset},{"tab",page.ToStdString(wxConvUTF8)},{"tool",tool},
-            {"version",std::string("Orca+ 1.0.1 BETA / ")+SLIC3R_VERSION+" / "+__DATE__+" "+__TIME__}};
+            {"version",std::string(plusVersionLabel) + " / "+SLIC3R_VERSION+" / "+__DATE__+" "+__TIME__}};
         {
             wxScreenDC screen;
             auto rect=frame->GetScreenRect();
@@ -1514,7 +1522,8 @@ public:
         }
         fit();clock.Start(250);
         Bind(wxEVT_TIMER,[this](wxTimerEvent&){
-            if(frame->IsIconized()||!IsShownOnScreen())return;
+            if (!wxGetApp().IsActive() || frame->IsIconized() || !IsShownOnScreen() ||
+                !::IsWindowVisible(frame->GetHandle())) return;
             for(auto& cell:cells)if(cell.action==Print){
                 auto area=cell.rect;area.width+=dip(18);area.Inflate(dip(10));
                 RefreshRect(area,false);

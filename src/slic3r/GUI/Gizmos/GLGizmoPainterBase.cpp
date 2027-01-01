@@ -695,6 +695,20 @@ GLGizmoPainterBase::~GLGizmoPainterBase()
         s_sphere.reset();
 }
 
+// A mesh can be replaced without changing the object ID or part count.
+// A selector is tied to its exact mesh, including the order of model parts.
+static bool selectors_match_parts(const ModelObject& object, const std::vector<std::unique_ptr<TriangleSelectorGUI>>& selectors)
+{
+    size_t i = 0;
+    for (const auto* v : object.volumes) {
+        if (!v->is_model_part()) continue;
+        if (i >= selectors.size() || !selectors[i] || &selectors[i]->stamp_mesh() != &v->mesh())
+            return false;
+        ++i;
+    }
+    return i == selectors.size();
+}
+
 void GLGizmoPainterBase::data_changed(bool is_serializing)
 {
     if (m_state != On)
@@ -702,11 +716,12 @@ void GLGizmoPainterBase::data_changed(bool is_serializing)
 
     const ModelObject* mo = m_c->selection_info() ? m_c->selection_info()->model_object() : nullptr;
     const Selection &  selection = m_parent.get_selection();
+    const bool new_object = mo && (mo->id() != m_old_mo_id || mo->volumes.size() != m_old_volumes_size);
     if (mo && selection.is_from_single_instance()
-     && (m_schedule_update || mo->id() != m_old_mo_id || mo->volumes.size() != m_old_volumes_size))
+     && (m_schedule_update || new_object || !selectors_match_parts(*mo, m_triangle_selectors)))
     {
         //BBS: add logic to distinguish the first_time_update and later_update
-        update_from_model_object(!m_schedule_update);
+        update_from_model_object(new_object && !m_schedule_update);
 
         m_old_mo_id = mo->id();
         m_old_volumes_size = mo->volumes.size();
@@ -1977,14 +1992,14 @@ void GLGizmoPainterBase::on_set_state()
     if (m_state == On && m_old_state != On) { // the gizmo was just turned on
         selectionColors={};
         PlusMasks::painterOwner=this;
-        PlusMasks::restorePaint=[this](const PlusMasks::Field& f){
+        PlusMasks::restorePaint=[this](const ModelVolume* part,const FacetsAnnotation& paint){
             auto* pl=wxGetApp().plater();
             auto* mo=m_c->selection_info()?m_c->selection_info()->model_object():nullptr;
-            if(!mo||!pl)return false;
-            PlusSurface::Snapshot snap;
-            auto* part=PlusSurface::resolve(pl->model(),f.surface,snap.paint);
-            auto state=this==PlusStamp::textureOwner?EnforcerBlockerType::ENFORCER:get_left_button_state_type();
-            if(!part||int(state)<=0||state>EnforcerBlockerType::ExtruderMax)return false;
+            if(!mo||!pl||!part||part->get_object()!=mo)return false;
+            if(!selectors_match_parts(*mo,m_triangle_selectors))update_from_model_object(false);
+            if(!selectors_match_parts(*mo,m_triangle_selectors))return false;
+            const auto state=get_painter_type()==PainterGizmoType::TEXTURE_DISPLACEMENT?EnforcerBlockerType::ENFORCER:get_left_button_state_type();
+            if(int(state)<=0||state>EnforcerBlockerType::ExtruderMax)return false;
             size_t idx=0;
             for(auto* candidate:mo->volumes){
                 if(!candidate->is_model_part())continue;
@@ -1993,7 +2008,7 @@ void GLGizmoPainterBase::on_set_state()
                 if(candidate!=part||!src||&src->stamp_mesh()!=&part->mesh())continue;
                 // Creator masks consist of complete original facets. Apply these
                 // directly on the verified mesh, preserving other painted faces.
-                const auto& data=snap.paint.get_data();
+                const auto& data=paint.get_data();
                 if(data.triangles_to_split.empty())return false;
                 for(const auto& item:data.triangles_to_split)
                     if(size_t(item.triangle_idx)>=part->mesh().its.indices.size())return false;
@@ -2008,7 +2023,7 @@ void GLGizmoPainterBase::on_set_state()
                     return true;
                 }
                 TriangleSelector temp(part->mesh());
-                temp.deserialize(snap.paint.get_data(),false);
+                temp.deserialize(data,false);
                 EnforcerBlockerStateMap map{};map[size_t(EnforcerBlockerType::FUZZY_SKIN)]=state;
                 temp.remap_triangle_state(map);
                 if(!temp.has_facets(state))return false;
@@ -2026,7 +2041,9 @@ void GLGizmoPainterBase::on_set_state()
             const bool dual=PlusStamp::active(this)&&this==PlusStamp::colorOwner&&PlusStamp::mode==5;
             auto* mo=m_c->selection_info()?m_c->selection_info()->model_object():nullptr;
             if(!mo)return;
-            auto state=this==PlusStamp::textureOwner?EnforcerBlockerType::ENFORCER:get_left_button_state_type();
+            if(!selectors_match_parts(*mo,m_triangle_selectors))update_from_model_object(false);
+            if(!selectors_match_parts(*mo,m_triangle_selectors))return;
+            const auto state=get_painter_type()==PainterGizmoType::TEXTURE_DISPLACEMENT?EnforcerBlockerType::ENFORCER:get_left_button_state_type();
             if(int(state)<=0||state>EnforcerBlockerType::ExtruderMax)return;
             size_t idx=0;
             for(auto* part:mo->volumes){
@@ -2051,7 +2068,8 @@ void GLGizmoPainterBase::on_set_state()
                     // Projection is thumbnail-only. LOAD uses the serialized facet tree.
                     auto& camera=wxGetApp().plater()->get_camera();
                     auto instance=m_parent.get_selection().get_instance_idx();
-                    if(size_t(instance)>=mo->instances.size())return;
+                    if(instance<0 && mo->instances.size()==1)instance=0;
+                    if(size_t(instance)>=mo->instances.size()){ f={};return; }
                     const Matrix3d linear=(mo->instances[instance]->get_transformation().get_matrix()*part->get_matrix()).linear();
                     const Vec3d right=linear.transpose()*camera.get_dir_right();
                     const Vec3d up=linear.transpose()*camera.get_dir_up();

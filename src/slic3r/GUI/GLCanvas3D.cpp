@@ -4053,7 +4053,10 @@ void GLCanvas3D::_render_scene(const Camera& camera, const Size& cnv_size)
                 static size_t partId=0;
                 static std::weak_ptr<const TriangleMesh> original;
                 auto info=m_model->model_info;
-                if(seen.lock()!=info||slot!=PlusMasks::overlay){
+                const auto* current=PlusMasks::displayedPart(*m_model,PlusMasks::overlay);
+                if(seen.lock()!=info||slot!=PlusMasks::overlay||
+                   (surface&&(!current||current->id().id!=partId||current->get_mesh_shared_ptr()!=original.lock()))||
+                   (!surface&&current)){
                     surface.reset();seen=info;slot=PlusMasks::overlay;
                     auto it=info->metadata_items.find("OrcaPlusMask0"+std::to_string(slot+1));
                     if(it!=info->metadata_items.end()){

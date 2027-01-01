@@ -243,7 +243,7 @@ void ExtruderGroup::EditNozzles(int focus)
         const wxColour surface(dark ? "#393940" : "#F2F2F6");
         const wxColour highlighted(dark ? "#4C3D39" : "#FFF0E5");
         const wxColour badge(dark ? "#55555F" : "#DBDBE2");
-        const wxColour green("#139755");
+        const wxColour on_accent(dark ? "#24242A" : "#FFFFFF");
         for (int i = 0; i < n; ++i) {
             const auto &p = picks[i];
             const bool installed = p.diameter > 0;
@@ -262,7 +262,7 @@ void ExtruderGroup::EditNozzles(int focus)
             dc.SetPen(*wxTRANSPARENT_PEN);
             dc.SetBrush(wxBrush(i == active ? accent : badge));
             dc.DrawCircle(center, FromDIP(11));
-            dc.SetTextForeground(i == active ? wxColour(dark ? "#24242A" : "#FFFFFF") : text);
+            dc.SetTextForeground(i == active ? on_accent : text);
             dc.SetFont(Label::Body_10.Bold());
             const wxString number = wxString::Format("%d", i + 1);
             const auto size = dc.GetTextExtent(number);
@@ -272,9 +272,9 @@ void ExtruderGroup::EditNozzles(int focus)
             if (installed) {
                 const int x = r.GetRight(), y = r.y;
                 const wxPoint flag[] = {{x - FromDIP(19), y}, {x, y}, {x, y + FromDIP(19)}};
-                dc.SetBrush(wxBrush(green));
+                dc.SetBrush(wxBrush(accent));
                 dc.DrawPolygon(3, flag);
-                dc.SetPen(wxPen(*wxWHITE, FromDIP(1)));
+                dc.SetPen(wxPen(on_accent, FromDIP(1)));
                 dc.DrawLine(x - FromDIP(10), y + FromDIP(5), x - FromDIP(7), y + FromDIP(8));
                 dc.DrawLine(x - FromDIP(7), y + FromDIP(8), x - FromDIP(3), y + FromDIP(3));
             }
