@@ -1,11 +1,45 @@
 #pragma once
 #include "PlusMaskField.hpp"
+#include "PlusStampModes.hpp"
+#include "PlusToolSlider.hpp"
 #include "GLTexture.hpp"
 #include "GUI_ObjectList.hpp"
 #include <functional>
 #include <imgui.h>
+#include <imgui/imgui_internal.h>
 #include "PlusMaskBinding.hpp"
 namespace Slic3r::GUI::PlusMasks {
+// A LOAD option for each tool, independent of the three saved project masks.
+struct Bleed {
+    bool enabled;
+    float percent = 2.5f;
+    float amount() const { return enabled ? percent : 0.f; }
+};
+inline Bleed paint_bleed{true}, texture_bleed{false};
+
+inline void bleed_controls(Bleed &bleed, const char *label)
+{
+    ImGui::PushID(label);
+    ImGui::Checkbox(label, &bleed.enabled);
+    bool hovered = ImGui::IsItemHovered();
+    ImGui::SameLine();
+    if (!bleed.enabled) {
+        ImGui::PushItemFlag(ImGuiItemFlags_Disabled, true);
+        ImGui::PushStyleVar(ImGuiStyleVar_Alpha, ImGui::GetStyle().Alpha * 0.5f);
+    }
+    ImGui::PushItemWidth(-1.f);
+    plusToolSlider("##bleed", &bleed.percent, 0.f, 5.f, "%.1f%%");
+    ImGui::PopItemWidth();
+    if (!bleed.enabled) {
+        ImGui::PopStyleVar();
+        ImGui::PopItemFlag();
+    }
+    if (hovered || ImGui::IsItemHovered())
+        ImGui::SetTooltip("Expand each mask region on LOAD. The saved mask stays unchanged.\n"
+                          "Undo the last LOAD before trying a smaller value.");
+    ImGui::PopID();
+}
+
 inline std::unique_ptr<GLTexture> thumbnails[3];
 inline int overlay=-1;
 inline std::weak_ptr<ModelInfo> overlaySource;
@@ -215,6 +249,12 @@ inline bool slotsUI(bool available,const std::function<Field()>& capture,const s
             ImGui::EndPopup();
         }
         ImGui::PopID();
+    }
+    if (painter && painter == painterOwner) {
+        if (painter == PlusStamp::colorOwner)
+            bleed_controls(paint_bleed, "Paint bleed");
+        else if (painter == PlusStamp::textureOwner)
+            bleed_controls(texture_bleed, "Texture bleed");
     }
     return loaded;
 }

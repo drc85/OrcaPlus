@@ -398,6 +398,11 @@ void ModeSwitchButton::SetDevMode(bool enable /* = true */)
 {
     if (enable != m_dev_mode){
         m_dev_mode = enable;
+#ifdef __WXMSW__
+        // The PLUS title bar owns Report Bug. Keep the normal settings selector in other modes.
+        if (Slic3r::GUI::wxGetApp().is_editor() && Show(!enable))
+            GetParent()->Layout();
+#endif
         update_tooltip();
         Refresh();
     }

@@ -6,6 +6,7 @@
 #include <nlohmann/json.hpp>
 #include <array>
 #include <cmath>
+#include <functional>
 #include <map>
 #include <string>
 #include <utility>
@@ -21,26 +22,34 @@ class PlusU1Host final : public Moonraker
 public:
     explicit PlusU1Host(DynamicPrintConfig *c) : Moonraker(c) {}
 
+    // The Device tab uses isolated GETs without redirects or global headers.
+    // Keep host selection and device validation identical to the preprint path.
+    using ReadOnlyGet = std::function<unsigned(const std::string &, std::string &)>;
+    using Moonraker::make_url;
+
     struct State {
         std::array<double, 4> diameters{};
         std::array<std::string, 4> types{}, colors{};
         std::array<bool, 4> loaded{{true, true, true, true}};
         bool busy = false;
+        double main_state = -1.;
+        std::string print_state;
     };
 
+    std::function<void()> after_upload;
     std::map<int, int> mapping;
     std::array<double, 4> required{};
     bool level = false, flow = false, timelapse = false;
 
     // Match Set & Send's host selection for plain addresses. Retry only
     // read-only discovery and never replay a command, upload or start.
-    bool discover(State &s, std::string &error)
+    bool discover(State &s, std::string &error, const ReadOnlyGet &get = {})
     {
         if (!m_host.empty() && m_host.back()=='/' && m_host.find("://")==std::string::npos)
             m_host.pop_back();
         unsigned status=0;
         bool identified=false;
-        if (inspect(s,error,&status,&identified)) return true;
+        if (inspect(s,error,&status,&identified,get)) return true;
         // A responding device (including a different model) is authoritative.
         // Never hop to another port after obtaining product information.
         if (identified) return false;
@@ -57,12 +66,13 @@ public:
             return false;
         m_host=base+":7125";
         std::string fallback;
-        if (inspect(s,fallback)) {error.clear(); return true;}
+        if (inspect(s,fallback,nullptr,nullptr,get)) {error.clear(); return true;}
         m_host=host;
         return false;
     }
 
-    bool inspect(State &s, std::string &error, unsigned *status_code=nullptr, bool *identified=nullptr) const
+    bool inspect(State &s, std::string &error, unsigned *status_code=nullptr, bool *identified=nullptr,
+                 const ReadOnlyGet &get = {}) const
     {
         s = State{};
         s.busy = true;
@@ -87,7 +97,7 @@ public:
             for (size_t i = 0; i < 4; ++i)
                 if (!number(sizes.at(i), next.diameters[i]) || next.diameters[i] <= 0.) return false;
             return true;
-        }, {},status_code)) return false;
+        }, {},status_code,get)) return false;
 
         // Query live state last to minimize the gap between the readiness check and the command.
         if (!request("printer/objects/query?print_stats=state&machine_state_manager=main_state"
@@ -102,6 +112,8 @@ public:
             if (!number(status.at("machine_state_manager").at("main_state"), main_state)) return false;
             const auto state = boost::algorithm::to_lower_copy(status.at("print_stats").at("state").get<std::string>());
             if (state.empty()) return false;
+            next.main_state = main_state;
+            next.print_state = state;
             next.busy = main_state != 0. || (state != "standby" && state != "idle" && state != "ready" &&
                                             state != "complete" && state != "cancelled");
             for (size_t i = 0; i < 4; ++i) {
@@ -118,7 +130,7 @@ public:
                 }
             }
             return true;
-        }, {},status_code)) return false;
+        }, {},status_code,get)) return false;
         s = std::move(next);
         return true;
     }
@@ -170,7 +182,9 @@ public:
             if (!request("printer/gcode/script", error, [](const Json &result) { return result == "ok"; }, script))
                 return reject(error);
         }
-        return Moonraker::upload(std::move(data), std::move(progress), std::move(fail), std::move(info));
+        const bool ok=Moonraker::upload(std::move(data), std::move(progress), std::move(fail), std::move(info));
+        if (ok && after_upload) after_upload();
+        return ok;
     }
 
 private:
@@ -195,26 +209,34 @@ private:
     }
 
     template<class Accept>
-    bool request(const char *path, std::string &error, Accept accept, const std::string &script = {}, unsigned *status_code=nullptr) const
+    bool request(const char *path, std::string &error, Accept accept, const std::string &script = {},
+                 unsigned *status_code=nullptr, const ReadOnlyGet &get = {}) const
     {
         unsigned status = 0;
         bool ok = false;
         try {
-            auto http = script.empty() ? Http::get(make_url(path)) : Http::post(make_url(path));
-            set_auth(http);
-            if (!script.empty())
-                http.header("Content-Type", "application/json").set_post_body(Json{{"script", script}}.dump());
+            auto complete = [&](std::string body, unsigned code) {
+                status = code;
+                const auto reply = Json::parse(body, nullptr, false);
+                ok = code >= 200 && code < 300 && !reply.contains("error") &&
+                     reply.contains("result") && accept(reply.at("result"));
+            };
+            if (get && script.empty()) {
+                std::string body;
+                const unsigned code = get(make_url(path), body);
+                complete(std::move(body), code);
+            } else {
+                auto http = script.empty() ? Http::get(make_url(path)) : Http::post(make_url(path));
+                set_auth(http);
+                if (!script.empty())
+                    http.header("Content-Type", "application/json").set_post_body(Json{{"script", script}}.dump());
 #ifdef WIN32
-            http.ssl_revoke_best_effort(m_ssl_revoke_best_effort);
+                http.ssl_revoke_best_effort(m_ssl_revoke_best_effort);
 #endif
-            http.timeout_connect(2).timeout_max(3).size_limit(1024 * 1024)
-                .on_error([&](std::string, std::string, unsigned code) { status = code; })
-                .on_complete([&](std::string body, unsigned code) {
-                    status = code;
-                    const auto reply = Json::parse(body, nullptr, false);
-                    ok = code >= 200 && code < 300 && !reply.contains("error") &&
-                         reply.contains("result") && accept(reply.at("result"));
-                }).perform_sync();
+                http.timeout_connect(2).timeout_max(3).size_limit(1024 * 1024)
+                    .on_error([&](std::string, std::string, unsigned code) { status = code; })
+                    .on_complete(complete).perform_sync();
+            }
         } catch (const std::exception &) {
             ok = false; // Neither the response nor the URL may be displayed as an error.
         }

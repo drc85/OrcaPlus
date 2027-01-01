@@ -1529,6 +1529,13 @@ PrintConfigDef::PrintConfigDef()
     assign_printer_technology_to_unknown(this->options, ptFFF);
     this->init_sla_params();
     assign_printer_technology_to_unknown(this->options, ptSLA);
+
+    // Per-object project metadata. Appending it preserves existing option IDs.
+    auto *recipe = this->add("plus_breakaway", coString);
+    recipe->label = L("Breakaway");
+    recipe->mode = comAdvanced;
+    recipe->set_default_value(new ConfigOptionString(""));
+    assign_printer_technology_to_unknown(this->options, ptFFF);
 }
 
 void PrintConfigDef::init_common_params()

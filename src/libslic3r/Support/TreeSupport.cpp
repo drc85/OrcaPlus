@@ -33,6 +33,7 @@
 #include "Layer.hpp"
 #include "MinimumSpanningTree.hpp"
 #include "Print.hpp"
+#include "../PlusBreakawayEngine.hpp"
 #include "ShortestPath.hpp"
 #include "SupportCommon.hpp"
 #include "TreeSupportCommon.hpp"
@@ -894,6 +895,14 @@ void TreeSupport::detect_overhangs(bool check_support_necessity/* = false*/)
     typedef std::chrono::high_resolution_clock clock_;
     typedef std::chrono::duration<double, std::ratio<1> > second_;
     std::chrono::time_point<clock_> t0{ clock_::now() };
+    // For the diagnostic only, compare each stacked part against the surface
+    // carrying its dots. Unsupported islands outside the overlap still warn.
+    std::vector<Layer*> breakaway_bases;
+    if (check_support_necessity && Breakaway::has(*m_object->model_object())) {
+        breakaway_bases.resize(m_object->layer_count(), nullptr);
+        for (const auto &band : Breakaway::bands(*m_object, Breakaway::recipe(*m_object)))
+            breakaway_bases[band.after] = m_object->get_layer(band.first - 1);
+    }
     // main part of overhang detection can be parallel
     tbb::concurrent_vector<ExPolygons> overhangs_all_layers(m_object->layer_count());
     tbb::parallel_for(tbb::blocked_range<size_t>(0, m_object->layer_count()),
@@ -920,6 +929,8 @@ void TreeSupport::detect_overhangs(bool check_support_necessity/* = false*/)
                 }
 
                 Layer* lower_layer = layer->lower_layer;
+                if (!breakaway_bases.empty() && breakaway_bases[layer_nr])
+                    lower_layer = breakaway_bases[layer_nr];
                 coordf_t lower_layer_offset = layer_nr < enforce_support_layers ? -0.15 * extrusion_width : (float)lower_layer->height / tan(threshold_rad);
                 //lower_layer_offset = std::min(lower_layer_offset, extrusion_width);
                 coordf_t support_offset_scaled = scale_(lower_layer_offset);

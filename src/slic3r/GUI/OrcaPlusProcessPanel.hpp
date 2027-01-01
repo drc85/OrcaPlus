@@ -16,6 +16,55 @@ class PlusSection final : public PlusFlyout {
     wxPanel* content;
     int kind;
     wxButton* plusScrollUp=nullptr;
+    wxWeakRef<wxScrolledWindow> filamentPage;
+    wxWeakRef<wxButton> filamentUp,filamentDown;
+    void syncFilamentArrows() {
+        auto* page=filamentPage.get();
+        if(!page || !filamentUp || !filamentDown) return;
+        int count=0;
+        for(auto* child:page->GetChildren())
+            if(child->GetName()=="PlusFilamentMenu" && !child->IsBeingDeleted() && child->IsShown()) ++count;
+        const bool show=page->IsShown() && count>=11;
+        if(show==filamentUp->IsShown() && show==filamentDown->IsShown())return;
+        if(!show)scrollTimer.Stop();
+        filamentUp->Show(show); filamentDown->Show(show);
+        page->GetParent()->Layout();
+        content->Layout();
+    }
+    void setupFilamentArrows() {
+        auto* page=dynamic_cast<wxScrolledWindow*>(wxWindow::FindWindowByName("PlusFilamentRows",content));
+        if(!page || !page->GetContainingSizer())return;
+        filamentPage=page;
+        auto* sizer=page->GetContainingSizer();
+        auto* owner=page->GetParent();
+        auto make=[&](bool up) {
+            auto* b=new wxButton(owner,wxID_ANY,up?wxString(L"\u25B2"):wxString(L"\u25BC"),
+                                 wxDefaultPosition,wxSize(-1,d(21)),wxBORDER_NONE|wxBU_EXACTFIT);
+            b->SetName(up?"Filament scroll up":"Filament scroll down");
+            b->SetBackgroundColour(wxColour("#303034")); b->SetForegroundColour(wxColour("#FF987E"));
+            roundOuterEdge(b); b->Hide();
+            sizer->Insert(up?0:2,b,0,wxEXPAND|(up?wxBOTTOM:wxTOP),d(3));
+            b->Bind(wxEVT_BUTTON,[this,up](wxCommandEvent&){scrollFilament(up?-1:1);});
+            b->Bind(wxEVT_ENTER_WINDOW,[this](wxMouseEvent& e){scrollTimer.Start(100);e.Skip();});
+            b->Bind(wxEVT_LEAVE_WINDOW,[this](wxMouseEvent& e){scrollTimer.Stop();e.Skip();});
+            return b;
+        };
+        filamentUp=make(true); filamentDown=make(false);
+        Bind(wxEVT_TIMER,[this](wxTimerEvent&){
+            const auto mouse=wxGetMousePosition();
+            if(filamentUp && filamentUp->IsShownOnScreen() && filamentUp->GetScreenRect().Contains(mouse))scrollFilament(-1);
+            else if(filamentDown && filamentDown->IsShownOnScreen() && filamentDown->GetScreenRect().Contains(mouse))scrollFilament(1);
+            else scrollTimer.Stop();
+        },scrollTimer.GetId());
+        syncFilamentArrows();
+    }
+    void scrollFilament(int delta) {
+        auto* page=filamentPage.get();
+        if(!page || !page->IsShownOnScreen())return;
+        int x=0,y=0;
+        page->GetViewStart(&x,&y);
+        page->Scroll(0,std::max(0,y+delta));
+    }
     wxWeakRef<wxButton> pluginTabs;
     wxTimer scrollTimer{this},revealTimer{this};
     ULONGLONG revealStart=0;
@@ -193,7 +242,17 @@ class PlusSection final : public PlusFlyout {
     }
     bool persistent() const override {return true;}
     bool wheel(wxMouseEvent& e) override {
-        if(kind!=2 || e.GetWheelAxis()!=wxMOUSE_WHEEL_VERTICAL || e.ControlDown()) return false;
+        if(e.GetWheelAxis()!=wxMOUSE_WHEEL_VERTICAL || e.ControlDown()) return false;
+        if(kind==1 && filamentPage && filamentPage->IsShownOnScreen()) {
+            const auto point=wxGetMousePosition();
+            if(!filamentPage->GetScreenRect().Contains(point) &&
+               !(filamentUp && filamentUp->IsShownOnScreen() && filamentUp->GetScreenRect().Contains(point)) &&
+               !(filamentDown && filamentDown->IsShownOnScreen() && filamentDown->GetScreenRect().Contains(point)))return false;
+            const int delta=e.GetWheelRotation();
+            if(delta)scrollFilament((delta>0?-1:1)*std::max(1,std::abs(delta)/std::max(1,e.GetWheelDelta())));
+            return true;
+        }
+        if(kind!=2)return false;
         auto* panel=wxGetApp().params_panel();
         auto* page=panel?panel->get_paged_view():nullptr;
         if(!page || !page->IsShownOnScreen()) return false;
@@ -308,6 +367,7 @@ public:
         }
         for(auto* child:parent->GetChildren()) {
             if(child->IsTopLevel()) continue;
+            if(kind==1 && child->GetName()=="PlusFilamentMenu") continue;
             if(kind==2 && dynamic_cast<wxBitmapToggleButton*>(child))continue;
             if(child->GetName()=="PlusReset"){child->SetBackgroundColour(wxColour("#212121"));continue;}
             if(dynamic_cast<ScalableButton*>(child) || (kind==2 ? (dynamic_cast<wxButton*>(child)!=nullptr || dynamic_cast<Button*>(child)!=nullptr) : dynamic_cast<wxStaticBitmap*>(child)!=nullptr)) {
@@ -359,6 +419,7 @@ public:
         groups[2]->take(enclosing,process,1);
         groups[0]->setupRow(nodes[0]);
         groups[1]->setupRow(nodes[3]);
+        groups[1]->setupFilamentArrows();
         groups[2]->setupRow(panel->get_top_panel());
         for(auto* child:panel->get_top_panel()->GetChildren()){
             if(!dynamic_cast<SwitchButton*>(child))continue;
@@ -410,6 +471,7 @@ public:
         if(connection && !connection->IsShown()){
             connection->Show();topRow->Layout();
         }
+        if(kind==1)syncFilamentArrows();
         if(kind<=1) {
             int height=std::clamp(content->GetSizer()->GetMinSize().y+d(7),d(64),d(620));
             int width=GetClientSize().x;
@@ -434,6 +496,7 @@ public:
                 pos=source->ClientToScreen(wxPoint(0,d(32)));
             }
         }
+        if(kind==1)syncFilamentArrows();
         int h=kind==2?std::max(d(145),bottom-pos.y-std::max(d(154),(bottom-pos.y)/3)):std::max(d(64),content->GetSizer()->GetMinSize().y+d(7));
         int width=kind==1?filamentWidth():kind==2?std::max(d(282),panel->get_top_panel()->GetSizer()->CalcMin().x+d(10)):std::max(d(408),40*wxGetApp().em_unit()+d(14));
         SetClientSize(std::min(width,bounds.width),std::min(h,std::max(d(145),bounds.GetBottom()-pos.y-d(8))));

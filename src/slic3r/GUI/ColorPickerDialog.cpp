@@ -1,4 +1,5 @@
 #include "ColorPickerDialog.hpp"
+#include "PlusThemeEvents.hpp"
 #include "Widgets/WebViewHostDialog.hpp"
 #include "Widgets/WebView.hpp"
 #include <wx/dialog.h>
@@ -59,6 +60,8 @@
 #endif
 
 namespace Slic3r::GUI {
+
+wxDEFINE_EVENT(EVT_PLUS_THEME_PREVIEW, wxCommandEvent);
 
 namespace {
 
@@ -1081,13 +1084,23 @@ void ColorPickerDialog::handle_web_command(const nlohmann::json& payload)
         resize_to_content(static_cast<int>(std::ceil(value)));
         return;
     }
-    if (*command == "confirm") {
+    if (*command == "confirm" || (*command == "theme_preview" && GetName() == plusThemePickerName)) {
         const auto value = payload.find("selection");
         if (value == payload.end())
             return;
         const auto selection = color_selection_from_json(*value, m_options);
         if (!selection)
             return;
+        if (*command == "theme_preview") {
+            // Use the same validated selection as OK, without committing it.
+            const auto colors = filament_color_picker_result(*selection).colors;
+            if (colors.empty()) return;
+            wxCommandEvent event(EVT_PLUS_THEME_PREVIEW, GetId());
+            event.SetEventObject(this);
+            event.SetString(wxString::FromUTF8(colors.front().substr(0,7) + colors.back().substr(0,7)));
+            ProcessWindowEvent(event);
+            return;
+        }
         m_selection = *selection;
         finish(wxID_OK);
     } else if (*command == "update_favorites") {
@@ -1132,6 +1145,7 @@ void ColorPickerDialog::send_initial_state()
                                    {"options", {{"allow_gradient", m_options.allow_gradient}, {"allow_alpha", m_options.allow_alpha},
                                                 {"max_gradient_colors", m_options.gradient_color_limit()}}},
                                    {"can_sample_screen", ColorSampler::m_sampler_available},
+                                   {"theme_preview", GetName() == plusThemePickerName},
                                    {"selection", color_selection_to_json(m_initial)}, {"favorites", std::move(favorites)},
                                    {"favorites_writable", m_favorites_writable}, {"preserve_multi_color", m_preserve_multi_color},
                                    {"ui", {{"sidebar_open", m_sidebar_open}, {"palette", m_palette}}}};

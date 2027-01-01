@@ -222,6 +222,7 @@ void Slic3r::GUI::GLCanvas3D::load_render_colors()
 #include "PlusCreatorStamp.hpp"
 #include "OrcaPlusTheme.hpp"
 #include "PlusToolSlider.hpp"
+#include "PlusBreakawayArray.hpp"
 #include "PlusSvgLibrary.hpp"
 #include "nanosvg/nanosvg.h"
 #include "nanosvg/nanosvgrast.h"
@@ -3961,6 +3962,8 @@ void GLCanvas3D::_render_scene(const Camera& camera, const Size& cnv_size)
                 static unsigned stamp=0;
                 static const ModelObject* prior=nullptr;
                 static int priorInstance=-1;
+                PlusBreakawayArray::previewed = {};
+                PlusBreakawayArray::warning.clear();
                 auto* pl=wxGetApp().plater();
                 int idx=m_selection.get_object_idx(),inst=m_selection.get_instance_idx();
                 auto* obj=idx>=0 && size_t(idx)<pl->model().objects.size()?pl->model().objects[idx]:nullptr;
@@ -4061,11 +4064,26 @@ void GLCanvas3D::_render_scene(const Camera& camera, const Size& cnv_size)
                                     break;
                                 }
                             }
-                            for (auto &pose : posesFor(obj, inst, columns, pattern ? 1 : rows, gapX, gapY)) {
-                                pose.translation() += shift;
+                            auto draw_copy = [&](const Transform3d &pose) {
                                 size_t n = 0;
                                 for (auto *v : obj->volumes)
                                     if (v->is_model_part() && n < ghosts.size()) drawGhost(*ghosts[n++], pose * v->get_matrix());
+                            };
+                            if (PlusBreakawayArray::available() && PlusBreakawayArray::settings.enabled) {
+                                // Translucent copies let the interface dots show through the upper parts.
+                                glPushAttrib(GL_ENABLE_BIT | GL_DEPTH_BUFFER_BIT | GL_COLOR_BUFFER_BIT);
+                                glEnable(GL_BLEND);
+                                glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
+                                glDepthMask(GL_FALSE);
+                                for (auto &mesh : ghosts) mesh->set_color(ColorRGBA(1.f,.55f,.39f,.23f));
+                                PlusBreakawayArray::preview(*obj, idx, inst, shift, draw_copy);
+                                for (auto &mesh : ghosts) mesh->set_color(ColorRGBA(1.f,.55f,.39f,1.f));
+                                glPopAttrib();
+                            } else {
+                                for (auto &pose : posesFor(obj, inst, columns, pattern ? 1 : rows, gapX, gapY)) {
+                                    pose.translation() += shift;
+                                    draw_copy(pose);
+                                }
                             }
                         }
                     }
@@ -12230,6 +12248,7 @@ void GLCanvas3D::_render_overlays()
         auto& edgeEditor=PlusEdge::editor;
         if(edgeEditor.threading!=threadMode){edgeEditor.clear();edgeEditor.threading=threadMode;}
         bool edgeReady=false;
+        bool stackArray=false, stackReady=false;
         ImGuiWrapper::push_toolbar_style(get_scale());
         PlusToolPanel panelStyle(get_scale());
         ImGui::SetNextWindowSize(ImVec2(330.f*get_scale(),0),ImGuiCond_Always);
@@ -12270,9 +12289,11 @@ void GLCanvas3D::_render_overlays()
                     }
                 }
             }else if(arrayMode){
+                auto &dots = PlusBreakawayArray::settings;
                 const auto arraySettings = [&]() {
                     return std::make_tuple(pattern,columns,rows,layers,gapX,gapY,gapZ,radius,sweep,rise,
-                                           rotateCopies,turn[0],turn[1],turn[2]);
+                                           rotateCopies,turn[0],turn[1],turn[2],dots.enabled,
+                                           dots.height,dots.diameter,dots.count,dots.outer);
                 };
                 const auto before = arraySettings();
                 ImGui::Combo("Mode",&pattern,"Grid\0Linear\0Radial\0Helix\0");
@@ -12283,22 +12304,35 @@ void GLCanvas3D::_render_overlays()
                 }
                 if(pattern<2){
                     const float lo=pattern?-200.f:0.f;
-                    plusToolSlider(pattern?"X step":"X gap",&gapX,lo,200.f,"%.2f mm",ImGuiSliderFlags_AlwaysClamp);
-                    plusToolSlider(pattern?"Y step":"Y gap",&gapY,lo,200.f,"%.2f mm",ImGuiSliderFlags_AlwaysClamp);
-                    plusToolSlider(pattern?"Z step":"Z gap",&gapZ,lo,200.f,"%.2f mm",ImGuiSliderFlags_AlwaysClamp);
+                    const bool aligned = PlusBreakawayArray::available() && dots.enabled;
+                    if (!aligned || pattern==0) {
+                        plusToolSlider(pattern?"X step":"X gap",&gapX,lo,200.f,"%.2f mm",ImGuiSliderFlags_AlwaysClamp);
+                        plusToolSlider(pattern?"Y step":"Y gap",&gapY,lo,200.f,"%.2f mm",ImGuiSliderFlags_AlwaysClamp);
+                    }
+                    if(!aligned)plusToolSlider(pattern?"Z step":"Z gap",&gapZ,lo,200.f,"%.2f mm",ImGuiSliderFlags_AlwaysClamp);
                 }else{
                     plusToolSlider("Radius",&radius,1.f,500.f,"%.2f mm",ImGuiSliderFlags_AlwaysClamp);
                     plusToolSlider("Sweep",&sweep,1.f,pattern==3?1800.f:360.f,"%.1f deg",ImGuiSliderFlags_AlwaysClamp);
                     if(pattern==2){
                         plusToolSlider("Z repeats",&layers,1,20);
-                        if(layers>1)plusToolSlider("Z gap",&gapZ,0.f,200.f,"%.2f mm");
+                        if(layers>1 && !dots.enabled)plusToolSlider("Z gap",&gapZ,0.f,200.f,"%.2f mm");
                     }
                     if(pattern==3)plusToolSlider("Rise per turn",&rise,0.f,500.f,"%.2f mm",ImGuiSliderFlags_AlwaysClamp);
                     ImGui::Checkbox("Rotate copies",&rotateCopies);
                 }
-                for(int axis=0;axis<3;++axis)plusToolSlider(axis==0?"Rotate X":axis==1?"Rotate Y":"Rotate Z",&turn[axis],-180.f,180.f,"%.1f deg",ImGuiSliderFlags_AlwaysClamp);
+                const bool available = PlusBreakawayArray::available();
+                if (!available || !dots.enabled)
+                    for(int axis=0;axis<3;++axis)plusToolSlider(axis==0?"Rotate X":axis==1?"Rotate Y":"Rotate Z",&turn[axis],-180.f,180.f,"%.1f deg",ImGuiSliderFlags_AlwaysClamp);
+                if (pattern != 3)
+                    PlusBreakawayUI::controls(dots, available);
+                stackArray = available && dots.enabled;
                 int count=pattern==2?columns*layers:pattern?columns:rows*columns*layers;
-                ImGui::Text("%d instances including the original",count);
+                if (stackArray) {
+                    stackReady = before == arraySettings() && !PlusBreakawayArray::previewed.bases.empty();
+                    ImGui::TextWrapped("%s", _u8L("Copies align along Z. Interface Height sets the gap.").c_str());
+                    if (!PlusBreakawayArray::warning.empty())
+                        ImGui::TextWrapped("%s", PlusBreakawayArray::warning.c_str());
+                } else ImGui::Text("%d instances including the original",count);
                 if(count>400)ImGui::TextDisabled("Maximum 400 instances");
                 if(before != arraySettings()) {
                     set_as_dirty();
@@ -12362,11 +12396,11 @@ void GLCanvas3D::_render_overlays()
             GLGizmoUtils::render_tooltip_button(ui,*this,{{"Make",threadMode?"Pair: click a shaft and a hole. Single: enter the other diameter before threading. Use the same profile for both parts. Radial tolerance applies once. Uncheck Match other blank to cut only.":edgeMode?"Click one right-angle edge. Chamfer cuts a flat bevel. Round uses a radius and segments. Inside corners add material.":fins?"Click overhang to place. Drag the contact to move. Shift-click to delete. Right-drag to pan.":arrayMode?"Apply the previewed copies.":"Subtract the cavity from the model."},{"Reset","Restore default values"}},ImGui::GetWindowPos().x,ImGui::GetWindowPos().y);
             ImGui::SameLine();
             if(ImGui::Button("Reset")){
-                if(edgeMode)edgeEditor.reset();else if(arrayMode){turn[0]=turn[1]=turn[2]=0;pattern=0;rows=columns=2;layers=1;gapX=gapY=gapZ=5.f;radius=40.f;sweep=360.f;rise=25.f;rotateCopies=true;}else if(fins){resetPreview();finMode=2;finLength=2;overhangAngle=45;thickness=.8f;spacing=6;gap=0.f;raft=true;direction=limit=0;}else {wall=2;shellRim={};shellBevel=0;shellLattice=false;shellInternal=false;shellCell=10;shellStrut=1.6f;}
+                if(edgeMode)edgeEditor.reset();else if(arrayMode){PlusBreakawayArray::settings={};stackArray=false;turn[0]=turn[1]=turn[2]=0;pattern=0;rows=columns=2;layers=1;gapX=gapY=gapZ=5.f;radius=40.f;sweep=360.f;rise=25.f;rotateCopies=true;}else if(fins){resetPreview();finMode=2;finLength=2;overhangAngle=45;thickness=.8f;spacing=6;gap=0.f;raft=true;direction=limit=0;}else {wall=2;shellRim={};shellBevel=0;shellLattice=false;shellInternal=false;shellCell=10;shellStrut=1.6f;}
             }
             ImGui::SameLine();
             GLGizmoUtils::begin_right_aligned_buttons({_L("Make"),_L("Cancel")});
-            ui->disabled_begin((fins&&previewCount==0)||(edgeMode&&!edgeReady));
+            ui->disabled_begin((fins&&previewCount==0)||(edgeMode&&!edgeReady)||(stackArray&&!stackReady));
             const bool makeClicked=makeButton("Make") && (!fins || previewCount>0);
             ui->disabled_end();
             if(ImGui::IsAnyItemActive() || ImGui::IsMouseReleased(0))set_as_dirty();
@@ -12388,6 +12422,11 @@ void GLCanvas3D::_render_overlays()
                             }
                         });
                     }
+                }
+            }else if(makeClicked && stackArray){
+                if (stackReady) {
+                    PlusShapePanel::mode=0;
+                    wxGetApp().CallAfter([plan=PlusBreakawayArray::previewed]{plan.apply();});
                 }
             }else if(makeClicked && arrayMode && makeArray && (pattern==2?columns*layers:pattern?columns:columns*rows*layers)>1 && (pattern==2?columns*layers:pattern?columns:columns*rows*layers)<=400){
                 PlusShapePanel::mode=0;

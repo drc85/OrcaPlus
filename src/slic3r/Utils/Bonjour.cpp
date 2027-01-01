@@ -510,7 +510,10 @@ std::ostream& operator<<(std::ostream &os, const DnsMessage &msg)
 }
 
 const asio::ip::address_v4 BonjourRequest::MCAST_IP4{ 0xe00000fb };
-const asio::ip::address_v6 BonjourRequest::MCAST_IP6 = asio::ip::make_address_v6("ff02::fb");
+// Do not parse a socket address in a DLL static initializer. Winsock may not
+// be initialized until another translation unit has finished loading.
+const asio::ip::address_v6 BonjourRequest::MCAST_IP6{
+    asio::ip::address_v6::bytes_type{{0xff, 0x02, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0xfb}}};
 const uint16_t BonjourRequest::MCAST_PORT = 5353;
 
 optional<BonjourRequest> BonjourRequest::make_PTR(const std::string &service, const std::string &protocol)

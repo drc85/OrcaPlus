@@ -23,6 +23,7 @@
 #ifdef __WXMSW__
 #include "../OrcaPlusShadow.hpp"
 #include <thread>
+#include <mutex>
 #include <atomic>
 #include <wx/dcmemory.h>
 #endif
@@ -94,48 +95,132 @@ void prepare_splash_art(SplashArt& art, const wxWindow* window)
 }
 
 #ifdef __WXMSW__
-// All wx objects stay on the GUI thread. The worker only blits precomposited
-// pixels into the logo strip while startup blocks the wx event loop.
+// The pulse thread owns the layered window. Only its opacity changes per
+// frame, so the themed edge can keep breathing while wx loads presets.
+struct SplashHalo {
+    HWND window = nullptr;
+    HDC dc = nullptr;
+    HBITMAP image = nullptr;
+    HGDIOBJ old = nullptr;
+    SIZE size{};
+    int margin;
+
+    SplashHalo(HWND frame, int radius, COLORREF left, COLORREF right) : margin(radius) {
+        RECT r{};
+        if (!::GetWindowRect(frame, &r) || radius < 1) return;
+        const int w = r.right - r.left + 2 * margin, h = r.bottom - r.top + 2 * margin;
+        size = {w,h};
+        BITMAPINFO info{};
+        auto& header = info.bmiHeader;
+        header.biSize = sizeof(header);
+        header.biWidth = w;
+        header.biHeight = -h;
+        header.biPlanes = 1;
+        header.biBitCount = 32;
+        void* buffer = nullptr;
+        dc = ::CreateCompatibleDC(nullptr);
+        if (!dc) return;
+        image = ::CreateDIBSection(dc, &info, DIB_RGB_COLORS, &buffer, nullptr, 0);
+        if (!image || !buffer) return;
+        old = ::SelectObject(dc,image);
+        auto* pixel = static_cast<DWORD*>(buffer);
+        const int corner = ::MulDiv(6,margin,38), inset = margin + corner;
+        for (int x = 0; x < w; ++x) {
+            const float u = std::clamp(float(x-margin) / std::max(1,w-2*margin-1),0.f,1.f);
+            const float red = (1.f-u)*GetRValue(left) + u*GetRValue(right);
+            const float green = (1.f-u)*GetGValue(left) + u*GetGValue(right);
+            const float blue = (1.f-u)*GetBValue(left) + u*GetBValue(right);
+            const int dx = std::max({inset-x,0,x-w+inset});
+            for (int y = 0; y < h; ++y) {
+                const int dy = std::max({inset-y,0,y-h+inset});
+                const float f = std::clamp(1.f-(std::sqrt(float(dx*dx+dy*dy))-corner)/margin,0.f,1.f);
+                const float a = .52f*f*f*(3.f-2.f*f);
+                pixel[y*w+x] = (DWORD(255*a+.5f)<<24) | (DWORD(red*a+.5f)<<16) |
+                               (DWORD(green*a+.5f)<<8) | DWORD(blue*a+.5f);
+            }
+        }
+        window = ::CreateWindowExW(WS_EX_LAYERED | WS_EX_TRANSPARENT | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE,
+            L"STATIC",L"",WS_POPUP | WS_DISABLED,0,0,w,h,nullptr,nullptr,::GetModuleHandleW(nullptr),nullptr);
+    }
+    void render(HWND frame, double phase) {
+        RECT r{};
+        if (!window || !::GetWindowRect(frame,&r)) return;
+        POINT pos{r.left-margin,r.top-margin}, zero{};
+        BLENDFUNCTION blend{AC_SRC_OVER,0,static_cast<BYTE>(std::lround(255.*(.32+.68*phase))),AC_SRC_ALPHA};
+        if (::UpdateLayeredWindow(window,nullptr,&pos,&size,dc,&zero,0,&blend,ULW_ALPHA) && !::IsWindowVisible(window))
+            ::SetWindowPos(window,frame,0,0,0,0,SWP_SHOWWINDOW|SWP_NOMOVE|SWP_NOSIZE|SWP_NOACTIVATE);
+    }
+    ~SplashHalo() {
+        if (window) ::DestroyWindow(window);
+        if (old) ::SelectObject(dc,old);
+        if (image) ::DeleteObject(image);
+        if (dc) ::DeleteDC(dc);
+    }
+};
+
 struct SplashPulse {
     std::atomic<bool> stop{false};
     std::thread worker;
+    std::mutex guard;
+    BITMAPINFO info{};
+    std::vector<unsigned char> data;
     ~SplashPulse(){shutdown();}
     void shutdown(){
         stop.store(true);
         if(worker.joinable())worker.join();
     }
+    // A wx paint triggered by progress must use the current frame too. Painting
+    // the bright endpoint on every text change would flash between pulses.
+    void draw(HDC dc) {
+        std::lock_guard<std::mutex> lock(guard);
+        const int w=info.bmiHeader.biWidth,h=-info.bmiHeader.biHeight;
+        ::SetDIBitsToDevice(dc,0,0,w,h,0,0,0,h,data.data(),&info,DIB_RGB_COLORS);
+    }
     void start(wxWindow& target,const wxImage& low,const wxImage& high){
-        if(worker.joinable()||!low.IsOk()||!high.IsOk()||stop.load())return;
         const int width=low.GetWidth(),height=low.GetHeight();
-        const HWND hwnd=(HWND)target.GetHandle();
-        std::vector<unsigned char> pixels(width*height*4);
+        const HWND hwnd=(HWND)target.GetHandle(), frame=::GetAncestor(hwnd,GA_ROOT);
+        const auto color=[](const wxColour& c){ return RGB(c.Red(),c.Green(),c.Blue()); };
+        const COLORREF left=color(PlusSplashGlow::outerLeft()),right=color(PlusSplashGlow::outerRight());
+        const int radius=target.FromDIP(38);
+        auto& hdr=info.bmiHeader;
+        hdr.biSize=sizeof(hdr);hdr.biWidth=width;hdr.biHeight=-height;
+        hdr.biPlanes=1;hdr.biBitCount=32;hdr.biCompression=BI_RGB;
+        data.resize(width*height*4);
         struct Channel {int index,first,delta;};
         std::vector<Channel> changes;
         for(int i=0;i<width*height;++i)for(int c=0;c<3;c++){
             int idx=4*i+2-c,first=low.GetData()[3*i+c],last=high.GetData()[3*i+c];
-            pixels[idx]=first;
+            data[idx]=first;
             if(first!=last)changes.push_back({idx,first,last-first});
         }
         try{
-            worker=std::thread([this,hwnd,width,height,data=std::move(pixels),anim=std::move(changes)]() mutable {
-                BITMAPINFO info{};
-                auto& hdr=info.bmiHeader;
-                hdr.biSize=sizeof(hdr);hdr.biWidth=width;hdr.biHeight=-height;
-                hdr.biPlanes=1;hdr.biBitCount=32;hdr.biCompression=BI_RGB;
+            worker=std::thread([this,hwnd,frame,radius,left,right,anim=std::move(changes)]() {
+                SplashHalo halo(frame,radius,left,right);
+                const auto started=std::chrono::steady_clock::now();
                 while(!stop.load()&&::IsWindow(hwnd)){
+                    if(halo.window) {
+                        MSG msg{};
+                        while(::PeekMessageW(&msg,halo.window,0,0,PM_REMOVE)) ::DispatchMessageW(&msg);
+                    }
                     if(::IsWindowVisible(hwnd)){
-                        auto ms=std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now().time_since_epoch()).count();
-                        double t=.5-.5*std::cos((ms%1800)*6.28318530718/1800.);
-                        for(auto& c:anim)data[c.index]=static_cast<unsigned char>(c.first+t*c.delta);
+                        const auto ms=std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now()-started).count();
+                        const double t=.5-.5*std::cos((ms%1800)*6.28318530718/1800.);
+                        {
+                            std::lock_guard<std::mutex> lock(guard);
+                            for(const auto& c:anim)data[c.index]=static_cast<unsigned char>(c.first+t*c.delta);
+                        }
+                        halo.render(frame,t);
                         if(HDC dc=::GetDCEx(hwnd,nullptr,DCX_CACHE|DCX_CLIPSIBLINGS|DCX_CLIPCHILDREN)){
-                            ::SetDIBitsToDevice(dc,0,0,width,height,0,0,0,height,data.data(),&info,DIB_RGB_COLORS);
+                            draw(dc);
                             ::ReleaseDC(hwnd,dc);
                         }
+                    } else if(halo.window && ::IsWindowVisible(halo.window)){
+                        ::ShowWindow(halo.window,SW_HIDE);
                     }
                     std::this_thread::sleep_for(std::chrono::milliseconds(25));
                 }
             });
-        }catch(const std::system_error&){ /* The GUI timer still paints the logo. */ }
+        }catch(const std::system_error&){ /* Use the still frame if the worker cannot start. */ }
     }
 };
 #endif
@@ -147,7 +232,11 @@ void paint_splash(wxWindow& target, wxDC& dc, const SplashArt& art, const wxStri
     const wxSize c_sz = target.GetClientSize();
 
     dc.SetBackground(wxBrush(wxColour("#1D1D21")));
-    dc.Clear();
+    if (startup) {
+        dc.SetPen(*wxTRANSPARENT_PEN);
+        dc.SetBrush(dc.GetBackground());
+        dc.DrawRectangle(0,int(c_sz.y*.82),c_sz.x,c_sz.y-int(c_sz.y*.82));
+    } else dc.Clear();
 
 
     wxRect rc = wxRect(0, 0, c_sz.GetWidth(), 0);
@@ -209,9 +298,14 @@ void paint_splash(wxWindow& target, wxDC& dc, const SplashArt& art, const wxStri
         // the scaled artwork so the gradient spans the entire glyph at any DPI.
         int plusLeft=width,plusRight=0;
         for(int y=0;y<height;++y)for(int x=0;x<width;++x) {
-            if(x<width*.50 || y<c_sz.y*.37) {
-                mark.SetRGB(x,y,0,0,0);
-            } else if(mark.GetData()[3*(y*width+x)]) {
+            const int j=y*width+x;
+            const auto* p=dim.GetData()+3*j;
+            // The SVG plus (#ff636d) is on a neutral background (R == G).
+            // Preserve fractional edge coverage instead of thresholding it.
+            const int coverage=x>=width*.50 && y>=c_sz.y*.37 && y<c_sz.y*.63
+                ? std::clamp(((int(p[0])-int(p[1]))*255+78)/156,0,255) : 0;
+            std::fill_n(mark.GetData()+3*j,3,static_cast<unsigned char>(coverage));
+            if(coverage){
                 plusLeft=std::min(plusLeft,x);
                 plusRight=std::max(plusRight,x);
             }
@@ -237,35 +331,35 @@ void paint_splash(wxWindow& target, wxDC& dc, const SplashArt& art, const wxStri
             auto* p=dim.GetData()+3*j;
             auto* q=bright.GetData()+3*j;
             const auto &tint=gradient[j%width];
-            if(mark.GetData()[3*j]){
-                // Keep antialiasing on the SVG outline and pulse toward a
-                // brighter version of the same orange-to-pink gradient.
-                const double a=std::clamp((int(p[0])-29)/226.,0.,1.);
-                for(int ch=0;ch<3;ch++){
-                    const double bg=ch==2?33.:29.;
-                    p[ch]=static_cast<unsigned char>(bg+(tint[ch]-bg)*a);
-                    q[ch]=static_cast<unsigned char>(bg+(tint[ch]+(255.-tint[ch])*.14-bg)*a);
-                }
-            }else if(!accent.GetData()[3*j] && outer.GetData()[3*j]){
-                // Keep the white whale clean where the new, closer plus overlaps it.
-                const double background=std::clamp((245.-p[1])/216.,0.,1.);
+            if(mark.GetData()[3*j] || (!accent.GetData()[3*j] && outer.GetData()[3*j])){
+                // Composite the antialiased edge OVER the halo in both pulse
+                // frames. Blending it against the dark canvas alone left a
+                // visible seam when the glow reached peak brightness.
+                constexpr int svg[3]={255,99,109};
+                const double a=mark.GetData()[3*j]/255.;
+                const double rest=1.-a;
+                const double backdropGreen=(p[1]-svg[1]*a)/std::max(.001,rest);
+                const double background=std::clamp((245.-backdropGreen)/216.,0.,1.);
                 const double k=background*std::min(.82,outer.GetData()[3*j]/135.);
                 for(int ch=0;ch<3;ch++){
-                    q[ch]=static_cast<unsigned char>(p[ch]+(tint[ch]-p[ch])*k);
-                    p[ch]=static_cast<unsigned char>(p[ch]+(tint[ch]-p[ch])*k*.32);
+                    // Preserve the white whale behind the overlapping plus.
+                    const double base=std::clamp(p[ch]-svg[ch]*a,0.,255.*rest);
+                    const double glow=(tint[ch]*rest-base)*k;
+                    const double fill=base+tint[ch]*a;
+                    q[ch]=static_cast<unsigned char>(std::clamp(fill+glow+(255.-tint[ch])*.14*a,0.,255.));
+                    p[ch]=static_cast<unsigned char>(std::clamp(fill+glow*.32,0.,255.));
                 }
             }else if(accent.GetData()[3*j]){
                 double edge=std::min(1.,(255-inner.GetData()[3*j])/115.);
                 double k=double(j%width)/width;
                 p[0]=255;p[1]=100;p[2]=127;
-                q[0]=255;q[1]=static_cast<unsigned char>(92+edge*(105-60*k));q[2]=static_cast<unsigned char>(82+80*k+32*edge);
-            }else if(j/width>=int(c_sz.y*.63)&&j/width<int(c_sz.y*.75)){
-                double light=halo.GetData()[3*j]/255.;
-                double ink=letter.GetData()[3*j]/255.;
-                double k=double(j%width)/width;
+                q[0]=255;q[1]=static_cast<unsigned char>(105+edge*(90-45*k));q[2]=static_cast<unsigned char>(132+30*k+32*edge);
+            }else if(j/width>=int(c_sz.y*.63)){
+                // Brighten the halo without dimming the lettering underneath it.
+                const double light=halo.GetData()[3*j]/255.;
                 q[0]=std::min(255,int(p[0]+light*160));
-                q[1]=std::clamp(int(p[1]+light*45-ink*(40+46*k)),0,255);
-                q[2]=std::clamp(int(p[2]+light*64-ink*(85-38*k)),0,255);
+                q[1]=std::min(255,int(p[1]+light*45));
+                q[2]=std::min(255,int(p[2]+light*64));
             }
         }
         std::vector<char> doc(drc,drc+sizeof(drc));
@@ -293,17 +387,23 @@ void paint_splash(wxWindow& target, wxDC& dc, const SplashArt& art, const wxStri
         }
         still=wxBitmap(bright);
     }
-    dc.DrawBitmap(still,0,0,false);
+    bool animated=false;
 #ifdef __WXMSW__
-    if(startup){
+    if(startup && dim.IsOk() && bright.IsOk()){
         static std::weak_ptr<SplashPulse> active;
-        if(active.expired()){
-            auto pulse=std::make_shared<SplashPulse>();active=pulse;
+        auto pulse=active.lock();
+        if(!pulse){
+            pulse=std::make_shared<SplashPulse>();active=pulse;
             target.Bind(wxEVT_DESTROY,[pulse](wxWindowDestroyEvent& event){pulse->shutdown();event.Skip();});
             pulse->start(target,dim,bright);
         }
+        if(pulse->worker.joinable()){
+            pulse->draw(static_cast<HDC>(dc.GetHandle()));
+            animated=true;
+        }
     }
 #endif
+    if(!animated)dc.DrawBitmap(still,0,0,false);
     dc.SetFont(art.action_font);
     dc.SetTextForeground(wxColour("#CCCCD2"));
     const std::vector<wxString> action_lines =
@@ -402,7 +502,8 @@ SplashScreen::SplashScreen(const wxSize& size, const SplashArt& art, wxPoint pos
     SetPosition(pos);
     CenterOnScreen();
 #ifdef __WXMSW__
-    Slic3r::GUI::PlusShadow::install(this,true);
+    // Keep the normal dark drop shadow. SplashPulse animates the coloured edge.
+    Slic3r::GUI::PlusShadow::install(this);
 #endif
 
 #if defined(__WXGTK__)

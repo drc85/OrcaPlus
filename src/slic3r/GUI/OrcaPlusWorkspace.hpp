@@ -791,6 +791,10 @@ class PlusWorkspace final : public wxPanel {
         // An unsliced plate must not select Prepare on behalf of another page.
         const bool activePrepare=page==TAB_ID_PREPARE && !assemblyShown;
         const bool activePreview=sliced && page==TAB_ID_PREVIEW;
+        // The editor can briefly paint an inactive control in its active style.
+        // Leave selection, enablement and mouse hit testing untouched.
+        const int flash=PlusTheme::highlight;
+        const bool previewPrint=flash==6 || flash==14 || flash==15;
         for(const auto& cell:cells) if(cell.action==Prepare){
             auto track=cell.rect;track.width*=2;
             auto shadow=track;shadow.Offset(0,dip(2));box(shadow,20,"#151515");
@@ -811,7 +815,7 @@ class PlusWorkspace final : public wxPanel {
                     dc.SetBrush(wxBrush(wxColour("#707077")));
                     dc.DrawRectangle(r.x+r.width/2,r.y+dip(5),1,r.height-dip(10));continue;
                 }
-                drawTool(dc,cell,i,hover==a,true);
+                drawTool(dc,cell,i,hover==a || ((flash==22 || flash==23) && i==0),true);
                 continue;
             }
             int group=a==Printer?0:a==Filaments?1:a==Process?2:-1;
@@ -819,13 +823,17 @@ class PlusWorkspace final : public wxPanel {
             bool current=(a==Prepare&&activePrepare)||(a==Slice&&activePreview)||(a==Project&&page==TAB_ID_PROJECT)||
                 (a==Device&&(page==TAB_ID_MONITOR||page==TAB_ID_MONITOR_WEB))||(a==MultiDevice&&page==TAB_ID_MULTI_DEVICE)||(a==Calibration&&page==TAB_ID_CALIBRATION);
             bool more=a==SliceMore||a==PrintMore,step=a==Prepare||a==Slice||a==Print||more;
-            bool hot=hover==a || (a==Print&&hover==PrintMore);
+            bool hot=hover==a || (a==Print&&hover==PrintMore) || (a==Home && flash==2);
             if(more)current=a==SliceMore && activePreview;
+            if ((a==Prepare && (flash==10 || flash==11 || flash==16)) ||
+                ((a==Slice || a==SliceMore) && (flash==12 || flash==13)) ||
+                (a==Device && (flash==3 || flash==4)))current=true;
+            const bool enabled=cell.enabled || previewPrint;
             if(a==Print){
                 auto bg=r;bg.width+=dip(18);
                 const double phase=(GetTickCount64()%2400)*6.283185307/2400.;
                 const double pulse=.5-.5*std::cos(phase);
-                if(!cell.enabled){
+                if(!enabled){
                     font(9,true);
                     if(auto glow=std::unique_ptr<wxGraphicsContext>(wxGraphicsContext::CreateFromUnknownDC(dc))){
                         glow->SetPen(*wxTRANSPARENT_PEN);
@@ -843,29 +851,30 @@ class PlusWorkspace final : public wxPanel {
                 box(bg,20,"#303034");
                 if(auto gc=std::unique_ptr<wxGraphicsContext>(wxGraphicsContext::CreateFromUnknownDC(dc))){
                     const double rad=bg.height*.5;
-                    if(cell.enabled){
+                    if(enabled){
                         gc->SetBrush(*wxTRANSPARENT_BRUSH);
                         const auto left = PlusTheme::color(14);
                         const auto right = PlusTheme::color(15);
+                        const auto ink = PlusTheme::color(6);
                         const int spread = dip(hot ? 10 : 3 + int(2 * pulse));
                         for(int i=spread;i>0;--i){
                             const int alpha = (hot ? 48 : 22 + int(20 * pulse)) * (spread-i+1) / spread;
-                            gc->SetPen(wxPen(wxColour(72,255,103,alpha),dip(1)));
+                            gc->SetPen(wxPen(wxColour(ink.Red(),ink.Green(),ink.Blue(),alpha),dip(1)));
                             gc->DrawRoundedRectangle(bg.x-i,bg.y-i,bg.width+2*i,bg.height+2*i,rad+i);
                         }
                         gc->SetPen(*wxTRANSPARENT_PEN);
                         gc->SetBrush(gc->CreateLinearGradientBrush(bg.x,0,bg.x+bg.width,0,left,right.ChangeLightness(hot?105:100)));
                     }else{gc->SetBrush(wxBrush(wxColour("#303034")));gc->SetPen(*wxTRANSPARENT_PEN);}
                     gc->DrawRoundedRectangle(bg.x,bg.y,bg.width,bg.height,rad);
-                    if(cell.enabled && hot){
+                    if(enabled && hot){
                         gc->SetBrush(*wxTRANSPARENT_BRUSH);
                         gc->SetPen(wxPen(wxColour(255,255,255,65),dip(1)));
                         gc->DrawRoundedRectangle(bg.x,bg.y,bg.width,bg.height,rad);
                     }
                 }
-                dc.SetPen(wxPen(wxColour(cell.enabled?"#335C54":"#77777F"),dip(1)));
+                dc.SetPen(wxPen(wxColour(enabled?"#335C54":"#77777F"),dip(1)));
                 dc.DrawLine(r.x+r.width,r.y+dip(8),r.x+r.width,r.GetBottom()-dip(8));
-                dc.SetTextForeground(wxColour(cell.enabled?"#122C22":"#85858B"));
+                dc.SetTextForeground(wxColour(enabled?"#122C22":"#85858B"));
                 wxRect top=r;top.height=r.height*55/100;top.y+=dip(2);
                 if(auto gc=std::unique_ptr<wxGraphicsContext>(wxGraphicsContext::CreateFromUnknownDC(dc))){
                     const auto ink=dc.GetTextForeground();
@@ -885,7 +894,7 @@ class PlusWorkspace final : public wxPanel {
                 dc.DrawLabel("Print",label,wxALIGN_CENTER);continue;
             }
             if(a==PrintMore){
-                if(!cell.enabled)continue;
+                if(!enabled)continue;
                 dropdownArrow(r.x+r.width/2,r.y+r.height/2,wxColour("#122C22"));continue;
             }
             const bool sectionOpen=open && (a==Printer || a==Filaments || a==Home || a==Overflow || a==MoreViews);
@@ -906,7 +915,7 @@ class PlusWorkspace final : public wxPanel {
                         }
                     }
                     if(!step){auto sh=bg;sh.Offset(0,dip(2));box(sh,pill?radius:4,"#151515");}
-                    const char *baseColor=a==Slice?(sliced?"#19191D":"#000000"):(hot?"#606066":"#303034");
+                    const char *baseColor=a==Slice?(sliced?"#19191D":"#000000"):(hot?"#46464B":"#303034");
                     box(bg,pill?radius:5,sectionOpen?plusSectionBarColor:baseColor,accent);
                     if(a==Slice && (hot || hover==SliceMore)){
                         // One highlight spans the button and arrow. Their click targets stay separate.

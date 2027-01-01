@@ -4,6 +4,7 @@
 #include <wx/dcbuffer.h>
 #include <wx/graphics.h>
 #include <cmath>
+#include "I18N.hpp"
 #include "Widgets/CheckBox.hpp"
 #include <wx/slider.h>
 #include <wx/dirdlg.h>
@@ -167,6 +168,52 @@ class Panel final : public wxPanel {
         p=new wxPanel(book);p->SetBackgroundColour(wxColour("#26262B"));
         auto* stack=new wxBoxSizer(wxVERTICAL);p->SetSizer(stack);
         book->AddPage(p,title);return stack;
+    }
+    void addUpdateSettings(AppConfig* cfg){
+        struct Option {
+            const char* key;
+            ::CheckBox* box;
+            wxStaticText* caption;
+        };
+        auto addRow=[this](const char* key,const wxString& title,const wxString& tip){
+            auto* row=new wxBoxSizer(wxHORIZONTAL);
+            auto* box=new ::CheckBox(workspace);
+            auto* caption=label(workspace,title);
+            box->SetName(key);
+            box->SetToolTip(tip);
+            caption->SetToolTip(tip);
+            row->Add(box,0,wxALIGN_CENTER_VERTICAL|wxRIGHT,FromDIP(6));
+            row->Add(caption,1,wxALIGN_CENTER_VERTICAL);
+            settings->Add(row,0,wxEXPAND|wxLEFT|wxRIGHT|wxTOP,FromDIP(8));
+            return Option{key,box,caption};
+        };
+        const auto startup=addRow("plus_check_updates_at_startup",_L("Check for updates at startup"),
+            _L("Check GitHub for the latest Orca PLUS release when the app starts."));
+        const auto automatic=addRow("plus_auto_update",_L("Auto update"),
+            _L("Install updates and restart Orca PLUS automatically. Turn this off to ask before installing."));
+
+        // Suppress auto installation while startup checks are off, preserving the saved choice.
+        auto refresh=[cfg,startup,automatic]{
+            const bool enabled=cfg->get_bool(startup.key);
+            startup.box->SetValue(enabled);
+            automatic.box->SetValue(enabled && cfg->get_bool(automatic.key));
+            automatic.box->Enable(enabled);
+            automatic.caption->Enable(enabled);
+        };
+        refresh();
+        for(const auto option:{startup,automatic}){
+            auto save=[cfg,option,refresh]{
+                cfg->set_bool(option.key,option.box->GetValue());
+                refresh();
+                cfg->save();
+            };
+            option.box->Bind(wxEVT_TOGGLEBUTTON,[save](wxCommandEvent& event){save();event.Skip();});
+            option.caption->Bind(wxEVT_LEFT_UP,[option,save](wxMouseEvent&){
+                if(!option.box->IsEnabled())return;
+                option.box->SetValue(!option.box->GetValue());
+                save();
+            });
+        }
     }
     void select(int i){
         book->ChangeSelection(i);
@@ -377,6 +424,7 @@ public:
         url->Bind(wxEVT_TEXT,[this](wxCommandEvent& e){clearPreview();e.Skip();});
         source->Bind(wxEVT_CHOICE,[this](wxCommandEvent&){clearPreview();feedback->SetLabel("Status source changed. Click Save printer to apply.");});
         settings=page("Workspace",workspace);
+        addUpdateSettings(cfg);
         auto* cube=new ::CheckBox(workspace);
         cube->SetName("Load cube on start");
         cube->SetValue(cfg->get("toolbar","load_cube")=="1");

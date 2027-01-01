@@ -2,7 +2,38 @@
 
 ## Unreleased
 
-- Added 16 clickable screenshots to the README, covering printer and web tabs, Split View, themes, the library, filament and slicing controls, Fins, Thread, Gridfinity and the assistant.
+## [1.0.4](https://github.com/drc85/OrcaPlus/releases/tag/v1.0.4) — 2027-01-01
+
+### Breakaway
+
+- Added optional **Breakaway** contacts for horizontal Planar Cut and Z stacks in Array. The two halves stay aligned and retain their original dimensions. Array adds the interface height between each pair of copies.
+- Set **Interface Height**, **Dot Count**, **Dot Diameter** and **Placement**. Preview the dots along the outer wall or across the overlapping surface in Prepare. The slicer generates extrusion paths, closes the facing surfaces and excludes automatic supports from the contact area. Save a 3MF to retain the setup.
+- Use a flat bed, fixed layer heights and overlapping faces. Spiral vase mode and variable layer heights are unsupported. Check bridging in View and test separation on a small part before printing a full stack.
+
+### Printers and filament
+
+- Fixed a Windows startup failure when local printer discovery initialized before Winsock.
+- **Snapmaker U1** opens in **SnOrca** by default. The dashboard stays visible offline. The header uses the printer in the active tab. The duplicate printer picker and clickable header have been removed.
+- **Print** is available with a U1 system preset. If the address is missing, use **IP settings** in Device. Cancel discards connection changes. Saving a system preset creates a user copy. Sending requires a verified, ready U1. An unbound tab no longer shows another printer’s progress.
+- Choose **SnOrca** or **Mainsail (IP)** in Device or the send dialog. **Switch to Device after sending** defaults to on. A successful transfer opens Device if the same printer is still selected. Experimental printer agents use their own workflow.
+- T1–T4 use the same full printhead image in the dropdown, send dialog and dashboard. The color assignment buttons above the four heads are visible for single-color jobs too. Hover in Send or Device to see the material, color and nozzle size. Device also shows temperatures.
+- **Play** and **Stop** control the U1 camera. On Windows, Play requests the camera monitor and displays refreshed frames. Printing Task places the model preview on the left, the U1 image at the top right and progress below the bar. Completed and cancelled jobs keep their preview while the printer provides it.
+- Grouped T1–T4 with temperatures, extrusion and docking. The other controls cover step size, Home, light, fan, speed, XY and bed movement. Jogging requires homed axes and known travel limits. Feeding and retracting require a loaded, mounted tool at 170 °C or above and permission from the firmware.
+- Select nozzle flow on a single-extruder rack using the orange slider. Its choices come from the printer profile. Filament rows added later now reserve the same space for their three-dot menu buttons as the initial rows. The list scrolls in whole rows, with hover arrows from 11 filaments onward.
+
+### Painting and splitting
+
+- In **Color Painting → Repair borders**, combine Smooth Border, Edit Border, Remove Islands, Fill Enclosed Gaps, Merge Colors and Snap to Geometry in a single undoable step. Edit Border grows or shrinks the selected filament within the current paint resolution.
+- **Paint bleed** starts at 2.5% and **Texture bleed** at 0%. Adjust them independently without changing the saved mask.
+- **Split by Color** detects protrusions and surface details. Adjust sensitivity and depth or override individual regions. With connectors enabled, all regions use the connector inset depth. Flat inserts follow the painted outline after mask expansion and border repair.
+
+### Workspace and updates
+
+- Preview theme colors while editing. Inactive states appear for two seconds. **Outer splash glow** has its own color. The splash glows pulse together and the rounded plus blends into its glow throughout the pulse.
+- Long object context menus use less vertical space, a thinner scrollbar and the same hover arrow height as Process. Mouse-wheel scrolling follows the visible settings page immediately after a tab change.
+- Moved **Report Bug** beside Minimize. It opens the Troubleshoot Center in every settings mode.
+- Windows portable builds check the latest Orca+ GitHub release at startup, verify the ZIP and restart after installation. Both options default to on in **Orca PLUS → Workspace**. Turn off **Auto update** to confirm each update, or disable startup checks and use **Help → Check for Updates**. Install 1.0.4 manually if you are upgrading from 1.0.3.
+- Reworked the README with a Breakaway walkthrough, U1 connection steps and screenshots of the workspace, modeling tools and bundled Gridfinity example plugin.
 
 ## [1.0.3](https://github.com/drc85/OrcaPlus/releases/tag/v1.0.3) — 2027-01-01
 

@@ -134,6 +134,12 @@ void AppConfig::reset()
 void AppConfig::set_defaults()
 {
     if (m_mode == EAppMode::Editor) {
+#ifdef _WIN32
+        if (get("plus_check_updates_at_startup").empty())
+            set_bool("plus_check_updates_at_startup", true);
+        if (get("plus_auto_update").empty())
+            set_bool("plus_auto_update", true);
+#endif
         // Orca PLUS workspace defaults. Only view and navigation options are seeded.
         set_bool("single_instance", false);
         set("dark_color_mode", "1");

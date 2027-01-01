@@ -74,9 +74,12 @@ class PlusDropdown final : public PlusFlyout {
         if(contextRoot && session->loop.IsRunning()) session->loop.ScheduleExit(0);
     }
     int thumbGrab=-1;
-    int arrowHeight() const { return session && gutter() ? d(32) : 0; }
+    int contextArrowHeight() const { return d(21); } // Match the Process panel.
+    int contextArrowSpace() const { return contextArrowHeight() + d(4); }
+    int arrowHeight() const { return session && gutter() ? contextArrowSpace() : 0; }
     wxRect contextArrow(int dir) const {
-        return {d(8),dir<0?d(6):GetClientSize().y-d(34),GetClientSize().x-d(16),d(28)};
+        const int h=contextArrowHeight();
+        return {d(8),dir<0?d(6):GetClientSize().y-d(6)-h,GetClientSize().x-d(16),h};
     }
     int directionAt(wxPoint p) const {
         if(!session || !gutter()) return 0;
@@ -247,10 +250,18 @@ class PlusDropdown final : public PlusFlyout {
         }
         if(gutter()){
             dc.SetPen(*wxTRANSPARENT_PEN);
+            // Keep the full track as the drag and page-click target.
+            auto drawBar=[this,&dc](wxRect rect){
+                if(session){
+                    rect.x+=(rect.width-d(6))/2;
+                    rect.width=d(6);
+                }
+                dc.DrawRoundedRectangle(rect,d(session?3:5));
+            };
             dc.SetBrush(wxBrush(wxColour("#303036")));
-            dc.DrawRoundedRectangle(track(),d(5));
+            drawBar(track());
             dc.SetBrush(wxBrush(wxColour(thumbGrab>=0?"#FF7896":"#FFA17D")));
-            dc.DrawRoundedRectangle(thumb(),d(5));
+            drawBar(thumb());
             if(session){
                 for(int dir : {-1,1}){
                     const bool enabled=dir<0?offset>0:offset+visible<lines();
@@ -394,11 +405,11 @@ public:
                 const int tail=item.submenu?d(12):GetTextExtent(item.shortcut).x;
                 menuWidth=std::max(menuWidth,GetTextExtent(item.label).x+tail+d(66));
             }
-            const int limit=std::min(d(490),bounds.height-d(48));
+            const int limit=std::min(d(390),bounds.height-d(48));
             int divs=int(std::count_if(rows.begin(),rows.end(),[](const auto& r){return r.divider;}));
             visible=lines();
             if(d(14)+visible*pitch+divs*gap>limit)
-                visible=std::max(1,(limit-d(14)-2*d(32)-divs*gap)/pitch);
+                visible=std::max(1,(limit-d(14)-2*contextArrowSpace()-divs*gap)/pitch);
             SetClientSize(std::min(d(width),menuWidth+gutter()),d(14)+visible*pitch+divs*gap+2*arrowHeight());
             if(parent && pos.x<parent->GetPosition().x)
                 pos.x=parent->GetPosition().x-GetSize().x+d(5);

@@ -1,55 +1,31 @@
-# Orca+ 1.0.3 BETA
+# Orca+ 1.0.4 BETA
+
+[Download for Windows x64](https://github.com/drc85/OrcaPlus/releases) · [Quick start](#quick-start) · [Changelog](CHANGELOG.md) · [Developer guide](docs/OrcaPlus-Developers.md) · [Report a bug](https://github.com/drc85/OrcaPlus/issues)
+
+Orca+ is my independent fork of [OrcaSlicer](https://github.com/OrcaSlicer/OrcaSlicer). I wanted to keep an eye on one printer while preparing the next job, build parts directly on the plate and experiment with the paths the nozzle follows. Each printer gets its own tab. Split View lets you work on a model and monitor a print side by side.
 
 <p align="center">
   <a href="https://github.com/user-attachments/assets/0fcde65c-d11b-4632-81bf-298d529d0183"><img src="https://github.com/user-attachments/assets/0fcde65c-d11b-4632-81bf-298d529d0183" width="640" alt="Orca+ workspace"></a>
 </p>
 
-⚠️ IMPORTANT NOTE – PLEASE READ BEFORE TESTING
+## Try these in 1.0.4
 
-Orca+ is based on a nightly build of OrcaSlicer and should still be considered experimental.
+- **[Stack parts with Breakaway](#breakaway)** — Cut a model horizontally or repeat it along Z. Preview the small contact points that hold the parts together, then inspect the actual extrusion paths layer by layer.
+- **[Connect a Snapmaker U1](#snapmaker-u1)** — Open Device from the active tab, set the IP address once and switch between SnOrca and Mainsail. Check all four toolheads before sending a job.
+- **[Clean up painted details](#painting-stamps-and-masks)** — Repair borders, adjust how far paint and texture extend past a mask, then split a painted region into a full part or a shallow insert.
+- **[Customize the workspace](#home-and-themes)** — Preview color changes as you make them and set the outer splash glow separately. The title bar now keeps **Report Bug** beside Minimize.
 
-While everything should work as intended, there are so many features, settings and possible combinations that I simply haven't had enough time to test them all. I cannot guarantee that everything will work flawlessly or that nothing will go wrong.
-So far, I've only tested Orca+ on Windows 11 with the Snapmaker U1 and Bambu Lab H3C.
-If you're relatively new to 3D printing or feel uncomfortable testing experimental software, I'd recommend waiting for a more thoroughly tested release.
-Please NEVER leave your printer unattended while testing Orca+! Stay close enough to stop the print immediately if anything unexpected happens.
-Please use it at your own risk, and feel free to report any bugs you encounter. Your feedback helps me improve Orca+ for everyone! ❤️
+> [!TIP]
+> **Gridfinity is the working example plugin included in the ZIP.** I built it to develop and test the plugin system and show what other plugins can add. Enable it under **Plugins** to generate bins and baseplates. Open the [example source](resources/orca_plus/examples/orca_gridfinity_plugin_any.py) to see how the [panel and preview](#gridfinity-as-a-plugin-example) work.
+
+> [!WARNING]
+> This experimental build is based on an OrcaSlicer nightly. I’ve tested it on Windows 11 with the Snapmaker U1 and Bambu Lab H3C. New features and combinations of settings still need testing. Start with a small model, check the sliced paths and stay with the printer throughout the test.
+
+Built with help from [Codex](https://openai.com/codex/).
 
 ## Bambu Cloud printing requires a separate plugin
 
-> [!IMPORTANT]
-> **[Get Persano’s Bamboo Network Plugin on OrcaCloud →](https://cloud.orcaslicer.com/app/plugins/shared-plugins/5d35283e-0378-474d-8d3a-6d8f718fddeb)**
->
-> **This plugin is not included in the ZIP.** I highly recommend it for Bambu Lab printers. You’ll need it to send prints from Orca+ through Bambu Cloud. Keeping it separate lets you update or disable networking independently of the main build. 😉
->
-> **Setup** — Subscribe on OrcaCloud, open **Plugins** in Orca+, refresh the list and enable **Persano’s Bamboo Network Plugin**. Restart Orca+, finish setup in the **Bamboo Network** tab and sign in to **Bambu Cloud**. You can skip this for local Snapmaker U1 printing.
-
-**Made with the help of [CODEX](https://openai.com/codex/)** · I’ve personally tested Orca+ only on **Windows 11** with the **Snapmaker U1** and **Bambu Lab H3C**.
-
-**[Download a Windows x64 portable build](https://github.com/drc85/OrcaPlus/releases)** · [Changelog](CHANGELOG.md) · [Developer guide](docs/OrcaPlus-Developers.md) · [Report a bug](https://github.com/drc85/OrcaPlus/issues)
-
-Orca+ is my independent fork of [OrcaSlicer](https://github.com/OrcaSlicer/OrcaSlicer). I started with a plugin and wanted more freedom to change the interface. That grew into a new workspace for multiple printers, tools for building models directly on the plate and experiments with how the nozzle lays down material.
-
-> [!TIP]
-> **Gridfinity is included as a working example plugin.** I built it to develop and test the new plugin structure and show what you can add to Orca+. Enable **Gridfinity** in **Plugins** to make bins and baseplates. [See the panel](#gridfinity-as-a-plugin-example) or [open the Python example](resources/orca_plus/examples/orca_gridfinity_plugin_any.py) to see how it works.
-
-### New in the 1.0.3 build
-
-- **Gridfinity** has five illustrated presets and a live preview. Look for **GRID / FINITY** above **Plugin** in the toolbar. Its settings slide in from the upper right.
-- **Prepare** shows a plus cursor when you hold **Alt** over a selected object. Drag to copy it. Use **View** to open the sliced plate.
-- **Array** keeps the original selected and moves the preview with it. Adjust a tool slider with the mouse wheel over the track or its value.
-- **Shell, Array and Split** hide other objects while you work. Drag the Shell connector line to change the cut height.
-- **Cut** shows the outside in turquoise and the inside in pink. **Auto Split by Color** adds an adjustable depth for flat paint, a progress window and a cancel option. See the [changelog](CHANGELOG.md) for details.
-
-### New in 1.0.2
-
-- **Texture Displacement** keeps all three saved masks under your active texture, even in Stamp mode. Reset, Bake and Close now fit side by side at the default size.
-- **SET / LOAD** can recover masks after painting, texture edits, smoothing and baking. Switching filaments keeps paint outside the mask intact.
-- **Mask edges** follow the painted shape more closely on textured surfaces. Fine details still depend on mesh resolution and layer height.
-- **Printer** now restores saved filament colours and presets when you switch printers in the same tab.
-- **Snapmaker U1** lets you select flow directly on the T1–T4 nozzle cards. **Bambu Lab H3C** gains a 3D plate and a more compact Device view with dryer humidity next to spool 8.
-- **Filament sync** asks you to reassign painted colours before dropping their slots. Changing a colour, preset or setting clears the orange check on that slot until you sync again.
-- **First launch** opens in English with expert controls, the Orca+ toolbar and colours, a 3×3 library and the updated 3D and preview settings. Existing preferences stay in place.
-- **Windows** startup and background behaviour improved. See the [full changelog](CHANGELOG.md) for details.
+For Bambu Cloud, subscribe to [Persano’s Bamboo Network Plugin on OrcaCloud](https://cloud.orcaslicer.com/app/plugins/shared-plugins/5d35283e-0378-474d-8d3a-6d8f718fddeb). Open **Plugins**, refresh the list and enable it. Restart Orca+, complete setup in the **Bamboo Network** tab and sign in to Bambu Cloud. The plugin is distributed separately. Local Snapmaker U1 printing works without it.
 
 ## What’s in the ZIP
 
@@ -100,12 +76,17 @@ Sign in to OrcaCloud and subscribe to the libraries you want. In Orca+, open **P
 3. Add a printer and check its nozzle, build plate and filament. For a local U1 or another Klipper printer, enter the printer’s address in the host settings.
 4. For Bambu Cloud printing, follow the [separate plugin setup](#bambu-cloud-printing-requires-a-separate-plugin) at the top of this page.
 
+### Portable updates
+
+Install 1.0.4 manually if you are upgrading from 1.0.3. Under **Orca PLUS → Workspace**, startup checks and automatic updates are both enabled by default. Leave the startup check on and disable **Auto update** to decide before each installation. With startup checks off, use **Help → Check for Updates**. The updater verifies the Windows portable ZIP and restarts Orca+ after installation.
+
 ## A redesigned interface
 
 Select a screenshot to open it at full size.
 
 ### Home and themes
 
+- **Live colors** — Open **Theme Editor** and adjust a swatch. Inactive states appear briefly so you can check the new color. Set **Outer splash glow** independently of **Splash glow**. Both use the same pulse.
 - **New workspace** — Switch between Prepare, View and Device from the top bar. Printer, nozzle, plate and filament controls stay together. The main action changes from Slice to Reslice as the plate changes.
 - **Home** — Open a recent project, customize the toolbar or go straight to Plugins, Preferences and the Theme Editor.
 - **Per-printer themes** — Start with Sunset, Glacier or Violet. Edit gradients, menus, tool icons, viewport and toolpath colors. Share palettes as `.orcatheme` files and customize the splash glow.
@@ -134,6 +115,8 @@ Open **Extras** in the top right to reach **Library**, **Project** and tools for
 
 ### Workspace controls
 
+- **Filament list** — Scroll by complete rows. With 11 or more filament slots, hover over the arrows above and below the list to move through it. Each slot has a three-dot menu.
+- **Object menu** — Right-click a model and hover over the arrows to reach more actions. Long menus now take up less height.
 - **Fewer trips through menus** — Global process and object settings share one panel. Customize the toolbar, pin menus and move, rotate or scale with the combined Transform tool.
 - **Workspace preferences** — Set movement increments, rotation snapping, startup behavior, sound and asset folders. Tune thumbnail size and grid density. Tool sliders respond to the mouse wheel immediately. In the settings panel, hover over a slider for 750 ms before scrolling to change its value.
 
@@ -167,6 +150,22 @@ Draw a vase, shade or container by editing its side profile and cross-sections. 
 | :---: | :---: |
 | <a href="docs/images/orca-plus/cut.png"><img src="docs/images/orca-plus/cut.png" width="365" alt="Cut modes and an elliptical outline through a painted cube"></a> | <a href="docs/images/orca-plus/split-connectors.png"><img src="docs/images/orca-plus/split-connectors.png" width="365" alt="Freehand path, connector settings and the two matching halves"></a> |
 
+### Breakaway
+
+Print several parts in one vertical stack using the same material. Small dots connect the closed faces across a gap. The dots are extrusion paths generated during slicing. The project keeps the solid parts and the interface settings together.
+
+1. Start with a **20 mm cube** and a fixed **0.20 mm** layer height. For **Cut → Planar**, leave the plane horizontal at 10 mm. For **Array → Grid**, use one column, one row and two levels along Z.
+2. Enable **Breakaway**. Set **Interface Height** to **0.40 mm** for two layers of contact points. Cut raises the upper half without resizing either half. Array adds the interface height to the part height at each step along Z.
+3. Try **20** for **Dot Count** and **1.00 mm** for **Dot Diameter**. **Outer Wall Only** follows the perimeter. **Entire Top Surface** also places dots inside the overlapping area. The pink markers in Prepare show where the contacts will go.
+4. Apply the operation, slice and step through the interface in **View**. For the cut cube, look at Z **10.20** and **10.40 mm**. The finished stack is **20.40 mm** tall. Save a **3MF** to keep the settings for another slice.
+
+<p align="center">
+  <a href="docs/images/orca-plus/breakaway-cut.png"><img src="docs/images/orca-plus/breakaway-cut.png" width="520" alt="Planar Cut with 20 pink contact points along the edge of a square face"></a><br>
+  <em>Twenty perimeter contacts on a horizontal cut at 10 mm.</em>
+</p>
+
+Breakaway is off by default. It requires overlapping faces, a flat bed and fixed layer heights. Turn off spiral vase mode. The slicer closes the facing surfaces and blocks automatic supports in the contact area. Start with a test piece to check bridging and how easily the parts separate. [Video inspiration](https://www.youtube.com/shorts/2FkBJ_pof28)
+
 ### More modeling tools
 
 | Tool | What you can do |
@@ -192,6 +191,9 @@ Draw a vase, shade or container by editing its side profile and cross-sections. 
 
 ## Painting, stamps and masks
 
+- **Color Painting → Repair borders** — Use Smooth Border to soften jagged edges or Edit Border to grow or shrink a color. Remove Islands clears small patches. Fill Enclosed Gaps closes holes. Merge Colors groups similar shades, and Snap to Geometry follows edges. Combine the checked operations in one undoable edit.
+- **Paint bleed and Texture bleed** — Extend paint past the mask to cover the edge of a texture. Paint starts at 2.5% and texture at 0%. Each tool has its own slider. The saved mask stays unchanged.
+- **Split by Color** — Enable protrusion detection to separate a projecting feature as a whole part while keeping a flat detail as a shallow insert. Tune the sensitivity and depth, then check each region and override the result as needed.
 - **Three reusable masks per project** — Paint a selection once, hover over a thumbnail and choose **Set**. Load it in a compatible tool such as Color, Fuzzy Skin, Painted Modifier, Texture or Split. Rename masks, preview their overlays or clear the active one without losing the saved selection.
 - **Stamp** — Place SVGs, images, text or generated patterns on a surface. Choose a system font, invert the stamp or repeat it in an array. Color supports multicolor stamps. Texture uses the stamp as relief.
 - **Texture Displacement** — Adjust size, mapping, tiling and mirroring for the active layer. Use a mask to keep a grip textured while leaving a logo smooth.
@@ -260,6 +262,7 @@ Choose one of these two infill modes at a time. Both affect internal sparse fill
 
 ### Bambu Lab H3C and P3C
 
+- **Nozzle flow** — On a single-extruder nozzle rack, click a segment or drag the orange selector to the flow type you want. The available choices follow the printer profile.
 - **Nozzle editor** — See nine H3C or seven P3C rack positions. Click a numbered card, the heading or the pencil to set diameter, flow type or an empty slot. The two rows match the rack layout.
 - **Rack synchronization** — Check whether slots came from the printer, project or profile. A matching printer can refresh the layout before slicing. Editing the local setup leaves the physical rack unchanged.
 - **Device controls** — Move the rack below the bed controls, read all hotends, check the mounted tool and edit filament assignments. Configure external AMS units where supported. The time estimate accounts for swaps to a hotend that already carries the requested filament.
@@ -271,9 +274,10 @@ Choose one of these two infill modes at a time. Both affect internal sparse fill
 
 ### Snapmaker U1
 
-- **Four toolheads** — See each diameter and the reported active tool in Prepare. Print opens a dedicated dark pre-print window for the current plate.
-- **Filament mapping** — Check the model, time, material weight, loaded colors and toolheads. Click a matching head to assign a filament. Selecting an occupied head swaps the assignments.
-- **Print options** — Choose flow calibration, time-lapse and auto leveling. Only **Start Print** sends the job. The built-in workflow keeps Preview open and works independently of Set & Send.
+- **Connect** — Open **Device** on the active printer tab. SnOrca opens even if the preset has no address. Use **IP settings** to configure the connection. When starting from a system preset, save a user copy. The header shows the selected printer and no longer opens another picker.
+- **Monitor** — Switch between **SnOrca** and **Mainsail (IP)**. Use **Play** to start the camera. The task panel shows the preview on the left and the U1 on the right, with elapsed time and percentage below the progress bar. Completed and cancelled jobs keep their thumbnail when available. Hover over a toolhead to see filament, color, nozzle diameter and temperatures.
+- **Send** — Choose a color above the four toolheads, then select the head that should print it. This also works for a single color. Check the duration and filament weight. Selecting an occupied head swaps the assignments. Set flow calibration, time-lapse or auto leveling as needed. Only **Start Print** sends the job to a connected, ready printer.
+- **After sending** — **Switch to Device after sending** is on by default. The dashboard opens after a successful transfer if the same printer is still selected.
 
 <p align="center">
   <a href="docs/images/orca-plus/snapmaker-u1.png"><img src="docs/images/orca-plus/snapmaker-u1.png" width="640" alt="Snapmaker U1 printer tab with four 0.4 mm toolhead cards"></a><br>

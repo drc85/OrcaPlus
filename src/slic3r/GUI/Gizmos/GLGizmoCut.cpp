@@ -1,6 +1,7 @@
 #include "../PlusStampScroll.hpp"
 #include "../OrcaPlusToolPanel.hpp"
 #include "GLGizmoCut.hpp"
+#include "PlusColorSplit.hpp"
 #include <wx/filedlg.h>
 #include <wx/file.h>
 #include <wx/filename.h>
@@ -9,6 +10,8 @@
 #include "nanosvg/nanosvg.h"
 #include "nanosvg/nanosvgrast.h"
 #include "libslic3r/MeshBoolean.hpp"
+#include "libslic3r/Emboss.hpp"
+#include "libslic3r/IntersectionPoints.hpp"
 #include "libslic3r/PlusSurfaceSplit.hpp"
 #include <atomic>
 #include <future>
@@ -108,12 +111,28 @@
 #include "../PlusThreadProfiles.hpp"
 
 #include "../PlusMaskUI.hpp"
+#include "../PlusBreakawayUI.hpp"
 namespace Slic3r {
 namespace GUI {
 
 // PLUS view-aligned cutters. Handles use viewport pixels, the solid uses volume coordinates.
 namespace {
 struct PlusShapeCut {
+    Breakaway::Settings breakaway;
+    bool breakaway_ready = false;
+
+    bool accepts_breakaway(const ModelObject *object, const Transform3d &plane) const
+    {
+        if (!object || areaEnabled || !object->cut_connectors.empty() || Breakaway::has(*object) ||
+            std::hypot(plane(0, 2), plane(1, 2)) > 1e-7 || wxGetApp().plater()->printer_technology() != ptFFF)
+            return false;
+        // KeepAsParts leaves modifiers intact. Raising just the solid above
+        // a modifier that spans the interface would change the printed shape.
+        return std::all_of(object->volumes.begin(), object->volumes.end(), [](const ModelVolume *v) {
+            return v->is_model_part() && !v->is_cut_connector();
+        });
+    }
+
     int mode=0,drag=-1;
     int grooveGrip=-1;
     double grooveStart=0;
@@ -1246,6 +1265,9 @@ struct PlusShapeCut {
     }
     float radius=2.f;
     int slot=-1;
+    int selectedIsland=-1;
+    PlusColorSplit::Profile selectedProfile;
+    PlusColorSplit::Settings colorSplit;
     indexed_triangle_set patch;
     std::shared_ptr<GLModel> patchModel;
     std::vector<indexed_triangle_set> paint;
@@ -1280,7 +1302,7 @@ struct PlusShapeCut {
     }
     void showPatch(indexed_triangle_set mesh,int color){
         wxGetApp().plater()->get_view3D_canvas3D()->request_extra_frame();
-        slot=color;patch=std::move(mesh);warning.clear();
+        selectedIsland=-1;slot=color;patch=std::move(mesh);warning.clear();
         patchModel.reset();
         if(patch.indices.empty()){warning="No connected area here.";return;}
         patchModel=std::make_shared<GLModel>();patchModel->init_from(patch);
@@ -1327,9 +1349,15 @@ struct PlusShapeCut {
             if(allIslands||shift||invert){chooseColor(which,shift);return;}
             colors={which};
             auto parts=its_split(paint[which]);
-            for(auto& island:parts){
+            for(size_t i=0;i<parts.size();++i){
+                auto& island=parts[i];
                 AABBMesh tree(island);
-                if(tree.squared_distance(hit.cast<double>())<1.e-5){showPatch(std::move(island),which);return;}
+                if(tree.squared_distance(hit.cast<double>())<1.e-5){
+                    selectedProfile=PlusColorSplit::measure(island,its_face_neighbors(island),pathMatrix);
+                    showPatch(std::move(island),which);
+                    selectedIsland=int(i);
+                    return;
+                }
             }
             applyColors();
         }
@@ -1347,20 +1375,99 @@ struct PlusShapeCut {
         piece.invalidate_bounding_box();
         piece.ensure_on_bed();
     }
-    // A flat painted face has no volume when closed with a coplanar cap.
-    // Extrude the exact painted triangles inward, preserving holes in the mask.
-    float flatPaintDepth = .6f;
-    static TriangleMesh splitFlatPaint(TriangleMesh& body, const indexed_triangle_set& face,
-                                       const Vec3d& outward, const Transform3d& world, double depth)
+    // A flat stroke may contain thousands of tiny, partly collinear triangles
+    // after mask expansion and border repair. Only its perimeter is needed for
+    // the cutter. Rebuild both caps from the same rings, including any holes.
+    static indexed_triangle_set planarPaintCutter(const indexed_triangle_set& face,
+                                                   const std::vector<Vec3i32>& adjacent,
+                                                   const PlusColorSplit::Profile& profile,
+                                                   const Transform3d& world, double depth)
     {
-        const auto adjacent = its_face_neighbors(face);
+        if (face.indices.size() < 8 || profile.projected < profile.area * (1. - 1.e-9)) return {};
+        const Vec3d origin = face.vertices[face.indices.front()[0]].cast<double>();
+        const Vec3d normal = profile.axis;
+        const Vec3d x = normal.unitOrthogonal();
+        Vec3d y = normal.cross(x);
+        if (world.linear().determinant() < 0.) y = -y;
+        std::multimap<int, int> rim;
+        for (size_t i = 0; i < face.indices.size(); ++i)
+            for (int j = 0; j < 3; ++j)
+                if (adjacent[i][j] < 0)
+                    rim.emplace(face.indices[i][j], face.indices[i][(j+1)%3]);
+        Polygons loops;
+        while (!rim.empty()) {
+            const int start = rim.begin()->first;
+            int current = start;
+            Polygon loop;
+            do {
+                auto it = rim.find(current);
+                if (it == rim.end()) return {};
+                const Vec3d p = world.linear() * (face.vertices[current].cast<double>() - origin);
+                if (std::abs(p.dot(normal)) > .0001 || p.norm() > 2000.) return {};
+                loop.points.emplace_back(Point::new_scale(x.dot(p), y.dot(p)));
+                current = it->second;
+                rim.erase(it);
+            } while (current != start);
+            if (loop.points.size() < 3) return {};
+            loops.emplace_back(std::move(loop));
+        }
+        if (loops.empty()) return {};
+        const auto outline = expolygons_simplify(union_ex(loops), scale_(.001));
+        if (outline.empty()) return {};
+
+        const Matrix3d inv = world.linear().inverse();
+        Transform3d frame = Transform3d::Identity();
+        frame.linear().col(0) = inv * x * SCALING_FACTOR;
+        frame.linear().col(1) = inv * y * SCALING_FACTOR;
+        frame.linear().col(2) = inv * normal;
+        // ProjectZ winds its first cap downwards and extrudes towards positive Z.
+        frame.translation() = origin - depth * frame.linear().col(2);
+        Slic3r::Emboss::ProjectTransform projection(std::make_unique<Slic3r::Emboss::ProjectZ>(depth + .01), frame);
+        auto extrude = [&](const ExPolygons& rings) -> indexed_triangle_set {
+            // Emboss triangulation requires unique vertices and no crossing or
+            // touching constraints (including a hole touching a contour edge).
+            if (rings.size() != 1 || !get_intersections(rings).empty() ||
+                !collect_duplicates(to_points(rings)).empty()) return {};
+            const double area = rings.front().area() * SCALING_FACTOR * SCALING_FACTOR;
+            if (std::abs(area - profile.area) > .001 * profile.area) return {};
+            auto tool = Slic3r::Emboss::polygons2model(rings, projection);
+            if (tool.indices.empty() || its_num_open_edges(tool) || its_volume(tool) <= 1.e-6) return {};
+            return tool;
+        };
+        auto exact = extrude(outline);
+        if (!exact.indices.empty()) return exact;
+        // A repaired brush stroke can leave one-triangle pinholes touching the
+        // rim. Only retry a failed cap, and limit the change to 0.1% of its area.
+        return extrude(expolygons_simplify(closing_ex(outline, float(scale_(.015))), scale_(.001)));
+    }
+
+    // Extrude the painted triangles inward without filling holes in the mask.
+    static TriangleMesh splitSurfacePaint(TriangleMesh& body, const indexed_triangle_set& face,
+                                          const std::vector<Vec3i32>& adjacent, const PlusColorSplit::Profile& profile,
+                                          const Transform3d& world, double depth)
+    {
+        if (profile.closed) return {};
+        auto flat = planarPaintCutter(face, adjacent, profile, world, depth);
+        if (!flat.indices.empty()) {
+            TriangleMesh cutter(std::move(flat));
+            if (!MeshBoolean::cgal::does_self_intersect(cutter)) {
+                try {
+                    auto part = MeshBoolean::cgal::split_surface(body, cutter);
+                    if (!part.empty()) return part;
+                } catch (const Slic3r::RuntimeError&) {
+                    // The boolean commits only on success. Retry the original
+                    // triangles if an edge rounded onto the body's boundary.
+                }
+            }
+        }
         const int n = int(face.vertices.size());
-        const Vec3d step = world.linear().inverse() * outward;
+        const auto steps = PlusColorSplit::surface_steps(face, profile, world);
+        if (steps.empty()) return {};
         indexed_triangle_set tool;
         tool.vertices.reserve(2 * n);
         for (double offset : { .01, -depth })
-            for (const auto& p : face.vertices)
-                tool.vertices.emplace_back((p.cast<double>() + step * offset).cast<float>());
+            for (int i = 0; i < n; ++i)
+                tool.vertices.emplace_back((face.vertices[i].cast<double>() + steps[i] * offset).cast<float>());
         for (size_t i = 0; i < face.indices.size(); ++i) {
             const auto& f = face.indices[i];
             tool.indices.push_back(f);
@@ -1383,44 +1490,40 @@ struct PlusShapeCut {
     };
     static std::string cutColor(TriangleMesh& base, const indexed_triangle_set& region, SplitPiece& out,
                                 const Transform3d& world, const PlusArea::SplitSurface* connector,
-                                double flat_depth, const std::atomic<bool>& cancel)
+                                const PlusColorSplit::Settings* rules, int color, int selected,
+                                const std::atomic<bool>& cancel)
     {
         auto islands = its_split(region);
         if (islands.empty()) return "No painted faces found.";
         if (islands.size() > 64) return "More than 64 separate regions. Split a smaller selection.";
         double largest_area = 0.;
-        const bool mirrored = world.linear().determinant() < 0;
-        for (auto& piece : islands) {
+        for (size_t i = 0; i < islands.size(); ++i) {
             if (cancel.load()) return "Auto Split cancelled.";
-            Vec3d axis = Vec3d::Zero();
-            double total = 0.;
-            auto point = [&](int i) -> Vec3d { return world * piece.vertices[i].cast<double>(); };
-            for (const auto& f : piece.indices) {
-                const Vec3d a = point(f[0]), n = (point(f[1])-a).cross(point(f[2])-a);
-                axis += n;
-                total += n.norm();
-            }
-            if (total < 1.e-6 || axis.norm() < .08 * total)
+            auto& piece = islands[i];
+            const auto adjacent = its_face_neighbors(piece);
+            const auto profile = PlusColorSplit::measure(piece, adjacent, world);
+            const int island = selected >= 0 ? selected : int(i);
+            const auto region_name = "Region " + std::to_string(island + 1) + " - ";
+            if (profile.area < 5.e-7) return region_name + "No usable painted surface.";
+            if (!rules && profile.projected < .08 * profile.area)
                 return "This region wraps around the model. Select a smaller area facing one direction.";
-            axis.normalize();
-            if (mirrored) axis = -axis;
-            if (total > largest_area) { largest_area = total; out.axis = axis; }
-            const Vec3d origin = point(piece.indices.front()[0]);
-            const bool flat = !connector && flat_depth > 0. && std::all_of(piece.vertices.begin(),piece.vertices.end(),
-                [&](const auto& v) { return std::abs(axis.dot(world * v.template cast<double>() - origin)) < 1.e-5; });
+            if (profile.area > largest_area) { largest_area = profile.area; out.axis = profile.axis; }
+            const bool surface = rules && rules->resolve(color, island, profile) == PlusColorSplit::Method::Surface;
             TriangleMesh cut;
             if (connector) cut = connector->extract(base, std::move(piece), world);
-            else if (flat) cut = splitFlatPaint(base, piece, axis, world, flat_depth);
+            else if (surface) cut = splitSurfacePaint(base, piece, adjacent, profile, world, rules->depth);
             else cut = separateSkin(base, std::move(piece));
             if (base.empty() || cut.empty()) {
                 if (connector) return "No valid split. Reduce inset depth or clearance.";
-                if (flat) return "No valid split. Reduce the flat paint depth.";
+                if (surface) return region_name + "Cannot make the insert. Reduce surface depth or try Full cut.";
+                if (rules) return region_name + "Full cut needs a protruding part with a closed rim. Try Surface.";
                 return "Select a protrusion with one closed border or enable Connectors.";
             }
             if (its_num_open_edges(cut.its) || its_num_open_edges(base.its) ||
                 its_volume(cut.its) <= 0. || its_volume(base.its) <= 0.)
-                return "Open cut. Try a different region.";
-            its_merge(out.insert.its,cut.its);
+                return region_name + "Open cut. Try a different region.";
+            if (i == 0) out.insert = std::move(cut);
+            else out.insert.merge(cut);
         }
         return {};
     }
@@ -1452,7 +1555,10 @@ struct PlusShapeCut {
             const auto transform = pathMatrix;
             const auto connector = splitSurface;
             const bool useConnectors = splitConnectors;
-            const double flatDepth = all ? flatPaintDepth : 0.;
+            // Capture the settings before the modal progress dialog starts processing events.
+            const auto splitRules = colorSplit;
+            const bool adaptive = !useConnectors && mode == 7;
+            const int picked = all ? -1 : selectedIsland;
             auto current = [&] {
                 return !all || (wxGetApp().plater() == pl && pl->canvas3D() == &canvas &&
                     PlusToolPanel::splitActive && mode == 7 && pathRay == session &&
@@ -1518,7 +1624,8 @@ struct PlusShapeCut {
                 std::string error;
                 const wxString message = wxString::Format("Splitting filament %d  (%d of %d)",color,int(i+1),int(targets.size()));
                 if (!calculate(message, [&, region = all ? paint.at(color) : patch] {
-                    error = cutColor(base, region, result, transform, useConnectors ? &connector : nullptr, flatDepth, cancel);
+                    error = cutColor(base, region, result, transform, useConnectors ? &connector : nullptr,
+                                     adaptive ? &splitRules : nullptr, color, picked, cancel);
                     return error.empty();
                 })) {
                     if (warning.empty()) warning = (all ? "Filament " + std::to_string(color) + " - " : std::string()) + error;
@@ -2405,7 +2512,8 @@ std::string GLGizmoCut3D::get_tooltip() const
         std::string unit_str = " " + (m_imperial_units ? _u8L_CONTEXT("in", "inches") : _u8L("mm"));
         const BoundingBoxf3& tbb = m_transformed_bounding_box;
 
-        const std::string name = m_keep_as_parts ? _u8L("Part") : _u8L("Object");
+        const bool stacking = CutMode(m_mode) == CutMode::cutPlanar && plusShape.breakaway.enabled;
+        const std::string name = (m_keep_as_parts || stacking) ? _u8L("Part") : _u8L("Object");
         if (tbb.max.z() >= 0.0) {
             double top = (tbb.min.z() <= 0.0 ? tbb.max.z() : tbb.size().z()) * koef;
             tooltip += format(static_cast<float>(top), 2) + " " + unit_str + " (" + name + " A)";
@@ -2591,7 +2699,7 @@ bool GLGizmoCut3D::on_mouse(const wxMouseEvent &mouse_event)
     else if (mouse_event.RightDown()) {
         // A part or a connector reacts on release, so a right-button camera drag leaves it alone.
         const bool part_click      = ! m_connectors_editing && mouse_event.GetModifiers() == wxMOD_NONE &&
-                                     CutMode(m_mode) == CutMode::cutPlanar;
+                                     CutMode(m_mode) == CutMode::cutPlanar && !plusShape.breakaway.enabled;
         const bool connector_click = m_connectors_editing && m_hover_id >= m_connectors_group_id;
         pending_right_up = part_click || connector_click;
         if (pending_right_up) {
@@ -4751,6 +4859,22 @@ void GLGizmoCut3D::on_render()
         render_cut_plane_grabbers();
     }
 
+    plusShape.breakaway_ready = false;
+    if (plusShape.breakaway.enabled && CutMode(m_mode) == CutMode::cutPlanar && !m_connectors_editing &&
+        !m_part_selection.valid() && m_c->selection_info()) {
+        const auto *object = m_c->selection_info()->model_object();
+        const int instance = m_parent.get_selection().get_instance_idx();
+        if (plusShape.accepts_breakaway(object, m_rotation_m) && instance >= 0 && size_t(instance) < object->instances.size()) {
+            // The plane runs through the uncut model. Like the contour overlay,
+            // draw the contacts through the upper half without touching depth.
+            glPushAttrib(GL_ENABLE_BIT | GL_DEPTH_BUFFER_BIT);
+            glDisable(GL_DEPTH_TEST);
+            glDepthMask(GL_FALSE);
+            plusShape.breakaway_ready = PlusBreakawayUI::preview(*object, instance, m_plane_center.z(), plusShape.breakaway);
+            glPopAttrib();
+        }
+    }
+
     render_cut_line();
 
     m_selection_rectangle.render(m_parent);
@@ -5559,6 +5683,36 @@ void GLGizmoCut3D::render_cut_plane_input_window(CutConnectors &connectors, floa
 
         if (mode == CutMode::cutPlanar) {
             ImGui::Separator();
+            const auto *object = m_c->selection_info()->model_object();
+            const bool available = !m_part_selection.valid() && plusShape.accepts_breakaway(object, m_rotation_m);
+            auto &dots = plusShape.breakaway;
+            const auto before = dots;
+            // Keep the option editable if the plane is tilted after enabling it.
+            PlusBreakawayUI::controls(dots, available || dots.enabled);
+            if (before.enabled != dots.enabled || before.height != dots.height || before.count != dots.count ||
+                before.diameter != dots.diameter || before.outer != dots.outer) {
+                plusShape.breakaway_ready = false;
+                m_parent.request_extra_frame();
+            } else if (dots.enabled && available && !plusShape.breakaway_ready)
+                m_imgui->warning_text(_L("No space for the dots. Move the cut or reduce the dot count or diameter."));
+            if (!available) {
+                const auto reason = _L("Use a horizontal plane on a model without modifiers, connectors or previous breakaway layers. Reset any part assignments.");
+                if (dots.enabled)
+                    m_imgui->warning_text(reason);
+                else if (ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled))
+                    ImGui::SetTooltip("%s", into_u8(reason).c_str());
+            }
+        }
+    }
+
+    // Breakaway always produces aligned parts and cannot be combined with pins.
+    // Leave the regular output settings untouched when toggling it off again.
+    const bool stacking = mode == CutMode::cutPlanar && plusShape.breakaway.enabled;
+    if (stacking) {
+        m_imgui->text(_L("Keep both halves as aligned parts."));
+    } else if (mode == CutMode::cutPlanar || mode == CutMode::cutTongueAndGroove) {
+        if (mode == CutMode::cutPlanar) {
+            ImGui::Separator();
 
             m_imgui->disabled_begin(!m_keep_upper || !m_keep_lower || m_keep_as_parts || (m_part_selection.valid() && m_part_selection.is_one_object()));
                 if (m_imgui->button(has_connectors ? _L("Edit connectors") : _L("Add connectors")))
@@ -5673,7 +5827,7 @@ void GLGizmoCut3D::render_cut_plane_input_window(CutConnectors &connectors, floa
 
     {
         ImGui::SameLine();
-        m_imgui->disabled_begin(mode==CutMode::cutPlanar && is_cut_plane_init && !has_connectors && !m_part_selection.valid());
+        m_imgui->disabled_begin(!stacking && mode==CutMode::cutPlanar && is_cut_plane_init && !has_connectors && !m_part_selection.valid());
         if (m_imgui->button(_L("Reset"),
                            // TRN: Part assignments are the upper/lower cut groups changed by right-clicking parts.
                            _L("Reset the cutting plane, remove connectors, and clear part assignments."))) {
@@ -5681,6 +5835,8 @@ void GLGizmoCut3D::render_cut_plane_input_window(CutConnectors &connectors, floa
             std::optional<Plater::TakeSnapshot> snapshot;
             if (!is_cut_plane_init || has_connectors)
                 snapshot.emplace(wxGetApp().plater(), _u8L("Reset Cut"), UndoRedo::SnapshotType::GizmoAction);
+            plusShape.breakaway = {};
+            plusShape.breakaway_ready = false;
             reset_cut_plane();
             if(mode==CutMode::cutTongueAndGroove){
                 m_groove.depth=m_groove.depth_init;m_groove.width=m_groove.width_init;
@@ -5812,7 +5968,8 @@ void GLGizmoCut3D::init_input_window_data(CutConnectors &connectors)
 void GLGizmoCut3D::render_input_window_warning() const
 {
     const bool invalid_connector_warning = !m_invalid_connectors_idxs.empty();
-    const bool keep_after_cut_warning    = !m_keep_upper && !m_keep_lower;
+    const bool stacking = CutMode(m_mode) == CutMode::cutPlanar && plusShape.breakaway.enabled;
+    const bool keep_after_cut_warning    = !stacking && !m_keep_upper && !m_keep_lower;
     const bool invalid_contour_warning   = !has_valid_contour();
     const bool invalid_groove_warning    = !has_valid_groove();
 
@@ -6094,9 +6251,42 @@ void GLGizmoCut3D::on_render_input_window(float x, float y, float bottom_limit)
                 shape.draw();
                 if(shape.mode==7){
                     if (!shape.splitConnectors) {
-                        plusToolSlider("Flat paint depth",&shape.flatPaintDepth,.1f,5.f,"%.2f mm",ImGuiSliderFlags_AlwaysClamp);
-                        if(ImGui::IsItemHovered())ImGui::SetTooltip("Auto Split cuts flat painted areas this far into the model. Use less than the wall thickness.");
-                    }
+                        auto& rules = shape.colorSplit;
+                        if (check("Detect protrusions",rules.detect)) shape.warning.clear();
+                        if (ImGui::IsItemHovered()) ImGui::SetTooltip("Cut protruding parts at their rim and make shallow inserts for surface details.");
+                        if (rules.detect) {
+                            if (plusToolSlider("Sensitivity",&rules.sensitivity,0.f,100.f,"%.0f %%")) shape.warning.clear();
+                            if (ImGui::IsItemHovered()) ImGui::SetTooltip("Higher values treat shorter protrusions as full parts.");
+                        } else {
+                            if (check("Full cut by default",rules.full_by_default)) shape.warning.clear();
+                        }
+                        if (plusToolSlider("Surface depth",&rules.depth,.1f,5.f,"%.2f mm")) shape.warning.clear();
+                        if (ImGui::IsItemHovered()) ImGui::SetTooltip("Depth of surface inserts. Keep it below the wall thickness.");
+                        if (shape.selectedIsland >= 0 && !shape.patch.indices.empty()) {
+                            const int color = shape.slot, island = shape.selectedIsland;
+                            int choice = int(rules.choice(color,island));
+                            const bool full = rules.resolve(color,island,shape.selectedProfile) == PlusColorSplit::Method::Full;
+                            ImGui::Text("Filament %d / Region %d: %s",color,island+1,full ? "Full cut" : "Surface");
+                            std::vector<std::string> options = {"Default","Surface","Full cut"};
+                            m_imgui->push_multi_switch_style(m_parent.get_gizmos_manager().get_layout_scale());
+                            if (m_imgui->multi_switch("##regionSplit",options,choice)) {
+                                if (choice == 0) rules.overrides.erase({color,island});
+                                else rules.overrides[{color,island}] = PlusColorSplit::Method(choice);
+                                shape.warning.clear();
+                            }
+                            m_imgui->pop_multi_switch_style();
+                        } else if (!shape.slots.empty()) {
+                            ImGui::TextDisabled("Click one region on the model to override it.");
+                        }
+                        if (!rules.overrides.empty()) {
+                            ImGui::Text("Region overrides: %d",int(rules.overrides.size()));
+                            ImGui::SameLine();
+                            if (ImGui::SmallButton("Clear overrides")) {
+                                rules.overrides.clear();
+                                shape.warning.clear();
+                            }
+                        }
+                    } else ImGui::TextDisabled("Connectors use inset depth for all regions.");
                     const bool blocked = shape.slots.empty() || shape.asParts || !shape.keep[0] || !shape.keep[1];
                     ImGui::TextWrapped("%s", blocked ? (shape.slots.empty() ? "Paint the model before Auto Split." :
                         "Choose Objects and keep both pieces to use Auto Split.") :
@@ -6137,6 +6327,7 @@ void GLGizmoCut3D::on_render_input_window(float x, float y, float bottom_limit)
                 }
                 auto action=render_actions(ready,[&]{
                     shape.colors.clear();shape.brush.reset();shape.patch={};shape.patchModel.reset();shape.warning.clear();
+                    shape.selectedIsland=-1;shape.colorSplit=PlusColorSplit::Settings{};
                 });
                 if(action==2){GizmoImguiEnd();ImGuiWrapper::pop_toolbar_style();m_parent.reset_all_gizmos();return;}
                 bool run=action==1;
@@ -6491,6 +6682,9 @@ void GLGizmoCut3D::render_connectors()
 
 bool GLGizmoCut3D::can_perform_cut() const
 {
+    if (CutMode(m_mode) == CutMode::cutPlanar && plusShape.breakaway.enabled)
+        return plusShape.breakaway_ready && !m_connectors_editing && !m_part_selection.valid() &&
+               m_c->selection_info() && plusShape.accepts_breakaway(m_c->selection_info()->model_object(), m_rotation_m);
     if (! m_invalid_connectors_idxs.empty() || (!m_keep_upper && !m_keep_lower) || m_connectors_editing)
         return false;
 
@@ -6646,6 +6840,37 @@ void synchronize_model_after_cut(Model& model, const CutObjectBase& cut_id)
             obj->cut_id.copy(cut_id);
 }
 
+// Cut::perform_with_plane bakes the selected instance's orientation and scale
+// into the parts, leaving Z translation on the instance. Move the physical top,
+// even when the user has flipped the plane or the source was previously cut.
+static bool prepare_breakaway_stack(ModelObject &stack, int instance, double plane_z,
+                                    const Breakaway::Settings &settings)
+{
+    if (stack.volumes.empty() || instance < 0 || size_t(instance) >= stack.instances.size())
+        return false;
+    const double height = plane_z - stack.instance_bounding_box(instance, true).min.z();
+    bool lower = false, upper = false;
+    for (auto *volume : stack.volumes) {
+        const auto &mesh = volume->mesh();
+        if (mesh.empty() || its_num_open_edges(mesh.its) != 0)
+            return false;
+        const auto box = mesh.transformed_bounding_box(volume->get_matrix());
+        if (box.min.z() >= plane_z - EPSILON && box.max.z() > plane_z + EPSILON) {
+            volume->translate(0., 0., settings.height);
+            upper = true;
+        } else if (box.max.z() <= plane_z + EPSILON && box.min.z() < plane_z - EPSILON)
+            lower = true;
+        else
+            return false;
+    }
+    if (!lower || !upper || height <= EPSILON)
+        return false;
+    stack.invalidate_cut();
+    stack.invalidate_bounding_box();
+    Breakaway::assign(stack, settings, {height});
+    return true;
+}
+
 void GLGizmoCut3D::perform_cut(const Selection& selection)
 {
     if (!can_perform_cut())
@@ -6659,6 +6884,33 @@ void GLGizmoCut3D::perform_cut(const Selection& selection)
     ModelObject* mo = plater->model().objects[object_idx];
     if (!mo)
         return;
+
+    if (CutMode(m_mode) == CutMode::cutPlanar && plusShape.breakaway.enabled) {
+        // Work on Cut's private copy until both halves are closed and the
+        // interface is ready. A failed cut must leave the original intact.
+        const bool keep_painting = wxGetApp().app_config->get_bool("keep_painting");
+        const auto flags = ModelObjectCutAttribute::KeepUpper | ModelObjectCutAttribute::KeepLower |
+                           ModelObjectCutAttribute::KeepAsParts | only_if(keep_painting, ModelObjectCutAttribute::KeepPaint);
+        const double z = get_cut_matrix(selection).translation().z();
+        Cut cut(mo, instance_idx, translation_transform(Vec3d(0., 0., z)), flags);
+        ModelObjectPtrs result;
+        try {
+            wxBusyCursor wait;
+            result = cut.perform_with_plane();
+            if (result.size() != 1 || !prepare_breakaway_stack(*result.front(), instance_idx, z, plusShape.breakaway))
+                result.clear();
+        } catch (const std::exception &) {
+            result.clear();
+        }
+        if (result.empty()) {
+            plusNotice(_L("Breakaway requires a cut through closed solids. Check the mesh and cut position."), _L("Breakaway"));
+            return;
+        }
+        m_parent.reset_all_gizmos();
+        Plater::TakeSnapshot snapshot(plater, _u8L("Breakaway cut"));
+        plater->apply_cut_object_to_model(object_idx, result);
+        return;
+    }
 
     // deactivate CutGizmo and than perform a cut
     auto extras=plusShape.planePins;

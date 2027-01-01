@@ -23,7 +23,8 @@ struct U1Preprint
     std::array<U1Head, 4> heads;
     std::array<int, 4> mapping{{0, 1, 2, 3}};
     bool level = false, flow = false, timelapse = false, live = false;
-    bool changePrinter = false;
+    bool mainsail = false;
+    bool switchToDevice = true;
     wxString blocked;
 };
 
@@ -62,13 +63,28 @@ public:
                           std::max(FromDIP(source ? 50 : 64), (source ? 2 : 3) * GetCharHeight() + FromDIP(10))));
         SetCursor(wxCursor(wxCURSOR_HAND));
         SetName(title + "  " + nozzle + "  " + description);
-        SetToolTip(GetName());
         Bind(wxEVT_PAINT, &U1ChoiceCard::paint, this);
-        Bind(wxEVT_ENTER_WINDOW, [this](wxMouseEvent &) { m_hover = true; Refresh(); });
-        Bind(wxEVT_LEAVE_WINDOW, [this](wxMouseEvent &) { m_hover = false; Refresh(); });
+        Bind(wxEVT_ENTER_WINDOW, [this](wxMouseEvent &) {
+            m_hover = true;
+            if (!m_source && !HasCapture()) showDetails();
+            Refresh(false);
+        });
+        Bind(wxEVT_LEAVE_WINDOW, [this](wxMouseEvent &) {
+            m_hover = false;
+            if (m_details) m_details->Hide();
+            Refresh(false);
+        });
+        Bind(wxEVT_MOVE, [this](wxMoveEvent &e) {
+            if (m_details) m_details->Hide();
+            e.Skip();
+        });
         Bind(wxEVT_SET_FOCUS, [this](wxFocusEvent &e) { Refresh(); e.Skip(); });
         Bind(wxEVT_KILL_FOCUS, [this](wxFocusEvent &e) { Refresh(); e.Skip(); });
-        Bind(wxEVT_LEFT_DOWN, [this](wxMouseEvent &) { SetFocus(); CaptureMouse(); });
+        Bind(wxEVT_LEFT_DOWN, [this](wxMouseEvent &) {
+            if (m_details) m_details->Hide();
+            SetFocus();
+            CaptureMouse();
+        });
         Bind(wxEVT_MOUSE_CAPTURE_LOST, [](wxMouseCaptureLostEvent &) {});
         Bind(wxEVT_LEFT_UP, [this](wxMouseEvent &e) {
             if (!HasCapture()) return;
@@ -94,6 +110,39 @@ public:
     }
 
 private:
+    // Keep the overlay in the dialog, outside the scrolling page. It never
+    // takes focus or covers the card that receives the mapping click.
+    void showDetails()
+    {
+        wxWindow *host = wxGetTopLevelParent(this);
+        if (!host || host->IsBeingDeleted()) return;
+        const wxSize size = PlusU1Hover::size(*host, false);
+        const wxSize area = host->GetClientSize();
+        const wxRect card(host->ScreenToClient(GetScreenPosition()), GetSize());
+        const int gap = FromDIP(4);
+        if (area.x < size.x) return;
+        const int x = std::clamp(card.x + (card.width - size.x) / 2, 0, area.x - size.x);
+        int y = card.y - size.y - gap;
+        if (y < 0) y = card.y + card.height + gap;
+        if (y + size.y > area.y) return;
+        if (!m_details) {
+            m_details = new wxWindow(host, wxID_ANY, wxPoint(x, y), size, wxBORDER_NONE);
+            m_details->SetCanFocus(false);
+            m_details->SetBackgroundStyle(wxBG_STYLE_PAINT);
+            m_details->Bind(wxEVT_PAINT, [tip = m_details, title = m_title,
+                material = m_description, colour = m_colour, nozzle = m_nozzle](wxPaintEvent &) {
+                wxAutoBufferedPaintDC dc(tip);
+                dc.SetBackground(wxBrush(tip->GetParent()->GetBackgroundColour()));
+                dc.Clear();
+                PlusU1Hover::draw(dc, *tip, tip->GetClientRect(), title, material, colour, nozzle);
+            });
+        }
+        m_details->SetSize(x, y, size.x, size.y);
+        m_details->Show();
+        m_details->Raise();
+        m_details->Refresh(false);
+    }
+
     void activate()
     {
         wxCommandEvent event(wxEVT_BUTTON, GetId());
@@ -150,12 +199,12 @@ private:
     wxBitmap m_icon;
     wxString m_title, m_description, m_nozzle;
     wxColour m_colour;
+    wxWindow *m_details = nullptr;
     bool m_source, m_hover = false, m_selected = false;
 };
 
 bool plusU1Preprint(wxWindow *parent, U1Preprint &job)
 {
-    job.changePrinter = false;
     wxDialog dlg(parent, wxID_ANY, _L("Print Preprocessing"), wxDefaultPosition, wxDefaultSize, wxDEFAULT_DIALOG_STYLE);
     const auto dip = [&](int n) { return dlg.FromDIP(n); };
     const bool dark = wxGetApp().dark_mode();
@@ -252,7 +301,7 @@ bool plusU1Preprint(wxWindow *parent, U1Preprint &job)
     details->Add(stats, 0, wxEXPAND);
     model->Add(details, 1, wxALIGN_CENTER_VERTICAL);
     info->Add(model, 0, wxEXPAND);
-    section(_L("Select Printer"), info);
+    section(_L("Printer"), info);
     info->Add(label(job.printer, Label::Body_12, true), 0, wxEXPAND);
     summary->Add(info, 1, wxEXPAND | wxRIGHT, pad);
 
@@ -263,22 +312,20 @@ bool plusU1Preprint(wxWindow *parent, U1Preprint &job)
         cover.Rescale(dip(84), dip(84), wxIMAGE_QUALITY_HIGH);
         printer->Add(new wxStaticBitmap(page, wxID_ANY, wxBitmap(cover)), 0, wxALIGN_CENTER_HORIZONTAL | wxBOTTOM, gap);
     }
-    auto *change = button(page, _L("Change printer"), 120);
-    printer->Add(change, 0, wxALIGN_CENTER_HORIZONTAL);
     summary->Add(printer, 0, wxALIGN_BOTTOM);
     content->Add(summary, 0, wxEXPAND);
 
     auto *filamentTitle = section(_L("Configure Filament"));
     filamentTitle->Add(label(job.live ? _L("Printer") : _L("Profile"), Label::Body_10), 0, wxALIGN_CENTER_VERTICAL);
 
-    // Keep edits local until Start Print. For a single material the model
-    // summary already identifies the filament, so only the four heads appear.
+    // Always show the source color and its assigned head, including single-color jobs.
+    // Keep edits local until Start Print.
     auto mapping = job.mapping;
     std::array<U1ChoiceCard *, 4> sources{}, heads{};
     std::array<bool, 4> used{};
     bool inputValid = !job.filaments.empty() && job.filaments.size() <= 4;
     int active = -1;
-    auto *materials = new wxGridSizer(0, 2, gap, gap);
+    auto *materials = new wxGridSizer(0, job.filaments.size() == 1 ? 1 : 2, gap, gap);
     for (const auto &f : job.filaments) {
         if (f.tool < 0 || f.tool >= 4 || used[f.tool]) {
             inputValid = false;
@@ -286,7 +333,6 @@ bool plusU1Preprint(wxWindow *parent, U1Preprint &job)
         }
         used[f.tool] = true;
         if (active == -1) active = f.tool;
-        if (job.filaments.size() == 1) continue;
         auto *source = new U1ChoiceCard(page, wxNullBitmap, "", f.label, u1FilamentColour(f.color), true);
         sources[f.tool] = source;
         materials->Add(source, 0, wxEXPAND);
@@ -295,7 +341,7 @@ bool plusU1Preprint(wxWindow *parent, U1Preprint &job)
     else delete materials;
 
     auto *rack = new wxGridSizer(1, 4, 0, gap);
-    const wxBitmap icon = create_scaled_bitmap("plus_u1_toolhead", page, 32);
+    const wxBitmap icon = create_scaled_bitmap("plus_u1_printhead", page, 56);
     for (int i = 0; i < 4; ++i) {
         const auto &head = job.heads[i];
         const wxString title = wxString::Format("TOOLHEAD %d", i + 1);
@@ -307,7 +353,7 @@ bool plusU1Preprint(wxWindow *parent, U1Preprint &job)
 
     section(_L("Print Preferences"));
     auto *options = new wxWrapSizer(wxHORIZONTAL);
-    auto option = [&](const wxString &text, bool checked) {
+    auto option = [&](wxSizer *row, const wxString &text, bool checked) {
         auto *pair = new wxBoxSizer(wxHORIZONTAL);
         auto *box = new ::CheckBox(page);
         box->SetName(text);
@@ -316,13 +362,31 @@ bool plusU1Preprint(wxWindow *parent, U1Preprint &job)
         auto *caption = label(text, Label::Body_10);
         caption->Bind(wxEVT_LEFT_UP, [box](wxMouseEvent &) { box->SetValue(!box->GetValue()); });
         pair->Add(caption, 0, wxALIGN_CENTER_VERTICAL);
-        options->Add(pair, 0, wxRIGHT | wxBOTTOM, gap);
+        row->Add(pair, 0, wxRIGHT | wxBOTTOM, gap);
         return box;
     };
-    auto *flow = option(_L("Extrusion Flow Calibration"), job.flow);
-    auto *timelapse = option(_L("Time-lapse Camera"), job.timelapse);
-    auto *level = option(_L("Auto Leveling"), job.level);
+    auto *flow = option(options, _L("Extrusion Flow Calibration"), job.flow);
+    auto *timelapse = option(options, _L("Time-lapse Camera"), job.timelapse);
+    auto *level = option(options, _L("Auto Leveling"), job.level);
     content->Add(options, 0, wxEXPAND);
+    auto *route = new wxBoxSizer(wxHORIZONTAL);
+    auto *switchToDevice = option(route, _L("Switch to Device after sending"), job.switchToDevice);
+    route->AddStretchSpacer();
+    bool mainsail = job.mainsail;
+    auto *nativeView = button(page, "SnOrca", 88, !mainsail);
+    auto *ipView = button(page, "Mainsail (IP)", 108, mainsail);
+    auto selectView = [&](bool web) {
+        mainsail = web;
+        nativeView->SetStyle(web ? ButtonStyle::Regular : ButtonStyle::Confirm, ButtonType::Compact);
+        ipView->SetStyle(web ? ButtonStyle::Confirm : ButtonStyle::Regular, ButtonType::Compact);
+        nativeView->Refresh();
+        ipView->Refresh();
+    };
+    nativeView->Bind(wxEVT_BUTTON, [&](wxCommandEvent &) { selectView(false); });
+    ipView->Bind(wxEVT_BUTTON, [&](wxCommandEvent &) { selectView(true); });
+    route->Add(nativeView, 0, wxRIGHT, dip(3));
+    route->Add(ipView);
+    content->Add(route, 0, wxEXPAND | wxTOP, gap);
 
     auto *footer = new wxBoxSizer(wxHORIZONTAL);
     auto *warning = new wxStaticText(&dlg, wxID_ANY, "", wxDefaultPosition, wxDefaultSize, wxST_ELLIPSIZE_END | wxST_NO_AUTORESIZE);
@@ -359,6 +423,7 @@ bool plusU1Preprint(wxWindow *parent, U1Preprint &job)
         wxString issue;
         std::array<bool, 4> assigned{};
         if (!job.blocked.empty()) issue = job.blocked;
+        else if (!job.live) issue = _L("Check the U1 connection.");
         else if (!inputValid) issue = _L("Check the U1 filament assignments.");
         else if (job.printer.empty() || job.filename.empty()) issue = _L("Check the printer and filename.");
         else for (const auto &f : job.filaments) {
@@ -400,7 +465,7 @@ bool plusU1Preprint(wxWindow *parent, U1Preprint &job)
             refreshChoices();
         });
     }
-    change->Bind(wxEVT_BUTTON, [&](wxCommandEvent &) { job.changePrinter = true; dlg.EndModal(wxID_CANCEL); });
+
     cancel->Bind(wxEVT_BUTTON, [&](wxCommandEvent &) { dlg.EndModal(wxID_CANCEL); });
     bool confirmed = false;
     start->Bind(wxEVT_BUTTON, [&](wxCommandEvent &) {
@@ -411,10 +476,14 @@ bool plusU1Preprint(wxWindow *parent, U1Preprint &job)
     refreshChoices();
     cancel->SetFocus();
     dlg.CentreOnParent();
-    if (dlg.ShowModal() != wxID_OK || !confirmed || !validate()) return false;
+    const int result = dlg.ShowModal();
+    if (result != wxID_OK || !confirmed || !validate()) return false;
+    // Keep local edits while changing printers. Only Start Print can confirm the job.
     job.mapping = mapping;
     job.flow = flow->GetValue();
     job.level = level->GetValue();
     job.timelapse = timelapse->GetValue();
+    job.switchToDevice = switchToDevice->GetValue();
+    job.mainsail = mainsail;
     return true;
 }

@@ -38,6 +38,22 @@
   let canSampleScreen = false;
   const pageId = Date.now().toString(36) + Math.random().toString(36).slice(2);
   let state = model.createState(), favorites = [], initialized = false, favoritesWritable = true;
+  let themePreview = false, pendingPreview = false, lastPreview = "";
+  // Only the Theme Editor opts into temporary previews. Coalesce color drags
+  // before crossing the WebView bridge. Confirm still sends the final value.
+  function previewTheme() {
+    if (!initialized || !themePreview || pendingPreview) return;
+    pendingPreview = true;
+    setTimeout(() => {
+      pendingPreview = false;
+      const selection = model.exportSelection(state);
+      const key = selection.colors.join("");
+      if (key !== lastPreview) {
+        lastPreview = key;
+        emit("theme_preview", {selection});
+      }
+    }, 40);
+  }
   // The selection the dialog opened with; the original swatch shows it and restores it on click.
   let originalSelection = model.exportSelection(state);
   let lastContentHeight = 0, lastContentWidth = 0, resizePending = false;
@@ -116,6 +132,7 @@
     gradientBar.classList.toggle("invisible", !showBar);
     if (showBar) renderGradient(selection);
     setSwatch(preview, selection);
+    previewTheme();
     preview.title = `${T("Save current color")}\n${selection.colors.join(" → ")}`;
     if (SPECTRUM_FOLLOWS_SATURATION && hsl[1] !== spectrumSaturation) { spectrumSaturation = hsl[1]; paintSpectrum(); }
     updateIndicator(hsl);
@@ -246,6 +263,8 @@
     byId("selectionNotice").hidden = !preserve;
     state = next; favorites = model.normalizeFavorites(payload.favorites || []);
     originalSelection = model.exportSelection(state);
+    themePreview = payload.theme_preview === true;
+    lastPreview = originalSelection.colors.join("");
     setSwatch(originalPreview, originalSelection);
     originalPreview.title = `${T("Original color")}\n${originalSelection.colors.join(" → ")}`;
     favoritesWritable = payload.favorites_writable !== false;

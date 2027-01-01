@@ -29,6 +29,7 @@
 #include "Point.hpp"
 #include "Polygon.hpp"
 #include "Print.hpp"
+#include "PlusBreakawayEngine.hpp"
 #include "BeltTransform.hpp"
 #include "BeltSliceStrategy.hpp"
 #include "Geometry.hpp"
@@ -954,7 +955,7 @@ void PrintObject::slice()
     m_belt_min_z              = 0.;
     m_belt_global_z_offset    = 0.;
     this->clear_layers();
-    m_layers = new_layers(this, generate_object_layers(m_slicing_params, layer_height_profile, this->precise_z_height()));
+    m_layers = new_layers(this, Breakaway::align(*this, generate_object_layers(m_slicing_params, layer_height_profile, this->precise_z_height())));
     this->slice_volumes();
     m_print->throw_if_canceled();
 
@@ -1900,6 +1901,8 @@ std::vector<Polygons> PrintObject::slice_support_volumes(const ModelVolumeType m
             });
         }
     }
+    if (model_volume_type == ModelVolumeType::SUPPORT_BLOCKER)
+        Breakaway::block_supports(*this, slices);
     return slices;
 }
 

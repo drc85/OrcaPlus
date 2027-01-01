@@ -124,7 +124,14 @@ PhysicalPrinterDialog::PhysicalPrinterDialog(wxWindow* parent) :
     input_sizer->Add(m_valid_label, 0, wxEXPAND | wxLEFT | wxRIGHT | wxTOP, BORDER_W);
 
 
-    m_config = &wxGetApp().preset_bundle->printers.get_edited_preset().config;
+    auto &edited = wxGetApp().preset_bundle->printers.get_edited_preset();
+    m_config = &edited.config;
+    const auto *model = edited.config.option<ConfigOptionString>("printer_model");
+    if (model && model->value == "Snapmaker U1") {
+        m_u1_source = edited.name;
+        m_u1_draft = std::make_unique<DynamicPrintConfig>(edited.config);
+        m_config = m_u1_draft.get();
+    }
     m_optgroup = new ConfigOptionsGroup(this, _L("Print Host upload"), m_config);
     check_host_key_valid();
     build_printhost_settings(m_optgroup);
@@ -844,8 +851,34 @@ void PhysicalPrinterDialog::OnOK(wxEvent& event)
 {
     // Keep this dialog open when the save was cancelled (e.g. the unresolved-plugin warning), or it
     // would close as if the physical printer's preset had been saved.
-    if (!wxGetApp().get_tab(Preset::TYPE_PRINTER)->save_preset("", false, false, true, m_preset_name))
+    auto save = [&] { return wxGetApp().get_tab(Preset::TYPE_PRINTER)->save_preset("", false, false, true, m_preset_name); };
+    if (m_u1_draft) {
+        auto &printers = wxGetApp().preset_bundle->printers;
+        auto &active = printers.get_edited_preset();
+        if (active.name != m_u1_source) {
+            EndModal(wxID_CANCEL);
+            return;
+        }
+        // Only commit the connection fields. Preserve any other preset edits,
+        // and undo these changes if the normal Save As flow is cancelled.
+        const t_config_option_keys keys = {"host_type", "print_host", "print_host_webui", "printhost_apikey",
+            "printhost_cafile", "printhost_port", "printhost_authorization_type", "printhost_user",
+            "printhost_password", "printhost_ssl_ignore_revoke", "flashforge_serial_number"};
+        DynamicPrintConfig previous;
+        previous.apply_only(active.config, keys, true);
+        active.config.apply_only(*m_u1_draft, keys, true);
+        if (!save()) {
+            auto &current = printers.get_edited_preset();
+            if (current.name == m_u1_source) {
+                current.config.apply(previous);
+                for (const auto &key : keys)
+                    if (!previous.has(key)) current.config.erase(key);
+            }
+            return;
+        }
+    } else if (!save()) {
         return;
+    }
     event.Skip();
 }
 

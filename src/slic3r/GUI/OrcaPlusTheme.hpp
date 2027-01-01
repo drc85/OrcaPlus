@@ -21,7 +21,7 @@ inline std::string key(int i){
 }
 // Runtime overrides are scoped to enabled PLUS capabilities. Never write them to a user's theme.
 inline wxColour pluginColors[count];
-inline wxColour color(int i){
+inline wxColour storedColor(int i){
     if(i>=0&&i<count&&pluginColors[i].IsOk())return pluginColors[i];
     auto* cfg=wxGetApp().app_config;
     if(cfg){
@@ -32,6 +32,17 @@ inline wxColour color(int i){
         }
     }
     return wxColour(defaults[i]);
+}
+// A picker may temporarily override one channel for painting. This does not
+// change the printer's palette, plugin overrides or the persistence epoch.
+struct Preview {
+    int index=-1;
+    wxColour first, last;
+};
+inline Preview preview;
+inline int highlight=-1;
+inline wxColour color(int i){
+    return i==preview.index && preview.first.IsOk() ? preview.first : storedColor(i);
 }
 }
 }

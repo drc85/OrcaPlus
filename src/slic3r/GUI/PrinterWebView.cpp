@@ -1,3 +1,4 @@
+#include "slic3r/Utils/Bonjour.hpp"
 #include "PrinterWebView.hpp"
 
 #include "PrinterWebViewHandler.hpp"
@@ -37,6 +38,18 @@
 #include <iterator>
 #include <memory>
 #include <utility>
+
+#include "PhysicalPrinterDialog.hpp"
+#include "PlusU1Target.hpp"
+#include <wx/listbox.h>
+#include <wx/stattext.h>
+#include <wx/button.h>
+#include <chrono>
+#include <set>
+#include <mutex>
+#include "Plater.hpp"
+#include "PlusU1Target.ipp"
+#include "PlusU1Device.hpp"
 
 class wxWindow;
 
@@ -292,10 +305,45 @@ static PrintHostType active_host_type()
     return wxGetApp().preset_bundle->printers.get_edited_preset().config.option<ConfigOptionEnum<PrintHostType>>("host_type")->value;
 }
 
-void PrinterWebView::load_url(wxString& url, wxString apikey)
+static PlusU1Device *u1_panel(PrinterWebView *view)
 {
-//    this->Show();
-//    this->Raise();
+    auto *item=view->GetSizer()->GetItem(size_t(0));
+    return item && item->IsWindow() ? dynamic_cast<PlusU1Device *>(item->GetWindow()) : nullptr;
+}
+
+void PrinterWebView::load_url(wxString& requested, wxString apikey)
+{
+    wxString url=requested;
+    if (!m_agent_view) {
+        auto *panel=u1_panel(this);
+        if (PlusU1Target::activeU1()) {
+            if (!panel) {
+                panel=new PlusU1Device(this);
+                GetSizer()->Prepend(panel,1,wxEXPAND);
+            }
+            const bool entering=!panel->IsShown() || !m_apikey.empty();
+            url=panel->sync();
+            // The web interface handles its own login. The API key is only
+            // supplied to the selected host's read-only Moonraker requests.
+            apikey.clear();
+            if ((entering || url!=m_url) && !m_url.empty()) {
+                save_zoom();
+                m_apikey.clear();
+                clear_agent_page();
+            }
+            m_browser->Show(!url.empty());
+            Layout();
+            if (url.empty()) {
+                m_url_deferred.clear();
+                return;
+            }
+        } else if (panel && panel->IsShown()) {
+            panel->hidePage();
+            clear_agent_page();
+            m_browser->Show();
+            Layout();
+        }
+    }
     const PrintHostType host_type = active_host_type();
     // Selecting the tab requests the same page again; navigating would reload it and drop its state.
     if (m_url_loaded && url == m_url && apikey == m_apikey && host_type == m_host_type)
@@ -355,6 +403,10 @@ bool PrinterWebView::Show(bool show)
 {
     if (show && std::exchange(m_reset_on_show, false))
         reset_browser();
+    if (show && !m_agent_view && PlusU1Target::activeU1()) {
+        wxString dummy;
+        load_url(dummy);
+    }
     if (show && !m_url_deferred.empty() &&
         (!m_agent_view || (!m_agent_loading && (!m_agent_attempted || !IsShown())))) {
         const wxString url = m_url_deferred;
@@ -501,6 +553,7 @@ void PrinterWebView::OnError(wxWebViewEvent &evt)
 
 void PrinterWebView::OnLoaded(wxWebViewEvent& evt)
 {
+    if (evt.GetId()!=m_browser->GetId()) return;
     // The web view's initial empty document (about:blank on WebKit) is not the requested page.
     if (evt.GetURL().IsEmpty() || evt.GetURL() == "about:blank")
         return;

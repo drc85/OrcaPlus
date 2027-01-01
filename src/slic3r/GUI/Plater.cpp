@@ -263,6 +263,8 @@
 #include "PostProcessor.hpp"
 #include "PlusSetAndSend.hpp"
 #include "PlusU1Host.hpp"
+#include "PlusU1Target.hpp"
+#include "PlusU1Hover.hpp"
 #include "Widgets/ComboBox.hpp"
 #include <wx/scrolwin.h>
 #include <array>
@@ -825,6 +827,7 @@ struct ExtruderGroup : StaticBox
         Label *    prefix         = nullptr;
         Label *    diameter_label = nullptr; // read-only nozzle diameter of this extruder
         ComboBox * flow           = nullptr;
+        wxControl *flow_slider    = nullptr;
     };
 
     ExtruderGroup(wxWindow * parent, int index, wxString const &title);
@@ -980,7 +983,7 @@ public:
 
     void rescale() {
         if (IsShown())
-            icon = create_scaled_bitmap("plus_u1_toolhead", this, 37);
+            icon = create_scaled_bitmap("plus_u1_printhead", this, 39);
         auto *grid = static_cast<wxGridSizer *>(GetSizer());
         const int gap = FromDIP(4);
         grid->SetHGap(gap);
@@ -1928,6 +1931,9 @@ ExtruderGroup::ExtruderGroup(wxWindow * parent, int index, wxString const &title
     AMSCountPopupWindow::UpdateAMSCount(index < 0 ? 0 : index, this);
 }
 
+static wxString plus_flow_label(NozzleVolumeType flow);
+#include "PlusFlowSlider.ipp"
+
 ExtruderGroup::NozzleRow ExtruderGroup::create_nozzle_row()
 {
     const size_t row_index = rows.size();
@@ -1959,6 +1965,10 @@ ExtruderGroup::NozzleRow ExtruderGroup::create_nozzle_row()
         row_sizer->Add(combo_diameter, 1, wxRIGHT, FromDIP(5));
     row_sizer->Add(row.diameter_label, 0, wxALIGN_CENTER_VERTICAL | wxRIGHT, FromDIP(5));
     row_sizer->Add(row.flow, 1);
+    if (group_index < 0 && row_index == 0) {
+        row.flow_slider = new PlusFlowSlider(this, row.flow);
+        row_sizer->Add(row.flow_slider, 1, wxALIGN_CENTER_VERTICAL);
+    }
     // Row-major: T1 T2 on the first line, T3 T4 on the second, and so on.
     row_columns[row_index % 2]->Add(row_sizer, 0, wxEXPAND | wxBOTTOM, FromDIP(5));
 
@@ -3799,6 +3809,7 @@ Sidebar::Sidebar(Plater *parent)
 
     // add filament content
     p->m_panel_filament_content = new wxScrolledWindow(p->m_filament_area_wrapper, wxID_ANY, wxDefaultPosition, wxDefaultSize, wxTAB_TRAVERSAL );
+    p->m_panel_filament_content->SetName("PlusFilamentRows");
     p->m_panel_filament_content->SetScrollRate(0, FromDIP(20));
     //p->m_panel_filament_content->SetMaxSize(wxSize{-1, FromDIP(174)});
     p->m_panel_filament_content->SetBackgroundColour(wxColour(255, 255, 255));
@@ -4152,6 +4163,33 @@ void Sidebar::init_filament_combo(PlaterPresetComboBox **combo, const int filame
     */
     ScalableButton* edit_btn = new ScalableButton(p->m_panel_filament_content, wxID_ANY, "menu_filament");
     edit_btn->SetToolTip(_L("Click to edit preset"));
+    // Rows may be added after the flyout has finished styling its initial
+    // children. Reserve the same menu width and apply the hover state here.
+    edit_btn->SetName("PlusFilamentMenu");
+    auto style_menu = [edit_btn] {
+        const auto best = edit_btn->GetBestSize();
+        edit_btn->SetMinSize(wxSize(std::max(edit_btn->FromDIP(26), best.x), std::max(edit_btn->FromDIP(24), best.y)));
+    };
+    style_menu();
+    edit_btn->SetBackgroundColour(wxColour("#303034"));
+    edit_btn->Bind(wxEVT_ENTER_WINDOW, [edit_btn](wxMouseEvent &e) {
+        edit_btn->SetBackgroundColour(wxColour("#53535A")); edit_btn->Refresh(false); e.Skip();
+    });
+    edit_btn->Bind(wxEVT_LEAVE_WINDOW, [edit_btn](wxMouseEvent &e) {
+        edit_btn->SetBackgroundColour(wxColour("#303034")); edit_btn->Refresh(); e.Skip();
+    });
+#ifdef __WINDOWS__
+    edit_btn->Bind(wxEVT_SIZE, [edit_btn](wxSizeEvent &e) {
+        const auto size = e.GetSize();
+        const int radius = edit_btn->FromDIP(10);
+        if (size.x > 1 && size.y > 1) {
+            HRGN region = ::CreateRoundRectRgn(0, 0, size.x + 1, size.y + 1, radius, radius);
+            if (region && !::SetWindowRgn((HWND)edit_btn->GetHandle(), region, TRUE)) ::DeleteObject(region);
+        }
+        e.Skip();
+    });
+#endif
+    edit_btn->Bind(wxEVT_DPI_CHANGED, [style_menu](wxDPIChangedEvent &e) { style_menu(); e.Skip(); });
 
     PlaterPresetComboBox* combobox = (*combo);
     edit_btn->Bind(wxEVT_BUTTON, [this, edit_btn, combobox, filament_idx](wxCommandEvent) {
@@ -4273,6 +4311,9 @@ void Sidebar::update_all_preset_comboboxes(bool update_filament_combos)
             p_mainframe->load_printer_url(url, apikey);
 
 
+        // The local U1 preflight can choose the printer after slicing a system preset.
+        if (!use_printer_agents && cfg.opt_string("printer_model") == "Snapmaker U1")
+            print_btn_type = MainFrame::PrintSelectType::eSendGcode;
         p_mainframe->set_print_button_to_default(print_btn_type);
 
     }
@@ -4534,8 +4575,17 @@ void Sidebar::update_presets(Preset::Type preset_type)
                 for (int i = 0; i < 4; ++i)
                     update_extruder_variant(p->u1_toolheads->flow(i), i, true);
             } else {
-                for (size_t row = 0; row < p->single_extruder->NozzleRowCount(); ++row)
-                    update_extruder_variant(p->single_extruder->rows[row].flow, int(row));
+                for (size_t row = 0; row < p->single_extruder->NozzleRowCount(); ++row) {
+                    auto &controls = p->single_extruder->rows[row];
+                    update_extruder_variant(controls.flow, int(row));
+                    if (controls.flow_slider) {
+                        const bool rack = !multi_extruder_rows && is_single_ext_multi_nozzle(printer_preset.config)
+                            && controls.flow->IsShown() && controls.flow->GetCount() > 1;
+                        if (rack) controls.flow->Hide();
+                        controls.flow_slider->Show(rack);
+                        controls.flow_slider->Refresh();
+                    }
+                }
             }
             //if (!p->is_switching_diameter)
                 update_extruder_diameter(0, *p->single_extruder);
@@ -5881,7 +5931,13 @@ void Sidebar::update_filaments_area_height()
     auto left_sizer          = p->sizer_filaments->GetItem((size_t) 0)->GetSizer();
     auto combo_sizer         = left_sizer->GetItem((size_t) 0)->GetSizer();
     int  preferred_rows      = std::ceil(0.5 * std::stoi(wxGetApp().app_config->get("filaments_area_preferred_count")));
-    auto height_with_borders = combo_sizer->GetSize().GetHeight(); // gets height from sizer instead static numbers
+    // A scroll unit must match a complete row, even after changing DPI or
+    // adding rows to a flyout that is already visible.
+    const int height_with_borders = std::max(1, combo_sizer->CalcMin().GetHeight());
+    int sx = 0, sy = 0;
+    p->m_panel_filament_content->GetScrollPixelsPerUnit(&sx, &sy);
+    if (sy != height_with_borders)
+        p->m_panel_filament_content->SetScrollRate(0, height_with_borders);
     p->m_panel_filament_content->SetMaxSize(wxSize{-1, preferred_rows * height_with_borders});
 
     // fixes wxScrolledWindow not shrinks its height to content size
@@ -6693,7 +6749,9 @@ std::vector<NozzleVolumeType> Sidebar::nozzle_volume_types(int extruder) const
     std::vector<NozzleVolumeType> types;
     ComboBox *combo = flow_combo(*p->single_extruder, *p->left_extruder, *p->right_extruder, p->u1_toolheads, extruder);
     // A person picks from the combo while it and the card it is on are shown.
-    if (combo != nullptr && combo->IsShown() && combo->GetParent()->IsShown())
+    const auto &single = p->single_extruder->rows.front();
+    if (combo && (combo->IsShown() || (combo == single.flow && single.flow_slider && single.flow_slider->IsShown()))
+        && combo->GetParent()->IsShown())
         for (unsigned int i = 0; i < combo->GetCount(); ++i)
             types.push_back(NozzleVolumeType(intptr_t(combo->GetClientData(i))));
     return types;
@@ -21699,14 +21757,13 @@ void Plater::send_gcode_legacy(int plate_idx, Export3mfProgressFn proFn)
         default_output_file.replace_extension(".gcode.3mf");
     }
 
-    // The local U1 has one print confirmation. Capture its target and choices
-    // on this job only. No configuration edits or printer writes before OK.
+    // Keep the U1 connection separate from the slice preset. No printer writes before OK.
     if (native_u1) {
         const auto filename = default_output_file.filename();
         auto *plate = get_partplate_list().get_curr_plate();
         if (!plate || resolved_plate_idx != get_partplate_list().get_curr_plate_index() ||
-            !plate->is_slice_result_valid() || !plate->get_slice_result()) {
-            show_error(this, _L("Slice the active U1 plate before printing."), false);
+            !plate->is_slice_result_ready_for_print()) {
+            show_error(this, _L("Check the active U1 plate and slice it before printing."), false);
             return;
         }
         if (filename.empty() || has_illegal_filename_characters(filename.string())) {
@@ -21722,11 +21779,12 @@ void Plater::send_gcode_legacy(int plate_idx, Export3mfProgressFn proFn)
         const auto colors = get_extruder_colors_from_plater_config();
         auto *result = plate->get_slice_result();
         const auto &stats = result->print_statistics;
-        auto host = std::make_unique<PlusU1Host>(physical_printer_config);
-        const auto configured_host=host->get_host();
+        constexpr const char *switch_key = "plus_u1_open_device_after_print";
+        auto *app_config = wxGetApp().app_config;
         U1Preprint dialog;
         dialog.filename = from_u8(filename.string());
-        dialog.printer = from_u8(printer_name);
+        dialog.mainsail = PlusU1Target::useMainsail();
+        dialog.switchToDevice = !app_config->has(switch_key) || app_config->get_bool(switch_key);
         const int seconds = int(stats.modes[size_t(PrintEstimatedStatistics::ETimeMode::Normal)].time);
         if (seconds > 0)
             dialog.time = seconds >= 3600 ? wxString::Format("%dh %02dm", seconds/3600, seconds/60%60) :
@@ -21770,32 +21828,54 @@ void Plater::send_gcode_legacy(int plate_idx, Export3mfProgressFn proFn)
         for (size_t i=0; i<4; ++i)
             if (sizes && i<sizes->values.size()) dialog.heads[i].diameter=sizes->values[i];
 
-        const auto *type=physical_printer_config->option<ConfigOptionEnum<PrintHostType>>("host_type");
-        if (host->get_host().find_first_not_of(" \t\r\n")==std::string::npos)
-            dialog.blocked=_L("Use Change printer to configure the U1 connection.");
-        else if (type && type->value!=htOctoPrint && type->value!=htMoonraker)
-            dialog.blocked=_L("Choose a local U1 connection in printer settings.");
-        else if (dialog.blocked.empty()) {
-            wxBusyCursor wait;
-            PlusU1Host::State state;
-            std::string error;
-            dialog.live=host->discover(state,error);
-            if (!dialog.live) dialog.blocked=from_u8(error);
-            else {
-                if (state.busy) dialog.blocked=_L("The U1 is busy. Check it before printing.");
-                for (int i=0;i<4;++i)
-                    dialog.heads[i]={from_u8(state.types[i]),from_u8(state.colors[i]),state.diameters[i],state.loaded[i]};
+        // Never guess a printer or ask the user to select the same tab twice.
+        DynamicPrintConfig target;
+        if (!PlusU1Target::resolve(target, dialog.printer)) {
+            if (auto *frame = wxGetApp().mainframe) {
+                frame->load_printer_url();
+                frame->select_tab(TAB_ID_MONITOR);
             }
-        }
-        if (!plusU1Preprint(this,dialog)) {
-            if (dialog.changePrinter) { PhysicalPrinterDialog settings(this); settings.ShowModal(); }
             return;
         }
-        const auto &active=bundle->printers.get_edited_preset();
-        if (!dialog.live || !dialog.blocked.empty() || active.name!=printer_name ||
-            active.config.opt_string("print_host")!=configured_host ||
-            get_partplate_list().get_curr_plate()!=plate || !plate->is_slice_result_valid() || plate->get_slice_result()!=result) {
-            show_error(this,_L("The printer or plate changed. Please check the U1 setup again."),false);
+        const auto same_plate = [&]() {
+            const auto &active = bundle->printers.get_edited_preset();
+            return active.name == printer_name && active.config.opt_string("printer_model") == "Snapmaker U1" &&
+                   get_partplate_list().get_curr_plate_index() == resolved_plate_idx &&
+                   get_partplate_list().get_curr_plate() == plate && plate->is_slice_result_ready_for_print() &&
+                   plate->get_slice_result() == result;
+        };
+        auto host = std::make_unique<PlusU1Host>(&target);
+        {
+            const auto *type = target.option<ConfigOptionEnum<PrintHostType>>("host_type");
+            if (host->get_host().find_first_not_of(" \t\r\n") == std::string::npos)
+                dialog.blocked = _L("Use IP settings on Device to configure the U1 connection.");
+            else if (type && type->value != htOctoPrint && type->value != htMoonraker)
+                dialog.blocked = _L("Choose a local U1 connection in printer settings.");
+            else if (dialog.blocked.empty()) {
+                wxBusyCursor wait;
+                PlusU1Host::State state;
+                std::string error;
+                dialog.live = host->discover(state, error);
+                if (!dialog.live) dialog.blocked = from_u8(error);
+                else {
+                    PlusU1Target::remember(target, state);
+                    if (state.busy) dialog.blocked = _L("The U1 is busy. Check it before printing.");
+                    for (int i = 0; i < 4; ++i)
+                        dialog.heads[i] = {from_u8(state.types[i]), from_u8(state.colors[i]), state.diameters[i], state.loaded[i]};
+                }
+            }
+            if (!plusU1Preprint(this, dialog)) return;
+        }
+        // Discovery may have selected an API port. Compare the two original connection
+        // snapshots, then enqueue the same verified host the user just reviewed.
+        DynamicPrintConfig latest;
+        wxString label;
+        if (!dialog.live || !dialog.blocked.empty() || !same_plate() || !PlusU1Target::resolve(latest, label) ||
+            latest.opt_string("print_host") != target.opt_string("print_host") ||
+            latest.opt_string("printhost_apikey") != target.opt_string("printhost_apikey") ||
+            latest.opt_string("printhost_cafile") != target.opt_string("printhost_cafile") ||
+            latest.opt_bool("printhost_ssl_ignore_revoke") != target.opt_bool("printhost_ssl_ignore_revoke")) {
+            show_error(this, _L("The printer or plate changed. Please check the U1 setup again."), false);
             return;
         }
         for (const auto &f : dialog.filaments) {
@@ -21806,8 +21886,27 @@ void Plater::send_gcode_legacy(int plate_idx, Export3mfProgressFn proFn)
         host->level=dialog.level;
         host->flow=dialog.flow;
         host->timelapse=dialog.timelapse;
+        if (dialog.switchToDevice) {
+            // The user can change printers while the upload runs in the queue.
+            host->after_upload = [printer_name,address=target.opt_string("print_host")] {
+                wxGetApp().CallAfter([printer_name,address] {
+                    auto &app=wxGetApp();
+                    if (app.is_closing() || !app.mainframe || !app.preset_bundle) return;
+                    DynamicPrintConfig current;
+                    wxString label;
+                    if (PlusU1Target::resolve(current,label) &&
+                        app.preset_bundle->printers.get_edited_preset().name==printer_name &&
+                        current.opt_string("print_host")==address) {
+                        app.mainframe->load_printer_url();
+                        app.mainframe->select_tab(TAB_ID_MONITOR);
+                    }
+                });
+            };
+        }
         upload_job.printhost=std::move(host);
-        upload_job.switch_to_device_tab=false; // Keep the U1 workflow in Preview, without opening Mainsail.
+        app_config->set_bool(switch_key, dialog.switchToDevice);
+        PlusU1Target::setMainsail(dialog.mainsail);
+        upload_job.switch_to_device_tab=false; // U1 checks the active destination on the UI thread above.
         upload_job.upload_data.upload_path=filename;
         upload_job.upload_data.post_action=PrintHostPostUploadAction::StartPrint;
         upload_job.upload_data.extended_info.emplace(PlusU1::job_marker,"prepared");

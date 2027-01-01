@@ -5,7 +5,7 @@ $monitor = Join-Path $dir 'resources/orca_plus/monitor'
 $compiler = "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe"
 & $compiler /nologo /target:winexe /platform:x64 /main:OrcaMultiPrinterTabs.PlusMonitor /out:"$monitor/PlusMonitor.exe" /r:System.Windows.Forms.dll /r:System.Core.dll /r:System.Drawing.dll /r:System.Web.Extensions.dll /r:System.Security.dll /r:System.Net.Http.dll (Get-ChildItem 'resources/orca_plus/monitor/*.cs').FullName
 if ($LASTEXITCODE) { throw 'Monitor compilation failed' }
-& $compiler /nologo /target:winexe /platform:x64 /out:"$dir\OrcaPlusUpdate.exe" /r:System.Windows.Forms.dll /r:System.Core.dll /r:System.Drawing.dll /r:System.Web.Extensions.dll /r:System.Security.dll /r:System.Net.Http.dll /r:System.IO.Compression.dll /r:System.IO.Compression.FileSystem.dll .\scripts\OrcaPlusUpdate.cs
+& $compiler /nologo /target:winexe /platform:x64 /out:"$dir\OrcaPlusUpdate.exe" /r:System.Windows.Forms.dll /r:System.Core.dll /r:System.Drawing.dll /r:System.Web.Extensions.dll /r:System.Security.dll /r:System.Net.Http.dll /r:System.IO.Compression.dll /r:System.IO.Compression.FileSystem.dll .\scripts\OrcaPlusUpdate.cs .\scripts\OrcaPlusUpdateDialog.cs
 if ($LASTEXITCODE) { throw 'PLUS updater compilation failed' }
 Set-Content "$dir/resources/orca_plus/release.txt" $env:GITHUB_RUN_ID -Encoding ascii
 Copy-Item "$dir/orca-slicer.exe" "$dir/Orca-PLUS.exe"

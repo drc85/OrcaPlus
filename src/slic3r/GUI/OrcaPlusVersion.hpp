@@ -1,7 +1,7 @@
 #pragma once
 #include <string>
 namespace Slic3r::GUI {
-inline constexpr char plusVersionLabel[] = "Orca+ 1.0.3 BETA";
+inline constexpr char plusVersionLabel[] = "Orca+ 1.0.4 BETA";
 inline std::string plusBaseVersion(){
     std::string d=__DATE__;
     auto m=std::string("JanFebMarAprMayJunJulAugSepOctNovDec").find(d.substr(0,3))/3+1;

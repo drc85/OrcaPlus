@@ -2,6 +2,7 @@
 #define slic3r_PhysicalPrinterDialog_hpp_
 
 #include "libslic3r/PrintConfig.hpp"
+#include <memory>
 #include <string>
 #include <vector>
 
@@ -29,6 +30,9 @@ namespace GUI {
 class ConfigOptionsGroup;
 class PhysicalPrinterDialog : public DPIDialog
 {
+    // Keep an unsaved U1 host out of the running Device monitor.
+    std::unique_ptr<DynamicPrintConfig> m_u1_draft;
+    std::string m_u1_source;
     DynamicPrintConfig* m_config            { nullptr };
     ConfigOptionsGroup* m_optgroup          { nullptr };
 

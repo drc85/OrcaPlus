@@ -281,7 +281,7 @@ private:
     void OnPaint(wxPaintEvent&)
     {
         wxPaintDC dc(this);
-        // Transparent — draw nothing
+        // Transparent â€” draw nothing
     }
 
     GdkWindowEdge get_gdk_edge(const wxPoint& pos) const
@@ -1333,7 +1333,7 @@ void MainFrame::update_layout()
     case ESettingsLayout::Old:
     {
         m_plater->Reparent(m_tabpanel);
-        // Right after Home — or first, when there is no Home tab (PositionAfter() would
+        // Right after Home â€” or first, when there is no Home tab (PositionAfter() would
         // append instead, and by now the other built-in tabs are already in place).
         const int home_idx = m_tabpanel->FindPageByName(TAB_ID_HOME);
         size_t prepare_pos = (home_idx == wxNOT_FOUND) ? 0 : static_cast<size_t>(home_idx) + 1;
@@ -1457,7 +1457,7 @@ void MainFrame::shutdown()
         design->shutdown();
 #endif
 #ifdef __WXGTK__
-    // Edge panels are child windows — wxWidgets destroys them automatically.
+    // Edge panels are child windows â€” wxWidgets destroys them automatically.
     m_edge_bottom = nullptr;
     m_edge_left   = nullptr;
     m_edge_right  = nullptr;
@@ -1678,7 +1678,7 @@ void MainFrame::init_tabpanel() {
             //monitor
         }
 #ifdef SLIC3R_CAD
-        // Any page that is not Design takes the Design status line down with it — see
+        // Any page that is not Design takes the Design status line down with it â€” see
         // DesignPanel::on_tab_hidden for why the popup does not follow the page on its own.
         if (DesignPanel* design = DesignPanel::if_built(); design != nullptr && panel != m_design_page)
             design->on_tab_hidden();
@@ -1864,7 +1864,7 @@ void MainFrame::show_device(bool should_use_native) {
                                    _L("Multi-device"), "tab_multi_active");
         }
         m_calibration_page->Show(false);
-        // Last of the built-in tabs, but plugin tabs already sit past it — anchor rather than
+        // Last of the built-in tabs, but plugin tabs already sit past it â€” anchor rather than
         // append, so its position doesn't depend on the relayout() below running afterwards.
         m_tabpanel->InsertPage(m_tabpanel->PositionAfter({TAB_ID_PROJECT}), TAB_ID_CALIBRATION, m_calibration_page,
                                _L("Calibration"), "tab_calibration_active");
@@ -2245,7 +2245,13 @@ bool MainFrame::can_send_gcode() const
 {
     if (m_plater && !m_plater->model().objects.empty())
     {
-        auto cfg = wxGetApp().preset_bundle->printers.get_edited_preset().config;
+        const auto &cfg = wxGetApp().preset_bundle->printers.get_edited_preset().config;
+        const auto *model = cfg.option<ConfigOptionString>("printer_model");
+        if (model && model->value == "Snapmaker U1" && !wxGetApp().app_config->get_bool("use_printer_agents")) {
+            // The U1 preflight can select a device even when the system preset has no host.
+            const auto *plate = m_plater->get_partplate_list().get_curr_plate();
+            return plate && plate->is_slice_result_ready_for_print();
+        }
 
         const auto *print_host_opt = cfg.option<ConfigOptionString>("print_host");
         if (! print_host_opt) return false;
@@ -3112,7 +3118,7 @@ bool MainFrame::editor_clipboard(char command)
 
 // While a code editor has the focus, a shortcut menu item whose key the editor takes is disabled, so the key reaches the
 // editor: a chord the page reported its editor binds, or a key with no modifier other than Shift. Save, the Edit items the
-// editor takes over and File › Run Script stay. The chords are compared, so this follows a rebinding.
+// editor takes over and File â€º Run Script stay. The chords are compared, so this follows a rebinding.
 void MainFrame::bind_code_editor_menu_rule()
 {
     static const std::set<Shortcut> kept{Shortcut::SaveProject, Shortcut::SaveProjectAs, Shortcut::Undo,  Shortcut::Redo,
@@ -3898,7 +3904,7 @@ void MainFrame::init_menubar_as_editor()
         // G-code preview playback. Today this is the symbolic footprint box; if a future
         // change adds true toolhead model support (cf. printer bed models) this same toggle
         // governs that. Only relevant on Preview, and only meaningful when the active
-        // printer is IDEX/IQEX — gated to keep the menu uncluttered for everyone else.
+        // printer is IDEX/IQEX â€” gated to keep the menu uncluttered for everyone else.
         append_menu_check_item(viewMenu, wxID_ANY, _L("Show IDEX/IQEX Toolhead"),
             _L("Show the IDEX/IQEX toolhead representation around each active nozzle in the G-code preview."),
             [this](wxCommandEvent&) {
@@ -5031,6 +5037,12 @@ void MainFrame::refresh_printer_url()
         return;
 
     auto     cfg = preset_bundle.printers.get_edited_preset().config;
+    if (cfg.opt_string("printer_model") == "Snapmaker U1") {
+        // The U1 view resolves its own session selection, including an unbound
+        // system preset. Never inherit another printer agent's URL or key.
+        set_printer_url(wxString(), wxString());
+        return;
+    }
     if (cfg.opt_string("print_host").empty()) {
         if (auto *device_manager = wxGetApp().getDeviceManager()) {
             const std::string agent_id = device_manager->get_current_printer_agent_id();

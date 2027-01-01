@@ -3,6 +3,7 @@
 #include "wx/artprov.h"
 #include "wx/aui/framemanager.h"
 #include "wx/display.h"
+#include <wx/bmpbndl.h>
 #include <wx/gdicmn.h>
 #include <wx/event.h>
 #include <wx/dcbuffer.h>
@@ -54,6 +55,7 @@ enum CUSTOM_ID
     ID_TITLE,
     ID_MODEL_STORE,
     ID_CALIB,
+    ID_REPORT_BUG,
     ID_TOOL_BAR = 3200,
     ID_AMS_NOTEBOOK,
 };
@@ -127,8 +129,13 @@ bool showPlusObjectMenu(wxWindow& host,wxMenu& menu,const wxPoint& pos)
 class BBLTopbarArt : public wxAuiDefaultToolBarArt
 {
 public:
-    wxSize GetToolSize(wxReadOnlyDC&,wxWindow* wnd,const wxAuiToolBarItem&) override {
-        return wnd->FromDIP(wxSize(40,40));
+    wxSize GetToolSize(wxReadOnlyDC& dc, wxWindow* wnd, const wxAuiToolBarItem& item) override {
+        wxSize size = wnd->FromDIP(wxSize(40, 40));
+        if (item.GetId() == ID_REPORT_BUG) {
+            dc.SetFont(m_font.Bold());
+            size.x = dc.GetTextExtent(item.GetLabel()).x + wnd->FromDIP(24);
+        }
+        return size;
     }
     virtual void DrawBackground(wxDC& dc, wxWindow* wnd, const wxRect& rect) wxOVERRIDE;
     virtual void DrawButton(wxDC& dc, wxWindow* wnd, const wxAuiToolBarItem& item, const wxRect& rect) wxOVERRIDE;
@@ -214,6 +221,14 @@ void BBLTopbarArt::DrawButton(wxDC& dc, wxWindow* wnd, const wxAuiToolBarItem& i
             dc.GradientFillLinear(wxRect(0,link.y+y,link.width-inset,1),wxColour("#FFAB75"),wxColour("#FF8A8D"),wxEAST);
         }
     }else dc.DrawRoundedRectangle(rect,wnd->FromDIP(5));
+#ifdef __WXMSW__
+    if (id == ID_REPORT_BUG) {
+        dc.SetFont(m_font.Bold());
+        dc.SetTextForeground(hot ? PlusTheme::color(22) : *wxWHITE);
+        dc.DrawLabel(item.GetLabel(), rect, wxALIGN_CENTER);
+        return;
+    }
+#endif
     if(id==wxID_CLOSE_FRAME || id==wxID_MAXIMIZE_FRAME || id==wxID_ICONIZE_FRAME){
         int x=rect.x+rect.width/2,y=rect.y+rect.height/2,d=wnd->FromDIP(6);
         if(auto gc=std::unique_ptr<wxGraphicsContext>(wxGraphicsContext::CreateFromUnknownDC(dc))){
@@ -368,6 +383,16 @@ void BBLTopbar::Init(wxFrame* parent)
     //this->AddSeparator();
     //this->AddSpacer(FromDIP(5));
 
+#ifdef __WXMSW__
+    // Keep this outside the flexible tab strip, alongside the window buttons.
+    if (wxGetApp().is_editor()) {
+        AddTool(ID_REPORT_BUG, _L("Report Bug"), wxBitmapBundle(), _L("Troubleshoot Center"));
+        AddSpacer(FromDIP(5));
+        Bind(wxEVT_AUITOOLBAR_TOOL_DROPDOWN, [this](wxAuiToolBarEvent&) {
+            CallAfter([] { wxGetApp().troubleshoot(); });
+        }, ID_REPORT_BUG);
+    }
+#endif
     if(!window_btns_on_left){
     wxBitmap iconize_bitmap = create_scaled_bitmap("topbar_min", nullptr, TOPBAR_ICON_SIZE);
     wxAuiToolBarItem* iconize_btn = this->AddTool(wxID_ICONIZE_FRAME, "", iconize_bitmap);

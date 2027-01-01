@@ -63,8 +63,8 @@ public:
                 auto old=::SelectObject(dc,image);
                 auto* pixels=static_cast<DWORD*>(buffer);
                 const bool hint=!win || dynamic_cast<wxPopupWindow*>(win)!=nullptr;
-                const wxColour halo=splash?PlusTheme::color(PlusTheme::SplashGlow):wxNullColour;
-                const wxColour endHalo=splash?PlusSplashGlow::right():wxNullColour;
+                const wxColour halo=splash?PlusSplashGlow::outerLeft():wxNullColour;
+                const wxColour endHalo=splash?PlusSplashGlow::outerRight():wxNullColour;
                 const int glowRadius=d(38),shadowRadius=d(12),drop=d(4);
                 for(int y=0;y<h;y++) for(int x=0;x<w;x++) {
                     int radius=diameter/2,b=edge+radius;

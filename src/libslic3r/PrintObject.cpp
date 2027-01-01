@@ -8,6 +8,7 @@
 #include "Polygon.hpp"
 #include "Polyline.hpp"
 #include "Print.hpp"
+#include "PlusBreakawayEngine.hpp"
 #include "PlusSurface.hpp"
 #include "PlusSurfaceScope.hpp"
 #include "MultiMaterialSegmentation.hpp"
@@ -940,6 +941,7 @@ void PrintObject::prepare_infill()
     } // for each layer
 #endif /* SLIC3R_DEBUG_SLICE_PROCESSING */
 
+    Breakaway::close_skins(*this);
     this->set_done(posPrepareInfill);
 }
 
@@ -966,6 +968,7 @@ void PrintObject::infill()
         /*  we could free memory now, but this would make this step not idempotent
         ### $_->fill_surfaces->clear for map @{$_->regions}, @{$object->layers};
         */
+        Breakaway::extrude(*this, [this] { m_print->throw_if_canceled(); });
         this->set_done(posInfill);
     }
 }

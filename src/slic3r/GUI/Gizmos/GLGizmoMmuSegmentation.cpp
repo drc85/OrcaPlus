@@ -2,7 +2,7 @@
 #include "../PlusToolFooter.hpp"
 #include "../PlusStamp.hpp"
 #include "../PlusStampModes.hpp"
-namespace Slic3r::GUI::PlusStamp { void brushSlots(const void*); }
+namespace Slic3r::GUI::PlusStamp { void brushSlots(const void*); void beginScroll(); }
 #include "GLGizmoMmuSegmentation.hpp"
 
 #include "slic3r/GUI/GLCanvas3D.hpp"
@@ -56,6 +56,7 @@ namespace Slic3r::GUI::PlusStamp { void brushSlots(const void*); }
 #include "../PlusToolSlider.hpp"
 
 #include "../PlusColorBrushRow.hpp"
+#include "PlusPaintRepair.hpp"
 namespace Slic3r::GUI {
 
 static inline void show_notification_extruders_limit_exceeded()
@@ -330,6 +331,119 @@ static void render_extruders_combo(const std::string& label,
     selection_idx = selection_out;
 }
 
+namespace PlusRepair {
+// Work on a private selector. Apply the result once, so a group of checked
+// repairs is one undo step and the original stays intact until Apply.
+class PaintCopy final : public TriangleSelector {
+public:
+    using TriangleSelector::TriangleSelector;
+    bool run(const Options &options, int selected, int base, const std::vector<RGB> &palette,
+             const Transform3d &world)
+    {
+        const auto adjacent = precompute_all_neighbors();
+        const auto linear = world.linear().cast<float>().eval();
+        std::vector<int> index(m_triangles.size(), -1), leaves;
+        for (int i = 0; i < int(m_triangles.size()); ++i) {
+            if (!m_triangles[i].valid() || m_triangles[i].is_split()) continue;
+            index[i] = int(leaves.size());
+            leaves.push_back(i);
+        }
+        Surface surface(leaves.size());
+        std::vector<Vec3f> centers(leaves.size()), normals(leaves.size());
+        auto point = [&](int id) -> Vec3f { return linear * m_vertices[id].v; };
+        for (size_t i = 0; i < leaves.size(); ++i) {
+            const auto &tr = m_triangles[leaves[i]];
+            const auto &v = tr.verts_idxs;
+            const Vec3f a = point(v[0]), b = point(v[1]), c = point(v[2]);
+            Vec3f n = (b-a).cross(c-a);
+            const float length = n.norm();
+            centers[i] = (a+b+c) / 3.f;
+            normals[i] = n / std::max(1e-12f, length);
+            surface.faces[i] = {.5f * length, int(tr.get_state()), false};
+        }
+        surface.edges.reserve(3 * leaves.size());
+        std::vector<int> touch;
+        for (size_t i = 0; i < leaves.size(); ++i) {
+            const int id = leaves[i];
+            const auto &v = m_triangles[id].verts_idxs;
+            surface.first[i] = surface.edges.size();
+            for (int e = 0; e < 3; ++e) {
+                const int a = v[e], b = v[(e+1)%3];
+                touch.clear();
+                const int next = adjacent.first[id][e];
+                if (next >= 0 && !m_triangles[next].is_split()) touch.push_back(next);
+                else append_touching_subtriangles(next, b, a, touch);
+                const int coarse = adjacent.second[id][e];
+                if (touch.empty() && coarse >= 0 && !m_triangles[coarse].is_split()) touch.push_back(coarse);
+                if (touch.empty()) surface.faces[i].open = true;
+
+                const Vec3f p = point(a), q = point(b);
+                const float length = (q-p).norm();
+                if (length < 1e-8f) continue;
+                const Vec3f axis = (q-p)/length;
+                const float inset = (centers[i]-p).cross(axis).norm();
+                for (int neighbor : touch) {
+                    const int j = index[neighbor];
+                    if (j < 0 || j == int(i)) continue;
+                    float shared = length;
+                    if (touch.size() > 1) {
+                        // A subdivided neighbour touches only part of this edge.
+                        float lo = length, hi = 0.f;
+                        const auto &other = m_triangles[neighbor].verts_idxs;
+                        for (int k = 0; k < 3; ++k) {
+                            const Vec3f d = point(other[k])-p;
+                            if (d.cross(axis).squaredNorm() > 1e-8f * std::max(1.f,length*length)) continue;
+                            lo = std::min(lo, d.dot(axis));
+                            hi = std::max(hi, d.dot(axis));
+                        }
+                        shared = hi > lo ? hi-lo : length / float(touch.size());
+                    }
+                    surface.edges.push_back({j, shared, normals[i].dot(normals[j]),
+                                             (centers[i]-centers[j]).norm(), inset});
+                }
+            }
+        }
+        surface.first.back() = surface.edges.size();
+        surface.repair(options, selected, base, palette);
+        bool changed = false;
+        for (size_t i = 0; i < leaves.size(); ++i) {
+            auto &tr = m_triangles[leaves[i]];
+            const auto state = EnforcerBlockerType(surface.faces[i].color);
+            if (state != tr.get_state()) { tr.set_state(state); changed = true; }
+        }
+        return changed;
+    }
+};
+
+static Options options;
+static void panel()
+{
+    auto option = [](const char *name, bool &value, const char *help) {
+        ImGui::Checkbox(name, &value);
+        if (ImGui::IsItemHovered()) ImGui::SetTooltip("%s", help);
+        return value;
+    };
+    auto &o = options;
+    if (option("Smooth Border", o.smooth, "Reduce jagged colour boundaries. Protect edges above the chosen angle."))
+        plusToolSlider("Passes", &o.passes, 1, 6);
+    if (option("Edit Border", o.edit, "Move the selected filament's edges. Positive grows, negative shrinks.\nThe smallest movement depends on paint resolution."))
+        plusToolSlider("Offset", &o.move, -2.f, 2.f, "%.2f mm");
+    if (o.smooth || o.edit)
+        plusToolSlider("Protect edges", &o.protect, 1.f, 90.f, "%.0f deg");
+    if (option("Remove Islands", o.islands, "Replace small painted islands with the larger neighbour sharing the longest edge."))
+        plusToolSlider("Island area", &o.islandArea, .01f, 20.f, "%.2f mm²");
+    if (option("Fill Enclosed Gaps", o.gaps, "Fill small unpainted areas enclosed by a single colour. Open edges are preserved."))
+        plusToolSlider("Gap area", &o.gapArea, .01f, 20.f, "%.2f mm²");
+    if (option("Merge Colors", o.merge, "Reassign similar painted colours to the selected filament.\nTolerance is the RGB distance as a percentage of the maximum."))
+        plusToolSlider("Tolerance", &o.colorDistance, 0.f, 30.f, "%.1f%%");
+    if (option("Snap to Geometry", o.snap, "Extend paint up to nearby physical creases without crossing them."))
+    {
+        plusToolSlider("Min. angle", &o.angle, 5.f, 120.f, "%.0f deg");
+        plusToolSlider("Snap distance", &o.reach, .05f, 3.f, "%.2f mm");
+    }
+}
+} // namespace PlusRepair
+
 static bool repairBorders=false;
 void GLGizmoMmuSegmentation::render_tooltip_button(float x, float y)
 {
@@ -350,7 +464,10 @@ void GLGizmoMmuSegmentation::render_tooltip_button(float x, float y)
     auto tips=get_shortcuts();
     if(m_tool_type==ToolType::BUCKET_FILL && m_fill_mode==FillMode::ByColor)
         tips={{"Click","Select color"},{"Shift + click","Toggle additional colors"},{"Invert","Swap selected and unselected areas"}};
-    if(repairBorders)tips.emplace_back("Clean up borders","Smooth paint across shallow edges");
+    if (repairBorders) tips = {{"Apply repairs", "Run checked operations in one undo step"},
+                               {"Edit Border", "Grow or shrink the selected filament"},
+                               {"Merge Colors", "Use the selected filament as the target"},
+                               {"Snap to Geometry", "Align paint to nearby creases"}};
     GLGizmoUtils::render_tooltip_button(m_imgui, m_parent, tips, x, y);
 }
 
@@ -475,24 +592,24 @@ void GLGizmoMmuSegmentation::on_render_input_window(float x, float y, float bott
 
     const float max_tooltip_width = ImGui::GetFontSize() * 20.0f;
 
-    static int passes=1;
-    static float crease=28.f;
     std::vector<std::string> operations={"Paint","Repair borders"};
     int operation=repairBorders ? 1 : 0;
     m_imgui->push_multi_switch_style(m_parent.get_gizmos_manager().get_layout_scale());
-    if(m_imgui->multi_switch("##paintOperation",operations,operation)) repairBorders=operation==1;
-    m_imgui->pop_multi_switch_style();
-    if(repairBorders){
-            plusToolSlider("Passes",&passes,1,4);
-            plusToolSlider("Protect edges",&crease,1.f,85.f,"%.0f deg");
-            ImGui::TextDisabled("Smooth isolated paint along flat surfaces.");
-            if(ImGui::Button("Clean up borders")){
-                Plater::TakeSnapshot snapshot(wxGetApp().plater(),"Clean up borders",UndoRedo::SnapshotType::GizmoAction);
-                for(auto& ts:m_triangle_selectors)ts->clean_color_edges(passes,crease);
-                update_model_object();m_parent.set_as_dirty();
+    if(m_imgui->multi_switch("##paintOperation",operations,operation)) {
+        repairBorders=operation==1;
+        if (repairBorders) {
+            PlusStamp::off(this);
+            m_current_tool = ImGui::CircleButtonIcon;
+            m_cursor_type = TriangleSelector::CursorType::CIRCLE;
+            m_tool_type = ToolType::BRUSH;
+            tool_changed(old_tool, m_current_tool);
+            for (auto &selector : m_triangle_selectors) {
+                selector->seed_fill_unselect_all_triangles();
+                selector->request_update_render_data();
             }
         }
-
+    }
+    m_imgui->pop_multi_switch_style();
     ImGui::Separator();
     m_imgui->text(m_desc.at("filaments"));
 
@@ -517,160 +634,213 @@ void GLGizmoMmuSegmentation::on_render_input_window(float x, float y, float bott
 
         if (extruder_idx < int(GLGizmoMmuSegmentation::EXTRUDERS_LIMIT) && ImGui::IsItemHovered()) m_imgui->tooltip(wxString::Format(_L("Shortcut Key %d"), extruder_idx + 1), max_tooltip_width);
     }
-    // ORCA: Remap filaments section (Border only, Title in border). 
-    // Styled as a panel for visual grouping.
-    if (ImGui::TreeNodeEx(m_desc.at("perform_remap").c_str(), ImGuiTreeNodeFlags_SpanAvailWidth | ImGuiTreeNodeFlags_FramePadding)){
-        render_filament_remap_ui(window_width, max_tooltip_width, scale);
-
-        bool has_mapping = false;
-        for (size_t i = 0; i < m_extruder_remap.size(); ++i){
-            if(m_extruder_remap[i] != i){
-                has_mapping = true;
-                break;
+    if (repairBorders) {
+        ImGui::Dummy(ImVec2(std::max(window_width, ImGui::GetFontSize()*20.f), 1.f));
+        PlusStamp::beginScroll();
+        PlusRepair::panel();
+        PlusStamp::endScroll();
+        m_imgui->disabled_begin(!PlusRepair::options.enabled() || m_triangle_selectors.empty());
+        GLGizmoUtils::push_orca_button_style();
+        if (ImGui::Button("Apply repairs", ImVec2(-1.f, 0.f))) {
+            wxBusyCursor wait;
+            auto *model = m_c->selection_info()->model_object();
+            const int instance = m_parent.get_selection().get_instance_idx();
+            std::vector<PlusRepair::RGB> palette;
+            for (const auto &color : m_extruders_colors)
+                palette.push_back({color.r(), color.g(), color.b()});
+            std::vector<std::pair<size_t, TriangleSelector::TriangleSplittingData>> edits;
+            const int selected = int(m_selected_extruder_idx) + 1;
+            if (model && instance >= 0 && instance < int(model->instances.size()) &&
+                selected <= int(EXTRUDERS_LIMIT) && selected <= int(palette.size())) {
+                size_t index = 0;
+                for (auto *part : model->volumes) {
+                    if (!part->is_model_part()) continue;
+                    if (index >= m_triangle_selectors.size()) { edits.clear(); break; }
+                    const size_t slot = index++;
+                    const auto &source = m_triangle_selectors[slot];
+                    if (!source || &source->stamp_mesh() != &part->mesh()) { edits.clear(); break; }
+                    const auto input = source->serialize();
+                    if (input.triangles_to_split.empty()) continue;
+                    PlusRepair::PaintCopy copy(part->mesh());
+                    copy.deserialize(input, false);
+                    const auto world = model->instances[instance]->get_transformation().get_matrix() * part->get_matrix();
+                    if (copy.run(PlusRepair::options, selected, std::max(1, part->extruder_id()), palette, world))
+                        edits.emplace_back(slot, copy.serialize());
+                }
+            }
+            if (!edits.empty()) {
+                Plater::TakeSnapshot snapshot(wxGetApp().plater(), "Repair paint borders", UndoRedo::SnapshotType::GizmoAction);
+                for (const auto &edit : edits) {
+                    auto &selector = m_triangle_selectors[edit.first];
+                    selector->deserialize(edit.second, true);
+                    selector->request_update_render_data(true);
+                }
+                update_model_object();
+                m_parent.set_as_dirty();
+            } else {
+                wxGetApp().plater()->get_notification_manager()->push_notification(
+                    _u8L("No paint matched the current repair settings."));
             }
         }
+        GLGizmoUtils::pop_orca_button_style();
+        m_imgui->disabled_end();
+    } else {
+        // ORCA: Remap filaments section (Border only, Title in border).
+        // Styled as a panel for visual grouping.
+        if (ImGui::TreeNodeEx(m_desc.at("perform_remap").c_str(), ImGuiTreeNodeFlags_SpanAvailWidth | ImGuiTreeNodeFlags_FramePadding)){
+            render_filament_remap_ui(window_width, max_tooltip_width, scale);
 
-        ImGui::Dummy(ImVec2(0,0));
+            bool has_mapping = false;
+            for (size_t i = 0; i < m_extruder_remap.size(); ++i){
+                if(m_extruder_remap[i] != i){
+                    has_mapping = true;
+                    break;
+                }
+            }
 
-        // ORCA: Add Remap and Cancel buttons (outside the panel)
-        m_imgui->disabled_begin(!has_mapping); // disable when no mapping
-        if (m_imgui->button(m_desc.at("remap"))) {
-            this->remap_filament_assignments();
-            // Reset mapping to identity after apply
-            for (size_t i = 0; i < m_extruder_remap.size(); ++i) m_extruder_remap[i] = i;
-        }
-        m_imgui->disabled_end(/*m_is_unknown_font*/);
+            ImGui::Dummy(ImVec2(0,0));
 
-        if (has_mapping){  // show only when it has mapping
-            ImGui::SameLine();
-            if (m_imgui->button(m_desc.at("remap_reset"))) {
-                // Reset mapping to identity
+            // ORCA: Add Remap and Cancel buttons (outside the panel)
+            m_imgui->disabled_begin(!has_mapping); // disable when no mapping
+            if (m_imgui->button(m_desc.at("remap"))) {
+                this->remap_filament_assignments();
+                // Reset mapping to identity after apply
                 for (size_t i = 0; i < m_extruder_remap.size(); ++i) m_extruder_remap[i] = i;
             }
+            m_imgui->disabled_end(/*m_is_unknown_font*/);
+
+            if (has_mapping){  // show only when it has mapping
+                ImGui::SameLine();
+                if (m_imgui->button(m_desc.at("remap_reset"))) {
+                    // Reset mapping to identity
+                    for (size_t i = 0; i < m_extruder_remap.size(); ++i) m_extruder_remap[i] = i;
+                }
+            }
+
+            //ImGui::Dummy(ImVec2(0.0f, 3.f * scale));
+            ImGui::TreePop();
         }
+        ImGui::PopStyleVar(2); // IndentSpacing ItemSpacing
 
-        //ImGui::Dummy(ImVec2(0.0f, 3.f * scale));
-        ImGui::TreePop();
-    }
-    ImGui::PopStyleVar(2); // IndentSpacing ItemSpacing
+        ImGui::Dummy(ImVec2(0.0f, ImGui::GetFontSize() * 0.1));
 
-    ImGui::Dummy(ImVec2(0.0f, ImGui::GetFontSize() * 0.1));
+        m_imgui->text(m_desc.at("tool_type"));
 
-    m_imgui->text(m_desc.at("tool_type"));
-
-    if(auto selected=plusColorBrushRow(m_imgui,m_is_dark_mode,m_current_tool,PlusStamp::active(this),scale,max_tooltip_width)){
-        PlusStamp::off(this);
-        if(m_current_tool!=selected){
-            m_current_tool=selected;
-            for(auto& selector:m_triangle_selectors){
-                selector->seed_fill_unselect_all_triangles();
-                selector->request_update_render_data();
+        if(auto selected=plusColorBrushRow(m_imgui,m_is_dark_mode,m_current_tool,PlusStamp::active(this),scale,max_tooltip_width)){
+            PlusStamp::off(this);
+            if(m_current_tool!=selected){
+                m_current_tool=selected;
+                for(auto& selector:m_triangle_selectors){
+                    selector->seed_fill_unselect_all_triangles();
+                    selector->request_update_render_data();
+                }
             }
         }
-    }
-    if(m_current_tool!=ImGui::CircleButtonIcon)PlusStamp::off(this);
-    PlusStamp::colorOwner=this;
-    if(PlusStamp::button(this,true))m_current_tool=ImGui::CircleButtonIcon;
-    ImGui::Dummy(ImVec2(0.0f, ImGui::GetFontSize() * 0.1));
+        if(m_current_tool!=ImGui::CircleButtonIcon)PlusStamp::off(this);
+        PlusStamp::colorOwner=this;
+        if(PlusStamp::button(this,true))m_current_tool=ImGui::CircleButtonIcon;
+        ImGui::Dummy(ImVec2(0.0f, ImGui::GetFontSize() * 0.1));
 
-    if (m_current_tool != old_tool)
-        this->tool_changed(old_tool, m_current_tool);
+        if (m_current_tool != old_tool)
+            this->tool_changed(old_tool, m_current_tool);
 
-    if (m_current_tool == ImGui::CircleButtonIcon || m_current_tool == ImGui::SphereButtonIcon) {
-        if (m_current_tool == ImGui::CircleButtonIcon)
-            m_cursor_type = TriangleSelector::CursorType::CIRCLE;
-        else
-             m_cursor_type = TriangleSelector::CursorType::SPHERE;
-        m_tool_type = ToolType::BRUSH;
+        if (m_current_tool == ImGui::CircleButtonIcon || m_current_tool == ImGui::SphereButtonIcon) {
+            if (m_current_tool == ImGui::CircleButtonIcon)
+                m_cursor_type = TriangleSelector::CursorType::CIRCLE;
+            else
+                 m_cursor_type = TriangleSelector::CursorType::SPHERE;
+            m_tool_type = ToolType::BRUSH;
 
-        if(!PlusStamp::active(this))render_ortho_switch(scale);
-        ImGui::AlignTextToFramePadding();
-        m_imgui->text(PlusStamp::active(this)?_L("Stamp size"):m_desc.at("cursor_size"));
-        ImGui::SameLine(sliders_left_width);
-        ImGui::PushItemWidth(sliders_width);
-            if(!PlusStamp::active(this))m_cursor_radius=std::min(m_cursor_radius,CursorRadiusMax);
-        m_imgui->bbl_slider_float_style("##cursor_radius", &m_cursor_radius, CursorRadiusMin, PlusStamp::active(this)?50.f:CursorRadiusMax, "%.2f", 1.0f, true);
-        ImGui::SameLine(drag_left_width + sliders_left_width);
-        ImGui::PushItemWidth(1.5 * slider_icon_width);
-        ImGui::BBLDragFloat("##cursor_radius_input", &m_cursor_radius, 0.05f, 0.0f, 0.0f, "%.2f");
-        if(PlusStamp::active(this))PlusStamp::panel(this,false,false);
-
-    } 
-    else if (m_current_tool == ImGui::TriangleButtonIcon) {
-        m_cursor_type = TriangleSelector::CursorType::POINTER;
-        m_tool_type   = ToolType::BRUSH;
-
-    } 
-    else if (m_current_tool == ImGui::FillButtonIcon) {
-        m_cursor_type = TriangleSelector::CursorType::POINTER;
-        m_tool_type = ToolType::BUCKET_FILL;
-
-        render_fill_mode_switch(scale, true);
-        if (m_fill_mode == FillMode::Smart) {
+            if(!PlusStamp::active(this))render_ortho_switch(scale);
             ImGui::AlignTextToFramePadding();
-            m_imgui->text(m_desc["smart_fill_angle"]);
-            std::string format_str = std::string("%.f") + I18N::translate_utf8("°", "Face angle threshold,"
-                                                                                    "placed after the number with no whitespace in between.");
+            m_imgui->text(PlusStamp::active(this)?_L("Stamp size"):m_desc.at("cursor_size"));
             ImGui::SameLine(sliders_left_width);
             ImGui::PushItemWidth(sliders_width);
-            if (m_imgui->bbl_slider_float_style("##smart_fill_angle", &m_smart_fill_angle, SmartFillAngleMin, SmartFillAngleMax, format_str.data(), 1.0f, true))
-                for (auto &triangle_selector : m_triangle_selectors) {
-                    triangle_selector->seed_fill_unselect_all_triangles();
-                    triangle_selector->request_update_render_data();
-                }
+                if(!PlusStamp::active(this))m_cursor_radius=std::min(m_cursor_radius,CursorRadiusMax);
+            m_imgui->bbl_slider_float_style("##cursor_radius", &m_cursor_radius, CursorRadiusMin, PlusStamp::active(this)?50.f:CursorRadiusMax, "%.2f", 1.0f, true);
             ImGui::SameLine(drag_left_width + sliders_left_width);
             ImGui::PushItemWidth(1.5 * slider_icon_width);
-            ImGui::BBLDragFloat("##smart_fill_angle_input", &m_smart_fill_angle, 0.05f, 0.0f, 0.0f, "%.2f");
-        } else if (m_fill_mode == FillMode::Planar) {
-            render_planar_fill_options(m_desc["planar_fill_offset"], sliders_left_width, drag_left_width, sliders_width, slider_icon_width);
+            ImGui::BBLDragFloat("##cursor_radius_input", &m_cursor_radius, 0.05f, 0.0f, 0.0f, "%.2f");
+            if(PlusStamp::active(this))PlusStamp::panel(this,false,false);
+
         }
-    } 
-    else if (m_current_tool == ImGui::HeightRangeIcon) {
-        m_tool_type   = ToolType::BRUSH;
-        m_cursor_type = TriangleSelector::CursorType::HEIGHT_RANGE;
-        ImGui::AlignTextToFramePadding();
-        m_imgui->text(m_desc["height_range"] + ":");
-        ImGui::SameLine(sliders_left_width);
-        ImGui::PushItemWidth(sliders_width);
-        std::string format_str = std::string("%.2f") + I18N::translate_utf8("mm", "Height range," "Facet in [cursor z, cursor z + height] will be selected.");
-        m_imgui->bbl_slider_float_style("##cursor_height", &m_cursor_height, CursorHeightMin, CursorHeightMax, format_str.data(), 1.0f, true);
-        ImGui::SameLine(drag_left_width + sliders_left_width);
-        ImGui::PushItemWidth(1.5 * slider_icon_width);
-        ImGui::BBLDragFloat("##cursor_height_input", &m_cursor_height, 0.05f, 0.0f, 0.0f, "%.2f");
-    }
-    else if (m_current_tool == ImGui::GapFillIcon) {
-        m_tool_type = ToolType::GAP_FILL;
-        m_cursor_type = TriangleSelector::CursorType::POINTER;
-        ImGui::AlignTextToFramePadding();
-        m_imgui->text(m_desc["gap_area"] + ":");
-        ImGui::SameLine(sliders_left_width);
-        ImGui::PushItemWidth(sliders_width);
-        std::string format_str = std::string("%.2f") + I18N::translate_utf8("", "Triangle patch area threshold,""triangle patch will be merged to neighbor if its area is less than threshold");
-        m_imgui->bbl_slider_float_style("##gap_area", &TriangleSelectorPatch::gap_area, TriangleSelectorPatch::GapAreaMin, TriangleSelectorPatch::GapAreaMax, format_str.data(), 1.0f, true);
-        ImGui::SameLine(drag_left_width + sliders_left_width);
-        ImGui::PushItemWidth(1.5 * slider_icon_width);
-        ImGui::BBLDragFloat("##gap_area_input", &TriangleSelectorPatch::gap_area, 0.05f, 0.0f, 0.0f, "%.2f");
+        else if (m_current_tool == ImGui::TriangleButtonIcon) {
+            m_cursor_type = TriangleSelector::CursorType::POINTER;
+            m_tool_type   = ToolType::BRUSH;
 
-        // Apply Gap fill button
-        if (m_imgui->button(m_desc.at("perform"))) {
-            Plater::TakeSnapshot snapshot(wxGetApp().plater(), "Gap fill", UndoRedo::SnapshotType::GizmoAction);
+        }
+        else if (m_current_tool == ImGui::FillButtonIcon) {
+            m_cursor_type = TriangleSelector::CursorType::POINTER;
+            m_tool_type = ToolType::BUCKET_FILL;
 
-            for (int i = 0; i < m_triangle_selectors.size(); i++) {
-                TriangleSelectorPatch* ts_mm = dynamic_cast<TriangleSelectorPatch*>(m_triangle_selectors[i].get());
-                ts_mm->update_selector_triangles();
-                ts_mm->request_update_render_data(true);
+            render_fill_mode_switch(scale, true);
+            if (m_fill_mode == FillMode::Smart) {
+                ImGui::AlignTextToFramePadding();
+                m_imgui->text(m_desc["smart_fill_angle"]);
+                std::string format_str = std::string("%.f") + I18N::translate_utf8("°", "Face angle threshold,"
+                                                                                        "placed after the number with no whitespace in between.");
+                ImGui::SameLine(sliders_left_width);
+                ImGui::PushItemWidth(sliders_width);
+                if (m_imgui->bbl_slider_float_style("##smart_fill_angle", &m_smart_fill_angle, SmartFillAngleMin, SmartFillAngleMax, format_str.data(), 1.0f, true))
+                    for (auto &triangle_selector : m_triangle_selectors) {
+                        triangle_selector->seed_fill_unselect_all_triangles();
+                        triangle_selector->request_update_render_data();
+                    }
+                ImGui::SameLine(drag_left_width + sliders_left_width);
+                ImGui::PushItemWidth(1.5 * slider_icon_width);
+                ImGui::BBLDragFloat("##smart_fill_angle_input", &m_smart_fill_angle, 0.05f, 0.0f, 0.0f, "%.2f");
+            } else if (m_fill_mode == FillMode::Planar) {
+                render_planar_fill_options(m_desc["planar_fill_offset"], sliders_left_width, drag_left_width, sliders_width, slider_icon_width);
             }
-            update_model_object();
-            m_parent.set_as_dirty();
         }
-    }
+        else if (m_current_tool == ImGui::HeightRangeIcon) {
+            m_tool_type   = ToolType::BRUSH;
+            m_cursor_type = TriangleSelector::CursorType::HEIGHT_RANGE;
+            ImGui::AlignTextToFramePadding();
+            m_imgui->text(m_desc["height_range"] + ":");
+            ImGui::SameLine(sliders_left_width);
+            ImGui::PushItemWidth(sliders_width);
+            std::string format_str = std::string("%.2f") + I18N::translate_utf8("mm", "Height range," "Facet in [cursor z, cursor z + height] will be selected.");
+            m_imgui->bbl_slider_float_style("##cursor_height", &m_cursor_height, CursorHeightMin, CursorHeightMax, format_str.data(), 1.0f, true);
+            ImGui::SameLine(drag_left_width + sliders_left_width);
+            ImGui::PushItemWidth(1.5 * slider_icon_width);
+            ImGui::BBLDragFloat("##cursor_height_input", &m_cursor_height, 0.05f, 0.0f, 0.0f, "%.2f");
+        }
+        else if (m_current_tool == ImGui::GapFillIcon) {
+            m_tool_type = ToolType::GAP_FILL;
+            m_cursor_type = TriangleSelector::CursorType::POINTER;
+            ImGui::AlignTextToFramePadding();
+            m_imgui->text(m_desc["gap_area"] + ":");
+            ImGui::SameLine(sliders_left_width);
+            ImGui::PushItemWidth(sliders_width);
+            std::string format_str = std::string("%.2f") + I18N::translate_utf8("", "Triangle patch area threshold,""triangle patch will be merged to neighbor if its area is less than threshold");
+            m_imgui->bbl_slider_float_style("##gap_area", &TriangleSelectorPatch::gap_area, TriangleSelectorPatch::GapAreaMin, TriangleSelectorPatch::GapAreaMax, format_str.data(), 1.0f, true);
+            ImGui::SameLine(drag_left_width + sliders_left_width);
+            ImGui::PushItemWidth(1.5 * slider_icon_width);
+            ImGui::BBLDragFloat("##gap_area_input", &TriangleSelectorPatch::gap_area, 0.05f, 0.0f, 0.0f, "%.2f");
 
-    PlusStamp::brushSlots(this);
-    PlusStamp::endScroll();
+            // Apply Gap fill button
+            if (m_imgui->button(m_desc.at("perform"))) {
+                Plater::TakeSnapshot snapshot(wxGetApp().plater(), "Gap fill", UndoRedo::SnapshotType::GizmoAction);
+
+                for (int i = 0; i < m_triangle_selectors.size(); i++) {
+                    TriangleSelectorPatch* ts_mm = dynamic_cast<TriangleSelectorPatch*>(m_triangle_selectors[i].get());
+                    ts_mm->update_selector_triangles();
+                    ts_mm->request_update_render_data(true);
+                }
+                update_model_object();
+                m_parent.set_as_dirty();
+            }
+        }
+
+        PlusStamp::brushSlots(this);
+        PlusStamp::endScroll();
+    }
     ImGui::Separator();
 
     render_tooltip_button(x, y);
     PlusToolFooter::resetButton(m_parent);
+    if (repairBorders && ImGui::IsItemClicked()) PlusRepair::options = {};
 
     ImGui::SameLine();
     m_imgui->disabled_begin(m_c->selection_info()->model_object()->is_mm_painted() == false);
@@ -826,6 +996,7 @@ ColorRGBA GLGizmoMmuSegmentation::get_cursor_hover_color() const
 void GLGizmoMmuSegmentation::on_set_state()
 {
     GLGizmoPainterBase::on_set_state();
+    if (get_state() == Off) repairBorders = false;
 
     if (get_state() == Off) {
         ModelObject* mo = m_c->selection_info()->model_object();

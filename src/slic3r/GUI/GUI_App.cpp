@@ -1,4 +1,5 @@
 #include "PlusNotice.hpp"
+#include "OrcaPlusVersion.hpp"
 #include "CloudProvider.hpp"
 #include "ExportPresetBundleDialog.hpp"
 #include "ICloudServiceAgent.hpp"
@@ -1122,6 +1123,8 @@ void GUI_App::post_init()
                 // in stealth mode with the rest. Help > Check for Updates still works.
                 this->check_new_version_sf();
             }
+#else
+            this->check_new_version_sf();
 #endif
             if (!cw_showed)
                 this->check_legacy_user_filament_presets(false);
@@ -6904,21 +6907,32 @@ void maybe_attach_updater_signature(Http& http, const std::string& canonical_que
 void GUI_App::check_new_version_sf(int by_user)
 {
 #ifdef _WIN32
-    // Manual only. No fallback to the upstream release service.
-    if (!by_user) return;
-    {
-        const auto exe = boost::filesystem::path(wxStandardPaths::Get().GetExecutablePath().ToStdWstring());
-        const auto client = exe.parent_path() / "OrcaPlusUpdate.exe";
-        if (!boost::filesystem::is_regular_file(client)) {
-            if (by_user) Slic3r::GUI::plusNotice("OrcaPlusUpdate.exe is missing.", "Orca PLUS", wxOK | wxICON_ERROR);
-            return;
-        }
-        const std::wstring tool = client.wstring();
-        const wchar_t* args[] = {tool.c_str(), L"--check", nullptr};
-        if (!wxExecute(args, wxEXEC_ASYNC) && by_user)
-            Slic3r::GUI::plusNotice("Could not start the Orca PLUS updater.", "Orca PLUS", wxOK | wxICON_ERROR);
+    // Printer tabs inherit the primary process environment. Only the original
+    // editor checks on startup. A restart after installation skips this check once.
+    wxString env_value;
+    if (!by_user && (!app_config->get_bool("plus_check_updates_at_startup") ||
+                     app_config->get_stealth_mode() ||
+                     !wxGetEnv("ORCA_PLUS_PRIMARY", &env_value) ||
+                     wxGetEnv("ORCA_PLUS_FROM", &env_value) ||
+                     wxGetEnv("ORCA_PLUS_SKIP_UPDATE", &env_value)))
+        return;
+
+    const auto exe = boost::filesystem::path(wxStandardPaths::Get().GetExecutablePath().ToStdWstring());
+    const auto client = exe.parent_path() / "OrcaPlusUpdate.exe";
+    if (!boost::filesystem::is_regular_file(client)) {
+        if (by_user) Slic3r::GUI::plusNotice("OrcaPlusUpdate.exe is missing.", "Orca PLUS", wxOK | wxICON_ERROR);
         return;
     }
+    const std::wstring tool = client.wstring();
+    const auto version = wxString::FromUTF8(plusVersionLabel).AfterFirst(' ').BeforeFirst(' ').ToStdWstring();
+    const auto pid = std::to_wstring(wxGetProcessId());
+    const auto hwnd = std::to_wstring(reinterpret_cast<uintptr_t>(mainframe->GetHandle()));
+    // Opening a document should never lose the launch request to an automatic restart.
+    const bool automatic = app_config->get_bool("plus_auto_update") && init_params->input_files.empty();
+    const wchar_t* mode = by_user ? L"--check" : (automatic ? L"--auto" : L"--ask");
+    const wchar_t* args[] = {tool.c_str(), mode, version.c_str(), pid.c_str(), hwnd.c_str(), nullptr};
+    if (!wxExecute(args, wxEXEC_ASYNC) && by_user)
+        Slic3r::GUI::plusNotice("Could not start the Orca PLUS updater.", "Orca PLUS", wxOK | wxICON_ERROR);
 #else
 #ifdef __APPLE__
     // Sparkle runs the check and the install on macOS. The automatic call only schedules
@@ -10037,6 +10051,35 @@ int GUI_App::FilterEvent(wxEvent& event)
 {
     // Match the ImGui slider wheel delay for native settings controls.
     const auto type=event.GetEventType();
+#ifdef __WXMSW__
+    // A settings tab click leaves keyboard focus on the category strip.
+    // Send the first wheel event to the visible page, without stealing focus
+    // from keyboard navigation, editors or a dropdown over the page.
+    if (type == wxEVT_MOUSEWHEEL) {
+        auto &wheel = static_cast<wxMouseEvent &>(event);
+        auto *dialog = params_dialog();
+        if (dialog && dialog->IsShownOnScreen() && dialog->IsEnabled() &&
+            wheel.GetWheelAxis() == wxMOUSE_WHEEL_VERTICAL && !wheel.HasAnyModifiers() &&
+            !wxWindow::GetCapture()) {
+            auto *page = dialog->panel()->get_paged_view();
+            auto *target = dynamic_cast<wxWindow *>(event.GetEventObject());
+            auto *focus = wxWindow::FindFocus();
+            auto *under = wxFindWindowAtPoint(wxGetMousePosition());
+            if (page && page->IsShownOnScreen() && target && target != page &&
+                under && wxGetTopLevelParent(under) == dialog && wxGetTopLevelParent(target) == dialog &&
+                focus && wxGetTopLevelParent(focus) == dialog && focus != page && !page->IsDescendant(focus) &&
+                (under == page || page->IsDescendant(under) || under->GetName() == "TextCategories") &&
+                !dynamic_cast<wxSlider *>(under)) {
+                wxMouseEvent forwarded(wheel);
+                forwarded.SetEventObject(page);
+                forwarded.SetPosition(page->ScreenToClient(wxGetMousePosition()));
+                m_last_input = std::chrono::steady_clock::now();
+                page->GetEventHandler()->ProcessEvent(forwarded);
+                return Event_Processed;
+            }
+        }
+    }
+#endif
     if(type==wxEVT_ENTER_WINDOW||type==wxEVT_LEAVE_WINDOW||type==wxEVT_MOUSEWHEEL){
         static wxWeakRef<wxSlider> hovered;
         static std::chrono::steady_clock::time_point since;

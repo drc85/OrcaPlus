@@ -232,7 +232,7 @@ static void market_model_scoring_page(int design_id)
 Description:Extruder
 **************************************************/
 
-static constexpr char U1_TOOLHEAD_ICON[] = "plus_u1_toolhead";
+static constexpr char U1_TOOLHEAD_ICON[] = "plus_u1_printhead";
 
 ExtruderImage::ExtruderImage(wxWindow* parent, wxWindowID id, int nozzle_num, const wxPoint& pos, const wxSize& size)
 {
@@ -361,11 +361,11 @@ void ExtruderImage::doRender(wxDC& dc)
 {
     auto size = GetSize();
     if (!m_file_name.empty() && size.x > 0 && size.y > 0) {
-        // Fit the U1's 64 x 96 SVG or the N10/N11 rack's 72 x 110 PNG without stretching.
+        // Fit the U1's 1:2 photo or the N10/N11 rack's 72 x 110 PNG without stretching.
         static BitmapCache toolhead_images;
         const bool u1    = m_file_name == U1_TOOLHEAD_ICON;
-        const int  width = std::max(1, std::min(size.x, u1 ? size.y * 64 / 96 : size.y * 72 / 110));
-        auto* image = u1 ? toolhead_images.load_svg(m_file_name, width) : toolhead_images.load_png(m_file_name, width);
+        const int  width = std::max(1, std::min(size.x, u1 ? size.y / 2 : size.y * 72 / 110));
+        auto* image = toolhead_images.load_png(m_file_name, width);
         if (image && image->IsOk()) {
             dc.DrawBitmap(*image, (size.x - image->GetWidth()) / 2, (size.y - image->GetHeight()) / 2, true);
             return;

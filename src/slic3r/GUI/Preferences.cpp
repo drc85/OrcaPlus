@@ -126,6 +126,7 @@
 #include "OrcaPlusMonitor.hpp"
 namespace ImGui { extern float PlusWheelStep; }
 #include "OrcaPlusPreferences.hpp"
+#include "PlusThemePreview.hpp"
 #include <wx/colordlg.h>
 #include <wx/filedlg.h>
 #endif
@@ -2289,10 +2290,19 @@ void PreferencesDialog::create_items()
             "Toolbar background","Inactive buttons","Button under the mouse","Accent gradient start","Accent gradient end","Menu background",
             "Ready to print","Modified settings","Top tab strip","Selected printer tab","Prepare gradient start","Prepare gradient end",
             "Preview gradient start","Preview gradient end","Print gradient start","Print gradient end","Active button outline",
-            "Viewport upper background","Viewport lower background","Hovered input field","Tool window title bar","Main color of available toolbar icons","Colored details on hovered and active tools","Glow around hovered and active tools","Start of the assistant reply gradient","End of the assistant reply gradient","Assistant reply text","Your messages and examples","Your message text","Splash outer glow, left to right (all printers, next launch)","Window border and dialog accent","3D toolpath preview background","3D preview extrusion lines","3D preview blob highlights"};
-        auto style=[](PlusPrefs::ActionButton* b,int i){auto c=PlusTheme::color(i);b->SetToolTip(wxString::FromUTF8(details[i])+"  "+c.GetAsString(wxC2S_HTML_SYNTAX)+(i==PlusTheme::SplashGlow?wxString(" -> ")+PlusSplashGlow::right().GetAsString(wxC2S_HTML_SYNTAX):wxString()));b->colors(c,i==PlusTheme::SplashGlow?PlusSplashGlow::right():wxNullColour);};
-        choices.resize(PlusTheme::count);
-        for(int i:{0,1,2,3,4,5,8,9,20,30,10,11,12,13,16,14,15,6,7,19,17,18,21,22,23,29,31,32,33,24,25,26,27,28}){
+            "Viewport upper background","Viewport lower background","Hovered input field","Tool window title bar","Main color of available toolbar icons","Colored details on hovered and active tools","Glow around hovered and active tools","Start of the assistant reply gradient","End of the assistant reply gradient","Assistant reply text","Your messages and examples","Your message text","Splash logo gradient (all printers, next launch)","Window border and dialog accent","3D toolpath preview background","3D preview extrusion lines","3D preview blob highlights","Outer splash window glow (all printers, next launch)"};
+        static_assert(std::size(details)==PlusTheme::count+1);
+        auto* strip=new PlusPrefs::ThemePreview(workspace);
+        auto style=[](PlusPrefs::ActionButton* b,int i){
+            const auto c=i==PlusSplashGlow::Outer?PlusSplashGlow::outerLeft():PlusTheme::color(i);
+            const auto end=i==PlusSplashGlow::Outer?PlusSplashGlow::outerRight():i==PlusTheme::SplashGlow?PlusSplashGlow::right():wxNullColour;
+            auto tip=wxString::FromUTF8(details[i])+"  "+c.GetAsString(wxC2S_HTML_SYNTAX);
+            if(end.IsOk())tip+=" -> "+end.GetAsString(wxC2S_HTML_SYNTAX);
+            b->SetToolTip(tip);
+            b->colors(c,end);
+        };
+        choices.resize(PlusTheme::count+1);
+        for(int i:{0,1,2,3,4,5,8,9,20,30,10,11,12,13,16,14,15,6,7,19,17,18,21,22,23,29,PlusSplashGlow::Outer,31,32,33,24,25,26,27,28}){
             if(i==0||i==10||i==17||i==24){
                 auto* heading=PlusPrefs::label(workspace,i==0?"Workspace and windows":i==10?"Button gradients and highlights":i==17?"Viewport, tools, splash and live preview":"AI chat",true);
                 heading->SetForegroundColour(wxColour("#FFA579"));
@@ -2301,26 +2311,47 @@ void PreferencesDialog::create_items()
                 swatches=new wxGridSizer(5,FromDIP(2),FromDIP(3));
                 layout->Add(swatches,0,wxEXPAND|wxALL,FromDIP(3));
             }
-            auto* b=PlusPrefs::button(workspace,PlusTheme::names[i],80,26);
+            auto* b=PlusPrefs::button(workspace,i==PlusSplashGlow::Outer?"Outer splash glow":PlusTheme::names[i],80,26);
             style(b,i);swatches->Add(b,1,wxEXPAND);choices[i]=b;
-            b->Bind(wxEVT_BUTTON,[this,b,i,style](wxCommandEvent&){
-                const bool splash=i==PlusTheme::SplashGlow;
+            b->Bind(wxEVT_BUTTON,[this,b,i,style,strip](wxCommandEvent&){
+                const bool outer=i==PlusSplashGlow::Outer;
+                const bool splash=i==PlusTheme::SplashGlow || outer;
                 auto rgba=[](wxColour c){return ColorRGBA(c.Red()/255.f,c.Green()/255.f,c.Blue()/255.f,1.f);};
-                const auto left=PlusTheme::color(i);
+                const auto left=outer?PlusSplashGlow::outerLeft():PlusTheme::color(i);
+                const auto right=outer?PlusSplashGlow::outerRight():PlusSplashGlow::right();
                 ColorSelection initial=rgba(left);
-                if(splash && left!=PlusSplashGlow::right())
-                    initial=ColorMulti{{rgba(left),rgba(PlusSplashGlow::right())},true};
+                if(splash && left!=right)initial=ColorMulti{{rgba(left),rgba(right)},true};
                 ColorPickerDialog pick(this,initial,{splash,false,2},false,b);
-                if(pick.ShowModal()!=wxID_OK || !pick.selection())return;
+                pick.SetName(plusThemePickerName);
+                pick.Bind(EVT_PLUS_THEME_PREVIEW,[b,i,strip](wxCommandEvent& e){
+                    const auto hex=e.GetString();
+                    if(hex.size()!=14)return;
+                    const wxColour first(hex.Left(7)),last(hex.Mid(7));
+                    if(!first.IsOk() || !last.IsOk())return;
+                    PlusTheme::preview={i,first,last};
+                    b->colors(first,i==PlusTheme::SplashGlow || i==PlusSplashGlow::Outer?last:wxNullColour);
+                    strip->flash(i);
+                });
+                strip->flash(i);
+                const bool commit=pick.ShowModal()==wxID_OK && pick.selection();
+                PlusTheme::preview={};
+                if(!commit){style(b,i);strip->stop();return;}
                 const auto result=filament_color_picker_result(*pick.selection());
-                if(result.colors.empty())return;
-                if(splash)app_config->set("toolbar",PlusSplashGlow::rightKey,result.colors.back().substr(0,7));
-                app_config->set("toolbar",PlusTheme::key(i),result.colors.front().substr(0,7));app_config->save();style(b,i);++PlusTheme::generation;
-                if(auto* w=wxGetApp().mainframe){w->Refresh(true);w->Update();}
-                if(auto* p=wxGetApp().plater())if(auto* canvas=p->get_view3D_canvas3D()){canvas->set_as_dirty();canvas->request_extra_frame();}
+                if(result.colors.empty()){style(b,i);strip->stop();return;}
+                if(i==PlusTheme::SplashGlow){
+                    // Preserve the old halo on the first independent edit of a legacy theme.
+                    app_config->set("toolbar",PlusSplashGlow::outerKey,PlusSplashGlow::outerLeft().GetAsString(wxC2S_HTML_SYNTAX).ToStdString());
+                    app_config->set("toolbar",PlusSplashGlow::outerRightKey,PlusSplashGlow::outerRight().GetAsString(wxC2S_HTML_SYNTAX).ToStdString());
+                }
+                if(splash)app_config->set("toolbar",outer?PlusSplashGlow::outerRightKey:PlusSplashGlow::rightKey,result.colors.back().substr(0,7));
+                app_config->set("toolbar",outer?std::string(PlusSplashGlow::outerKey):PlusTheme::key(i),result.colors.front().substr(0,7));
+                app_config->save();
+                ++PlusTheme::generation;
+                style(b,i);
+                strip->flash(i);
             });
         }
-        auto applyColors=[this,style,choices](std::vector<wxString> palette){
+        auto applyColors=[this,style,choices,strip](std::vector<wxString> palette){
             if(palette.size()==6)palette.push_back(PlusTheme::defaults[6]);
             if(palette.size()==7){
                 palette.insert(palette.end(),PlusTheme::defaults+7,PlusTheme::defaults+PlusTheme::count);
@@ -2329,12 +2360,23 @@ void PreferencesDialog::create_items()
                 palette[19]=palette[2];
             }
             if(palette.size()==21||palette.size()==24||palette.size()==29)palette.insert(palette.end(),PlusTheme::defaults+palette.size(),PlusTheme::defaults+PlusTheme::count);
-            if(palette.size()!=PlusTheme::count && palette.size()!=PlusTheme::count+1)return;
+            // The first 34 channels plus the logo's right stop keep their file positions.
+            if(palette.size()==PlusTheme::count)palette.emplace_back(PlusSplashGlow::defaultRight);
+            if(palette.size()==PlusTheme::count+1){
+                const wxString left=palette[PlusTheme::SplashGlow],right=palette.back();
+                palette.push_back(left);
+                palette.push_back(right);
+            }
+            if(palette.size()!=PlusTheme::count+3)return;
             for(const auto& hex:palette)if(hex.size()!=7||hex[0]!='#'||hex.find_first_not_of("0123456789ABCDEFabcdef",1)!=wxString::npos)return;
-            app_config->set("toolbar",PlusSplashGlow::rightKey,palette.size()>PlusTheme::count?palette.back().ToStdString():std::string(PlusSplashGlow::defaultRight));
+            app_config->set("toolbar",PlusSplashGlow::rightKey,palette[PlusTheme::count].ToStdString());
+            app_config->set("toolbar",PlusSplashGlow::outerKey,palette[PlusTheme::count+1].ToStdString());
+            app_config->set("toolbar",PlusSplashGlow::outerRightKey,palette[PlusTheme::count+2].ToStdString());
             for(int i=0;i<PlusTheme::count;++i)app_config->set("toolbar",PlusTheme::key(i),palette[i].ToStdString());
             app_config->save();++PlusTheme::generation;
-            for(int i=0;i<PlusTheme::count;++i)style(choices[i],i);
+            for(int i=0;i<=PlusTheme::count;++i)style(choices[i],i);
+            strip->stop();
+            strip->flash(3);
         };
         auto* themes=new wxGridSizer(3,FromDIP(4),FromDIP(4));
         auto preset=[&](const char* title,std::vector<wxString> colors){
@@ -2358,30 +2400,33 @@ void PreferencesDialog::create_items()
                 if(!file.IsOpened())return;
                 wxString data;
                 if(save){
-                    for(int i=0;i<PlusTheme::count;i++)data+=PlusTheme::color(i).GetAsString(wxC2S_HTML_SYNTAX)+"\\n";
+                    for(int i=0;i<PlusTheme::count;i++)data+=PlusTheme::color(i).GetAsString(wxC2S_HTML_SYNTAX)+"\n";
                     data+=PlusSplashGlow::right().GetAsString(wxC2S_HTML_SYNTAX)+"\n";
+                    data+=PlusSplashGlow::outerLeft().GetAsString(wxC2S_HTML_SYNTAX)+"\n";
+                    data+=PlusSplashGlow::outerRight().GetAsString(wxC2S_HTML_SYNTAX)+"\n";
                     if(!file.Write(data))Slic3r::GUI::plusNotice("Could not save theme.");
                     return;
                 }
                 std::vector<wxString> colors;
                 if(file.Length()>0 && file.Length()<512 && file.ReadAll(&data)){
-                    for(auto line:wxSplit(data,'\\n')){
+                    // Also accept legacy files with literal backslash-n separators.
+                    data.Replace("\\n","\n");
+                    for(auto line:wxSplit(data,'\n')){
                         line.Trim().Trim(false);if(line.empty())continue;
                         if(line.size()!=7||line[0]!='#'||line.find_first_not_of("0123456789ABCDEFabcdef",1)!=wxString::npos){colors.clear();break;}
                         colors.push_back(line);
                     }
                 }
-                if(colors.size()==6||colors.size()==7||colors.size()==21||colors.size()==24||colors.size()==29||colors.size()==PlusTheme::count||colors.size()==PlusTheme::count+1)applyColors(colors);else Slic3r::GUI::plusNotice("Expected an Orca PLUS theme with one #RRGGBB color per line.");
+                if(colors.size()==6||colors.size()==7||colors.size()==21||colors.size()==24||colors.size()==29||colors.size()==PlusTheme::count||colors.size()==PlusTheme::count+1||colors.size()==PlusTheme::count+3)applyColors(colors);else Slic3r::GUI::plusNotice("Expected an Orca PLUS theme with one #RRGGBB color per line.");
             });
         }
         auto* resetTheme=PlusPrefs::button(workspace,"Restore default theme",144,26);
-        resetTheme->Bind(wxEVT_BUTTON,[this,style,choices](wxCommandEvent&){
-            app_config->set("toolbar",PlusSplashGlow::rightKey,std::string(PlusSplashGlow::defaultRight));
-            for(int i=0;i<PlusTheme::count;++i){app_config->set("toolbar",PlusTheme::key(i),PlusTheme::defaults[i]);style(choices[i],i);}
-            app_config->save();++PlusTheme::generation;
+        resetTheme->Bind(wxEVT_BUTTON,[applyColors](wxCommandEvent&){
+            applyColors(std::vector<wxString>(PlusTheme::defaults,PlusTheme::defaults+PlusTheme::count));
         });
         transfer->Add(resetTheme,1,wxEXPAND|wxALL,FromDIP(3));
         layout->Add(transfer,0,wxEXPAND);
+        layout->Add(strip,0,wxEXPAND|wxALL,FromDIP(4));
         plus->InvalidateBestSize();
     }
     end_tab();

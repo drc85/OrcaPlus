@@ -1,4 +1,5 @@
 #include "PlusNotice.hpp"
+#include "PlusU1Target.hpp"
 #include "OrcaPlusTheme.hpp"
 #include <wx/process.h>
 #pragma once
@@ -933,7 +934,7 @@ class PlusTabs final : public CenteredTitle {
             ++PlusTheme::generation;
         }else{
             wxFileConfig f("Orca PLUS","",path,"",wxCONFIG_USE_LOCAL_FILE);
-            for(int i=0;i<PlusTheme::count;++i)if(i!=PlusTheme::SplashGlow)f.Write(PlusTheme::keys[i],PlusTheme::color(i).GetAsString(wxC2S_HTML_SYNTAX));
+            for(int i=0;i<PlusTheme::count;++i)if(i!=PlusTheme::SplashGlow)f.Write(PlusTheme::keys[i],PlusTheme::storedColor(i).GetAsString(wxC2S_HTML_SYNTAX));
             f.Flush();
         }
         themeEpoch=PlusTheme::generation;
@@ -1032,14 +1033,16 @@ class PlusTabs final : public CenteredTitle {
             readStatusAt=statusNow+1000;
         }
         const auto& state=latestStatus;
-        if(percent<0 && state.is_object() && state.contains("percent") && state["percent"].is_number_integer())
+        const bool session=PlusU1Target::sessionProgress(percent);
+        if(session)printer=nullptr;
+        if(!session && percent<0 && state.is_object() && state.contains("percent") && state["percent"].is_number_integer())
             percent=std::clamp(state["percent"].get<int>(),-1,100);
         wxString title;
         if(printer && percent>=0){
             title=wxString::FromUTF8(printer->subtask_name);
             SetPropW(host,L"OrcaPLUS.Minutes",(HANDLE)(UINT_PTR)(1+std::max(0,int(printer->mc_left_time)/60)));
         }else RemovePropW(host,L"OrcaPLUS.Minutes");
-        if(state.is_object() && state.contains("minutes") && state["minutes"].is_number_integer() && percent>=0){
+        if(!session && state.is_object() && state.contains("minutes") && state["minutes"].is_number_integer() && percent>=0){
             int remaining=state["minutes"].get<int>();
             if(remaining>=0)SetPropW(host,L"OrcaPLUS.Minutes",(HANDLE)(UINT_PTR)(1+remaining));
         }
@@ -1897,6 +1900,19 @@ public:
             CallAfter([this]{syncProjects();if(rankOf(localRoot()))startGroup(printersInOrder(true));});return 0;
         }
         if(msg>=0xC000 && msg==splitStop()){CallAfter([this]{endSplit();});return 0;}
+        if(msg>=0xC000 && msg==RegisterWindowMessageW(L"OrcaPLUS.UpdateClose.v1")){
+            // Use the ordinary close path so web tabs, projects and queued jobs
+            // can veto the restart. A timed-out updater no longer owns its event.
+            CallAfter([this, pid=static_cast<unsigned long>(wp)]{
+                const auto name=wxString::Format("Local\\OrcaPLUS.UpdateCancel.%lu",pid);
+                HANDLE cancel=OpenEventW(EVENT_MODIFY_STATE,FALSE,name.wc_str());
+                if(!cancel)return;
+                if(!launchedAt)closeAll();
+                if(!wxGetApp().is_closing())SetEvent(cancel);
+                CloseHandle(cancel);
+            });
+            return 0;
+        }
         if(msg>=0xC000 && msg==RegisterWindowMessageW(L"OrcaPLUS.NewTab.v1")){
             CallAfter([this]{
                 if(frame->IsIconized())frame->Iconize(false);

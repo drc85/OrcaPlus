@@ -75,6 +75,7 @@ namespace cereal { class BinaryInputArchive; }
 #include <wx/settings.h>
 #include "../PlusStampApply.hpp"
 #include "../PlusMaskUI.hpp"
+#include "PlusMaskOffset.hpp"
 #include "../PlusCreatorStamp.hpp"
 namespace Slic3r::GUI::PlusStamp {
 static const void* owner=nullptr;
@@ -337,7 +338,7 @@ static bool arrow(bool up){
     if(over)wxGetApp().imgui()->set_requires_extra_frame();
     return over;
 }
-static void beginScroll(){
+void beginScroll(){
     scrolling=true;
     const bool up=arrow(true);
     float h=ImGui::GetFrameHeight();
@@ -2038,7 +2039,9 @@ void GLGizmoPainterBase::on_set_state()
                 if(data.triangles_to_split.empty())return false;
                 for(const auto& item:data.triangles_to_split)
                     if(size_t(item.triangle_idx)>=part->mesh().its.indices.size())return false;
-                if(data.bitstream.size()==4*data.triangles_to_split.size()){
+                const float bleed = get_painter_type() == PainterGizmoType::MM_SEGMENTATION ? PlusMasks::paint_bleed.amount() :
+                                    get_painter_type() == PainterGizmoType::TEXTURE_DISPLACEMENT ? PlusMasks::texture_bleed.amount() : 0.f;
+                if(bleed == 0.f && data.bitstream.size()==4*data.triangles_to_split.size()){
                     Plater::TakeSnapshot snapshot(pl,"Load surface mask",UndoRedo::SnapshotType::GizmoAction);
                     for(const auto& item:data.triangles_to_split){
                         const auto offset=item.bitstream_start_idx;
@@ -2049,6 +2052,19 @@ void GLGizmoPainterBase::on_set_state()
                 }
                 TriangleSelector temp(part->mesh());
                 temp.deserialize(data,false);
+                if (bleed > 0.f) {
+                    Transform3d placement = part->get_matrix();
+                    const int instance = m_parent.get_selection().get_instance_idx();
+                    if (size_t(instance) < mo->instances.size())
+                        placement = mo->instances[instance]->get_transformation().get_matrix() * placement;
+                    else if (mo->instances.size() == 1)
+                        placement = mo->instances.front()->get_transformation().get_matrix() * placement;
+                    if (!PlusMasks::expand_surface_mask(temp, EnforcerBlockerType::FUZZY_SKIN, placement, bleed)) {
+                        temp.deserialize(data, true);
+                        pl->get_notification_manager()->push_notification(
+                            _u8L("Loaded the original mask. This surface is too complex for the selected bleed."));
+                    }
+                }
                 EnforcerBlockerStateMap map{};map[size_t(EnforcerBlockerType::FUZZY_SKIN)]=state;
                 temp.remap_triangle_state(map);
                 if(!temp.has_facets(state))return false;
