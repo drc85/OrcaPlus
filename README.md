@@ -175,20 +175,18 @@ Choose one of these two infill modes at a time. Both affect internal sparse fill
 - **Device controls** — Move the rack below the bed controls, read all hotends, check the mounted tool and edit filament assignments. Configure external AMS units where supported. The time estimate accounts for swaps to a hotend that already carries the requested filament.
 - **Camera preview** — Request a time-stamped still before playback or on hover when supported. A non-live label distinguishes the last frame from a live stream.
 
-### Snapmaker U1
-
-- **Four toolheads** — See each diameter and the reported active tool in Prepare. Print opens a dedicated dark pre-print window for the current plate.
-- **Filament mapping** — Check the model, time, material weight, loaded colors and toolheads. Click a matching head to assign a filament. Selecting an occupied head swaps the assignments.
-- **Print options** — Choose flow calibration, time-lapse and auto leveling. Only **Start Print** sends the job. The built-in workflow keeps Preview open and works independently of Set & Send.
-
-
-
 
 
 <img width="1919" height="1031" alt="Screenshot 2027-01-01 135735" src="https://github.com/user-attachments/assets/a905caef-2f2b-4d9f-879f-432628022fd2" />
 
 
 
+
+### Snapmaker U1
+
+- **Four toolheads** — See each diameter and the reported active tool in Prepare. Print opens a dedicated dark pre-print window for the current plate.
+- **Filament mapping** — Check the model, time, material weight, loaded colors and toolheads. Click a matching head to assign a filament. Selecting an occupied head swaps the assignments.
+- **Print options** — Choose flow calibration, time-lapse and auto leveling. Only **Start Print** sends the job. The built-in workflow keeps Preview open and works independently of Set & Send.
 
 
 
