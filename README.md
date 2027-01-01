@@ -1,4 +1,12 @@
+
+
 # Orca+ 1.0.1
+
+
+<img width="1919" height="1029" alt="image" src="https://github.com/user-attachments/assets/0fcde65c-d11b-4632-81bf-298d529d0183" />
+
+
+
 
 ## Bambu Cloud printing requires a separate plugin
 
@@ -19,7 +27,7 @@ Orca+ is my independent fork of [OrcaSlicer](https://github.com/OrcaSlicer/OrcaS
 
 ### New in 1.0.1
 
-- **Gridfinity** slides in from the top left of **Prepare**. You can still rotate and inspect the model with the panel open.
+- **Gridfinity Plugin** slides in from the top left of **Prepare**. You can still rotate and inspect the model with the panel open.
 - **Local plugin installs** now update only the plugin you selected. Your other OrcaCloud plugins stay listed, and Orca+ checks for installed cloud plugins when you sign in.
 - **Plugins** now has two install options. Choose **Install plugin** for OrcaCloud or **Install local plugin** for a Python file or wheel. The starter pack button is gone.
 
@@ -28,7 +36,7 @@ Orca+ is my independent fork of [OrcaSlicer](https://github.com/OrcaSlicer/OrcaS
 - **Gridfinity** is the only bundled example plugin. Enable it in **Plugins** to generate bins and baseplates, or [read the Python example](resources/orca_plus/examples/orca_gridfinity_plugin_any.py).
 - **Eight web shortcuts** come with the **+** tab. Choose **Edit List** to change the order, add websites or launch desktop apps.
 
-### Recommended texture plugins
+### Recommended texture heightmaps plugins
 
 **The four texture plugins are separate downloads.** I highly recommend them for **Texture Displacement**. Together they add 199 texture images. Keeping them on OrcaCloud saves about 244 MB in the portable download.
 
@@ -160,6 +168,12 @@ Choose one of these two infill modes at a time. Both affect internal sparse fill
 - **Filament mapping** — Check the model, time, material weight, loaded colors and toolheads. Click a matching head to assign a filament. Selecting an occupied head swaps the assignments.
 - **Print options** — Choose flow calibration, time-lapse and auto leveling. Only **Start Print** sends the job. The built-in workflow keeps Preview open and works independently of Set & Send.
 
+<img width="1919" height="1030" alt="Screenshot 2027-01-01 135718" src="https://github.com/user-attachments/assets/4b2a60b1-bd03-449a-84e3-1f4dd88c31b0" />
+<img width="1919" height="1030" alt="Screenshot 2027-01-01 135718" src="https://github.com/user-attachments/assets/143f9114-768d-4f23-a528-be7cd020faad" />
+<img width="1919" height="1031" alt="Screenshot 2027-01-01 135735" src="https://github.com/user-attachments/assets/a905caef-2f2b-4d9f-879f-432628022fd2" />
+<img width="1919" height="1027" alt="Screenshot 2027-01-01 135428" src="https://github.com/user-attachments/assets/e182c981-0f90-4f18-a843-a9ce4a8a15ba" />
+
+
 ### Windows notifications
 
 Choose sounds for completion and errors. A green check marks a finished job. A red X marks a failure or cancellation, with the printer’s explanation when available. The monitor tracks active jobs to avoid repeating an old alert when you switch tabs or restart.
@@ -199,6 +213,8 @@ I built Orca+ on the work of many other developers. Thank you to everyone who sh
 - [aiden0rchad’s rack UI](https://github.com/OrcaSlicer/OrcaSlicer/pull/18242) and [Bambu Studio’s nozzle editor](https://github.com/bambulab/BambuStudio/blob/613ba466542f049150998e17ebfb76cb03311863/src/slic3r/GUI/Widgets/NozzleSettingsCardDialog.cpp) informed the picker. Bambu Studio supplied the [nozzle artwork](https://github.com/bambulab/BambuStudio/tree/23a33758933e712c6041e1f8f135f7d6b50004aa/resources/images) and [toolhead images](https://github.com/bambulab/BambuStudio/tree/613ba466542f049150998e17ebfb76cb03311863/resources/images).
 - [Bambu Studio’s camera control](https://github.com/bambulab/BambuStudio/blob/master/src/slic3r/GUI/MediaPlayCtrl.cpp) and [file transfer API](https://github.com/bambulab/BambuStudio/blob/master/src/slic3r/Utils/FileTransferObject.cpp) informed the still-image workflow.
 - [Snapmaker Orca’s print window](https://github.com/Snapmaker/OrcaSlicer/blob/main/src/slic3r/GUI/WebPreprintDialog.cpp) inspired the U1 dialog. Special thanks to **Marty at LayerLab** for [Set & Send](https://layerlab.store/pages/set-and-send) on [OrcaCloud](https://cloud.orcaslicer.com/app/plugins/plugin-hub/5ff7e03e-bb1e-4bba-9c19-43ab523801e7), the reference for tool mapping, status queries and print options.
+<img width="1912" height="1027" alt="Screenshot 2027-01-01 135043" src="https://github.com/user-attachments/assets/fa60107e-0c2c-40d0-bbf1-2ebd7310c594" />
+
 
 ### Ideas behind the surface and toolpath experiments
 
