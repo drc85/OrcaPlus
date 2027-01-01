@@ -196,7 +196,7 @@ inline void plusMakeVase(PlusVaseGeometry vase){
                 if(vase.useColor&&pieces.size()==1&&skin.n&&vase.material.field.valid()){
                     auto* part=obj->volumes.front();
                     PlusCreatorPaint::annotate(part->mmu_segmentation_facets,part->mesh().its,skin,
-                                               vase,vase.material.field,8,vase.filament,vase.material.transition);
+                                               vase,vase.material.field,8,vase.filament,vase.maskLink?vase.ink.transition:vase.material.transition);
                 }
             }
             const auto faceCount=generated.objects.front()->volumes.front()->mesh().its.indices.size();
@@ -217,7 +217,16 @@ inline void plusMakeVase(PlusVaseGeometry vase){
                     if(part->mesh().its.indices.size()!=faceCount||
                        size_t(2)*skin.n*skin.rows>part->mesh().its.indices.size())continue;
                     PlusSurface::Snapshot snapshot;
-                    PlusCreatorPaint::annotate(snapshot.paint,part->mesh().its,skin,vase,f,id,1);
+                    // A stored mask may predate later edits. Only inherit the relief
+                    // transition when it is still the field used to build this surface.
+                    const auto& ink=vase.ink.field;
+                    const bool same_ink=id==8&&vase.paint&&vase.ink.transition>0&&
+                        f.w==ink.w&&f.h==ink.h&&f.threshold==ink.threshold&&f.invert==ink.invert&&
+                        f.rotation==ink.rotation&&f.scale==ink.scale&&f.x==ink.x&&f.y==ink.y&&
+                        f.array==ink.array&&f.nx==ink.nx&&f.ny==ink.ny&&
+                        f.gapX==ink.gapX&&f.gapY==ink.gapY&&f.data==ink.data;
+                    PlusCreatorPaint::annotate(snapshot.paint,part->mesh().its,skin,vase,f,id,1,
+                                               same_ink?vase.ink.transition:0.);
                     f.surface=PlusSurface::bind(target,*part,snapshot.paint);
                     if(f.surface.empty())continue;
                     info=std::make_shared<ModelInfo>(*info);info->metadata_items[key]=f.encode();

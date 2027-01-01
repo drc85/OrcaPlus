@@ -1,5 +1,11 @@
 #include "Plater.hpp"
 #include "PlusCreatorHistory.hpp"
+#include "PlusPrinterPalette.hpp"
+#include <filesystem>
+#include <fstream>
+#include <openssl/evp.h>
+#include <wx/file.h>
+#include <wx/process.h>
 #include "LazyPage.hpp"
 #include "../Utils/NetworkAgent.hpp"
 #include "IPrinterAgent.hpp"
@@ -300,6 +306,9 @@
 #ifdef __APPLE__
 #include "Gizmos/GLGizmosManager.hpp"
 #endif // __APPLE__
+#include "Gizmos/GLGizmoMmuSegmentation.hpp"
+#include <wx/dcmemory.h>
+#include <wx/statbmp.h>
 
 #include <libslic3r/CutUtils.hpp>
 #include <wx/statline.h>
@@ -6883,6 +6892,137 @@ void Sidebar::load_ams_list(MachineObject* obj)
     p->combo_printer->update();
 }
 
+// A direct sync replaces the project palette. Resolve colours that would otherwise
+// be stripped by update_extruder_count() before either the palette or paint changes.
+struct PaintedSlotSync
+{
+    struct Spool { std::string colour, type; };
+    std::vector<Spool> incoming;
+    std::set<int> missing;
+    std::map<int, int> moves; // zero-based, applied simultaneously
+
+    PaintedSlotSync() = default;
+    explicit PaintedSlotSync(const PresetBundle &bundle, const Model &model)
+    {
+        for (const auto &entry : bundle.filament_ams_list) {
+            const auto &tray = entry.second;
+            // A placeholder selects the existing non-destructive merge path.
+            if (tray.has("filament_slot_placeholder") && tray.opt_bool("filament_slot_placeholder", 0u))
+                return;
+            if (!tray.opt_string("filament_id", 0u).empty())
+                incoming.push_back({tray.opt_string("filament_colour", 0u), tray.opt_string("filament_type", 0u)});
+        }
+        if (incoming.empty())
+            return;
+
+        const auto *mixed = bundle.project_config.option<ConfigOptionBools>("filament_is_mixed");
+        const size_t total = bundle.filament_presets.size();
+        size_t physical = total;
+        while (physical && mixed && physical <= mixed->values.size() && mixed->values[physical - 1])
+            --physical;
+        if (physical == incoming.size())
+            return;
+        // The sync reattaches mixed filaments after the new physical slots.
+        for (size_t old = physical; old < total; ++old) {
+            const size_t dest = incoming.size() + old - physical;
+            if (dest < size_t(EnforcerBlockerType::ExtruderMax))
+                moves[int(old)] = int(dest);
+        }
+        if (physical < incoming.size())
+            return;
+        for (const auto *obj : model.objects)
+            for (const auto *vol : obj->volumes) {
+                if (!vol->is_model_part())
+                    continue;
+                for (size_t idx : vol->get_extruders_from_multi_material_painting())
+                    if (idx >= incoming.size() && idx < physical)
+                        missing.insert(int(idx));
+                // Keep a painted part's base colour distinct from its mask.
+                const int base = vol->extruder_id() - 1;
+                if (vol->is_mm_painted() && base >= int(incoming.size()) && base < int(physical))
+                    missing.insert(base);
+            }
+    }
+
+    bool choose(wxWindow *parent, const std::vector<std::string> &colours, bool switching = false)
+    {
+        if (missing.empty())
+            return true;
+        wxDialog dialog(parent, wxID_ANY, switching ? _L("Keep project colours") : _L("Keep painted colours"));
+        const int pad = dialog.FromDIP(14);
+        auto *layout = new wxBoxSizer(wxVERTICAL);
+        auto *message = new wxStaticText(&dialog, wxID_ANY,
+            switching ? _L("These project filaments are missing on the selected printer. Choose replacements or cancel to keep the current printer and paint.") :
+            _L("These filaments are used on painted parts. Choose a replacement for each before syncing. Cancel keeps the current filaments and paint."));
+        message->Wrap(dialog.FromDIP(420));
+        layout->Add(message, 0, wxEXPAND | wxALL, pad);
+        auto *rows = new wxScrolledWindow(&dialog, wxID_ANY, wxDefaultPosition, wxDefaultSize, wxVSCROLL);
+        auto *grid = new wxFlexGridSizer(3, dialog.FromDIP(8), dialog.FromDIP(10));
+        grid->AddGrowableCol(2);
+        auto swatch = [&](const std::string &colour) {
+            wxColour fill(from_u8(colour.substr(0, 7)));
+            wxBitmap bitmap(dialog.FromDIP(18), dialog.FromDIP(18));
+            wxMemoryDC dc(bitmap);
+            dc.SetBackground(wxBrush(fill.IsOk() ? fill : wxColour(100, 100, 100)));
+            dc.Clear();
+            dc.SelectObject(wxNullBitmap);
+            return bitmap;
+        };
+        std::map<int, ComboBox *> boxes;
+        for (int old : missing) {
+            const std::string colour = size_t(old) < colours.size() ? colours[old] : std::string{};
+            grid->Add(new wxStaticBitmap(rows, wxID_ANY, swatch(colour)), 0, wxALIGN_CENTER_VERTICAL);
+            grid->Add(new wxStaticText(rows, wxID_ANY, wxString::Format("#%d   ", old + 1) + from_u8(colour)),
+                      0, wxALIGN_CENTER_VERTICAL);
+            auto *box = boxes[old] = new ComboBox(rows, wxID_ANY, wxEmptyString, wxDefaultPosition,
+                                                  wxDefaultSize, 0, nullptr, wxCB_READONLY);
+            box->Append(_L("Select filament"));
+            int match = 0;
+            for (size_t j = 0; j < incoming.size(); ++j) {
+                const auto &spool = incoming[j];
+                box->Append(wxString::Format("#%d   ", int(j + 1)) + from_u8(spool.type + "   " + spool.colour),
+                            swatch(spool.colour));
+                if (!colour.empty() && boost::iequals(colour, spool.colour))
+                    match = match == 0 ? int(j + 1) : -1;
+            }
+            box->SetSelection(std::max(0, match));
+            box->SetMinSize(dialog.FromDIP(wxSize(235, 32)));
+            grid->Add(box, 1, wxEXPAND);
+        }
+        rows->SetSizer(grid);
+        rows->SetScrollRate(0, dialog.FromDIP(12));
+        rows->SetMinSize(wxSize(std::max(dialog.FromDIP(420), grid->GetMinSize().x + 2 * pad),
+                                std::min(dialog.FromDIP(300), grid->GetMinSize().y)));
+        layout->Add(rows, 1, wxEXPAND | wxLEFT | wxRIGHT, pad);
+        auto *actions = new wxBoxSizer(wxHORIZONTAL);
+        auto *cancel = new Button(&dialog, _L("Cancel"));
+        auto *accept = new Button(&dialog, switching ? _L("Switch printer") : _L("Sync"));
+        cancel->SetStyle(ButtonStyle::Regular, ButtonType::Window);
+        accept->SetStyle(ButtonStyle::Confirm, ButtonType::Window);
+        actions->Add(cancel, 0, wxRIGHT, pad / 2);
+        actions->Add(accept);
+        layout->Add(actions, 0, wxALIGN_RIGHT | wxALL, pad);
+        auto ready = [&] {
+            return std::all_of(boxes.begin(), boxes.end(), [](const auto &item) { return item.second->GetSelection() > 0; });
+        };
+        for (auto &entry : boxes)
+            entry.second->Bind(wxEVT_COMBOBOX, [&](wxCommandEvent &) { accept->Enable(ready()); });
+        cancel->Bind(wxEVT_BUTTON, [&](wxCommandEvent &) { dialog.EndModal(wxID_CANCEL); });
+        accept->Bind(wxEVT_BUTTON, [&](wxCommandEvent &) { if (ready()) dialog.EndModal(wxID_OK); });
+        accept->Enable(ready());
+        dialog.SetSizerAndFit(layout);
+        wxGetApp().UpdateDlgDarkUI(&dialog);
+        dialog.CentreOnParent();
+        if (dialog.ShowModal() != wxID_OK || !ready())
+            return false;
+        for (const auto &entry : boxes)
+            moves[entry.first] = entry.second->GetSelection() - 1;
+        return true;
+    }
+};
+
+#include "PlusPrinterPalette.ipp"
+
 std::optional<Ops::Refusal> Sidebar::sync_ams_list(bool is_from_big_sync_btn)
 {
     wxBusyCursor cursor;
@@ -6958,6 +7098,23 @@ std::optional<Ops::Refusal> Sidebar::sync_ams_list(bool is_from_big_sync_btn)
             _L("Sync filaments with AMS"), wxOK);
         dlg.ShowModal();
     };
+    std::optional<Plater::TakeSnapshot> sync_snapshot;
+    if (choice.direct_sync && wxGetApp().app_config->get("sync_ams_filament_mode") != "1") {
+        auto &bundle = *wxGetApp().preset_bundle;
+        PaintedSlotSync plan(bundle, wxGetApp().model());
+        if (!plan.choose(this, bundle.project_config.option<ConfigOptionStrings>("filament_colour")->values))
+            return std::nullopt;
+        if (!plan.moves.empty()) {
+            auto *plater = wxGetApp().plater();
+            sync_snapshot.emplace(plater, "Remap painted filaments for sync");
+            remap_model_filament_slots(wxGetApp().model(), plan.moves);
+            remap_feature_filaments(bundle.prints.get_edited_preset().config, plan.moves);
+            if (auto *canvas = plater->get_view3D_canvas3D())
+                if (auto *paint = dynamic_cast<GLGizmoMmuSegmentation *>(canvas->get_gizmos_manager().get_gizmo(GLGizmosManager::MmSegmentation)))
+                    paint->remap_selected_filament(plan.moves);
+            plater->set_plater_dirty(true);
+        }
+    }
     if (const Ops::Outcome<Ops::AmsSynced> synced = Ops::apply_ams_sync(choice); !synced)
         return synced.refusal();
     BOOST_LOG_TRIVIAL(info) << __FUNCTION__ << "begin pop_finsish_sync_ams_dialog";
@@ -7057,6 +7214,12 @@ Sidebar::AmsSyncApplied Sidebar::apply_ams_sync(bool direct_sync, std::map<int, 
     std::vector<std::pair<DynamicPrintConfig *,std::string>> unknowns;
     auto enable_append  = wxGetApp().app_config->get_bool("enable_append_color_by_sync_ams");
     auto sync_color_only = wxGetApp().app_config->get("sync_ams_filament_mode") == "1";
+    // A non-interactive overwrite has no way to ask for a replacement colour.
+    if (direct_sync && !sync_color_only && !unknowns_found &&
+        !PaintedSlotSync(*wxGetApp().preset_bundle, wxGetApp().model()).missing.empty()) {
+        applied.unknowns.emplace_back("A painted filament would be removed. Use mapped sync or choose replacements in Prepare.");
+        return applied;
+    }
     auto n              = wxGetApp().preset_bundle->sync_ams_list(unknowns, !direct_sync, sync_maps, enable_append, merge_info,
                                                                       sync_color_only);
     for (auto & uk : unknowns) {
@@ -7575,6 +7738,13 @@ std::vector<PlaterPresetComboBox*>& Sidebar::combos_filament()
 
 void Sidebar::clear_combos_filament_badge()
 {
+    if (PlusPrinterPalette::active) {
+        p->editing_filament = -1;
+        // Let the next device refresh validate Bambu and U1 rows against
+        // their actual tray data, even on a return to the same device.
+        p->ams_list_device.clear();
+        p->u1_badge_device.clear();
+    }
     auto &combos_filament = p->combos_filament;
     for (auto &c : combos_filament) { // clear flag
         c->set_sync_badge(false);
@@ -14340,11 +14510,65 @@ void Plater::priv::on_select_preset(wxCommandEvent &evt)
             }
             std::string old_preset_name = wxGetApp().preset_bundle->printers.get_edited_preset().name;
 
-            update_objects_position_when_select_preset([this, &preset_type, &preset_name]() {
+            // Use the same target palette as a new printer tab. Project imports never
+            // enter this menu handler. Resolve missing slots before changing anything.
+            auto &bundle   = *wxGetApp().preset_bundle;
+            auto &settings = *wxGetApp().app_config;
+            const auto *target = bundle.printers.find_preset(preset_name, false);
+            std::optional<PrinterPaletteCache> cache;
+            PrinterColours outgoing;
+            std::unique_ptr<AppConfig> target_settings;
+            PaintedSlotSync plan;
+            if (old_preset_name != preset_name && !q->is_loading_project() && settings.get_bool("remember_printer_config") &&
+                target && target->printer_technology() == ptFFF && bundle.printers.get_edited_preset().printer_technology() == ptFFF) {
+                cache.emplace();
+                bundle.export_selections(settings);
+                outgoing = cache->snapshot(settings, old_preset_name);
+                auto palette = cache->load(settings, preset_name);
+                if (palette.count("filament")) {
+                    target_settings = std::make_unique<AppConfig>();
+                    target_settings->set_printer_setting(preset_name, PRESET_PRINT_NAME, settings.get_printer_setting(preset_name, PRESET_PRINT_NAME));
+                    for (const auto &kv : palette)
+                        target_settings->set_printer_setting(preset_name, kv.first, kv.second);
+                    std::vector<std::string> colours;
+                    boost::split(colours, palette["filament_colors"], boost::is_any_of(","));
+                    for (size_t i = 0; i < size_t(EnforcerBlockerType::ExtruderMax) && palette.count(palette_slot(i)); ++i)
+                        plan.incoming.push_back({i < colours.size() ? colours[i] : "#26A69A", palette[palette_slot(i)]});
+                    for (auto *obj : model.objects)
+                        for (auto *part : obj->volumes) {
+                            if (!part->is_model_part()) continue;
+                            for (size_t index : part->get_extruders_from_multi_material_painting())
+                                if (index >= plan.incoming.size()) plan.missing.insert(int(index));
+                            const int base = part->extruder_id() - 1;
+                            if (base >= int(plan.incoming.size()) && base < int(EnforcerBlockerType::ExtruderMax))
+                                plan.missing.insert(base);
+                        }
+                    if (!plan.choose(sidebar, bundle.project_config.option<ConfigOptionStrings>("filament_colour")->values, true)) {
+                        combo->update();
+                        return;
+                    }
+                }
+            }
+
+            std::optional<Plater::TakeSnapshot> snapshot;
+            if (!plan.moves.empty()) snapshot.emplace(q, "Switch printer and remap filaments");
+            update_objects_position_when_select_preset([&]() {
                 wxWindowUpdateLocker noUpdates2(sidebar->filament_panel());
+                std::optional<PlusPrinterPalette> scope;
+                if (target_settings) scope.emplace(preset_name, *target_settings);
                 wxGetApp().get_tab(preset_type)->select_preset(preset_name);
-                // update plater with new config
-                q->on_config_change(wxGetApp().preset_bundle->full_config());
+                if (cache && bundle.printers.get_selected_preset_name() == preset_name) {
+                    cache->save(old_preset_name, outgoing);
+                    if (!plan.moves.empty()) {
+                        remap_model_filament_slots(model, plan.moves);
+                        if (auto *canvas = q->get_view3D_canvas3D())
+                            if (auto *paint = dynamic_cast<GLGizmoMmuSegmentation *>(canvas->get_gizmos_manager().get_gizmo(GLGizmosManager::MmSegmentation)))
+                                paint->remap_selected_filament(plan.moves);
+                        q->set_plater_dirty(true);
+                    }
+                    bundle.export_selections(settings);
+                }
+                q->on_config_change(bundle.full_config());
             });
 
 

@@ -75,6 +75,36 @@ size_t layers_with_filament(const PrintObject &object, int filament_id)
 
 } // namespace
 
+TEST_CASE("Sync keeps painted walls when project filament 5 moves to printer slot 2", "[MultiMaterialSegmentation][Regression]")
+{
+    auto config = [](size_t count) {
+        return Test::multifilament_config(count, {
+            {"layer_height", "0.2"}, {"initial_layer_print_height", "0.2"}, {"gcode_comments", "1"}
+        });
+    };
+    Print print;
+    Model model;
+    auto project = config(10);
+    Test::init_print({TriangleMesh(its_make_cube(20, 20, 4))}, print, model, project);
+    ModelVolume &volume = *model.objects.front()->volumes.front();
+    paint_max_x_side(volume);
+    // Filament numbers in the UI start at 1. Slot relocations start at 0.
+    remap_model_filament_slots(model, {{1, 4}});
+    REQUIRE(volume.get_extruders_from_multi_material_painting() == std::vector<size_t>{4});
+    print.apply(model, project);
+    print.get_object(0)->slice();
+    const auto painted = layers_with_filament(*print.get_object(0), 5);
+    REQUIRE(painted > 0);
+
+    remap_model_filament_slots(model, {{4, 1}});
+    volume.update_extruder_count(4);
+    REQUIRE(volume.get_extruders_from_multi_material_painting() == std::vector<size_t>{1});
+    auto synced = config(4);
+    print.apply(model, synced);
+    print.get_object(0)->slice();
+    CHECK(layers_with_filament(*print.get_object(0), 2) == painted);
+}
+
 TEST_CASE("Painted top and bottom surfaces color their paint penetration layers", "[MultiMaterialSegmentation]")
 {
     // 0 follows the shell layers; other values apply as set, below or above the shell.

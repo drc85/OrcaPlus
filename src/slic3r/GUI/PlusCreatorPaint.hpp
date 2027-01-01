@@ -4,32 +4,9 @@
 
 namespace Slic3r::GUI::PlusCreatorPaint {
 
-// Interpolate the brush field on the cylinder. Keep imported mask transforms
-// and repeated cells on the normal mask sampling path.
-inline double sample(const PlusMasks::Field& f,double u,double t)
-{
-    u-=std::floor(u);
-    if(f.array || f.rotation!=0 || f.scale!=1 || f.x!=0 || f.y!=0)
-        return f.sample(u,1.-t);
-    double x=u*f.w-.5,y=std::clamp((1.-t)*f.h-.5,0.,double(f.h-1));
-    int left=int(std::floor(x)),top=int(y);
-    x-=left;
-    if(left<0)left+=f.w;
-    const int right=(left+1==f.w)?0:left+1;
-    auto row=[&](int j){return (1-x)*f.data[j*f.w+left]+x*f.data[j*f.w+right];};
-    double value=((1-(y-top))*row(top)+(y-top)*row(std::min(top+1,f.h-1)))/255.;
-    return f.invert?1.-value:value;
-}
-
 inline bool covered(const PlusMasks::Field& field,double u,double t,double transition)
 {
-    double value=sample(field,u,t);
-    if(transition!=0){
-        const double a=.01*transition;
-        value=(4*value+sample(field,u-a,t)+sample(field,u+a,t)+
-                sample(field,u,t-a)+sample(field,u,t+a))/8;
-    }
-    return value*255>=field.threshold;
+    return PlusVaseGeometry::Paint::coverage_at(field,u,t,transition)*255>=field.threshold;
 }
 
 // A node is a leaf channel (0, 1, 2), or a four-way split (3). The postorder
@@ -54,7 +31,9 @@ inline void visit(const indexed_triangle_set& mesh,const PlusVaseGeometry::Skin&
     auto mid=[&](UV l,UV r){return point(.5*(l.u+r.u),.5*(l.t+r.t));};
     auto split=[&](auto&& self,UV p,UV q,UV r,float edge2,int depth)->void{
         const auto center=point((p.u+q.u+r.u)/3.,(p.t+q.t+r.t)/3.);
-        if(edge2<=.10f*.10f||depth>=8){
+        // Refine mixed boundary cells down to 0.04 mm without splitting
+        // uniform interiors or changing the printable mesh itself.
+        if(edge2<=.04f*.04f||depth>=10){
             tree.push_back(center.channel);
             return;
         }
@@ -62,7 +41,7 @@ inline void visit(const indexed_triangle_set& mesh,const PlusVaseGeometry::Skin&
         const auto k=center.channel;
         if(p.channel==k && q.channel==k && r.channel==k &&
            pq.channel==k && qr.channel==k && rp.channel==k &&
-           (edge2<=9.f || depth>=3)){
+           (edge2<=1.f || depth>=3)){
             tree.push_back(k);
             return;
         }
@@ -123,7 +102,7 @@ inline void preview(indexed_triangle_set& mesh,std::vector<Vec3f>& normals,
     auto channel=[&](double u,double t)->unsigned char{
         double q=shape.maskCoordinate(u,t,8);
         if(mask&&covered(shape.ink.field,q,t,shape.ink.transition))return 2;
-        if(color&&covered(shape.material.field,q,t,shape.material.transition))return 1;
+        if(color&&covered(shape.material.field,q,t,shape.maskLink?shape.ink.transition:shape.material.transition))return 1;
         return 0;
     };
     std::array<decltype(mesh.indices),3> batch;

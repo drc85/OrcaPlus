@@ -29,8 +29,10 @@ Orca+ is my independent fork of [OrcaSlicer](https://github.com/OrcaSlicer/OrcaS
 
 - **Texture Displacement** keeps all three saved masks under your active texture, even in Stamp mode. Reset, Bake and Close now fit side by side at the default size.
 - **SET / LOAD** can recover masks after painting, texture edits, smoothing and baking. Switching filaments keeps paint outside the mask intact.
+- **Mask edges** follow the painted shape more closely on textured surfaces. Fine details still depend on mesh resolution and layer height.
+- **Printer** now restores saved filament colours and presets when you switch printers in the same tab.
 - **Snapmaker U1** lets you select flow directly on the T1–T4 nozzle cards. **Bambu Lab H3C** gains a 3D plate and a more compact Device view with dryer humidity next to spool 8.
-- **Filament sync** clears the orange check on the edited slot when you change its colour, preset or settings. Sync again to restore it.
+- **Filament sync** asks you to reassign painted colours before dropping their slots. Changing a colour, preset or setting clears the orange check on that slot until you sync again.
 - **First launch** opens in English with expert controls, the Orca+ toolbar and colours, a 3×3 library and the updated 3D and preview settings. Existing preferences stay in place.
 - **Windows** startup and background behaviour improved. See the [full changelog](CHANGELOG.md) for details.
 

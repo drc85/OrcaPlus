@@ -50,14 +50,18 @@ class U1ChoiceCard final : public wxControl
 {
 public:
     U1ChoiceCard(wxWindow *parent, const wxBitmap &icon, const wxString &title,
-                 const wxString &description, const wxColour &colour, bool source)
+                 const wxString &description, const wxColour &colour, bool source, const wxString &nozzle = {})
         : wxControl(parent, wxID_ANY, wxDefaultPosition, wxDefaultSize, wxBORDER_NONE),
-          m_icon(icon), m_title(title), m_description(description), m_colour(colour), m_source(source)
+          m_icon(icon), m_title(title), m_description(description), m_nozzle(nozzle), m_colour(colour), m_source(source)
     {
         SetBackgroundStyle(wxBG_STYLE_PAINT);
-        SetMinSize(FromDIP(wxSize(128, source ? 50 : 64)));
+        SetFont(source ? Label::Body_11.Bold() : Label::Body_10.Bold());
+        const int text_width = GetTextExtent(source ? wxString(wxS("Filament Color 4  \u2192  TOOLHEAD 4")) : title).x;
+        const int icon_width = icon.IsOk() ? icon.GetWidth() + FromDIP(4) : 0;
+        SetMinSize(wxSize(std::max(FromDIP(128), text_width + icon_width + FromDIP(20)),
+                          std::max(FromDIP(source ? 50 : 64), (source ? 2 : 3) * GetCharHeight() + FromDIP(10))));
         SetCursor(wxCursor(wxCURSOR_HAND));
-        SetName(title + "  " + description);
+        SetName(title + "  " + nozzle + "  " + description);
         SetToolTip(GetName());
         Bind(wxEVT_PAINT, &U1ChoiceCard::paint, this);
         Bind(wxEVT_ENTER_WINDOW, [this](wxMouseEvent &) { m_hover = true; Refresh(); });
@@ -82,8 +86,8 @@ public:
     {
         m_selected = selected;
         if (m_source) {
-            m_title = wxString::Format(wxS("F%d  \u2192  T%d"), source + 1, destination + 1);
-            SetName(m_description + "  " + m_title);
+            m_title = wxString::Format(wxS("Filament Color %d  \u2192  TOOLHEAD %d"), source + 1, destination + 1);
+            SetName(m_title + "  " + m_description);
             SetToolTip(GetName());
         }
         Refresh();
@@ -123,13 +127,16 @@ private:
             x += m_icon.GetWidth() + gap;
         }
         const int right = GetClientSize().x - pad;
-        dc.SetFont(Label::Body_11.Bold());
+        dc.SetFont(GetFont());
         dc.SetTextForeground(m_selected ? accent : normal);
-        dc.DrawText(wxControl::Ellipsize(m_title, dc, wxELLIPSIZE_END, right - x),
-                    x, mid - dc.GetCharHeight() - unit);
+        const int line = dc.GetCharHeight() + unit;
+        const int top = mid - (m_source ? line : 3 * line / 2);
+        dc.DrawText(m_title, x, top);
         dc.SetFont(Label::Body_10);
         dc.SetTextForeground(normal);
-        const int y = mid + unit;
+        if (!m_source)
+            dc.DrawText(m_nozzle, x, top + line);
+        const int y = top + (m_source ? line : 2 * line);
         if (m_colour.IsOk()) {
             const int size = FromDIP(12);
             dc.SetBrush(wxBrush(m_colour));
@@ -141,7 +148,7 @@ private:
     }
 
     wxBitmap m_icon;
-    wxString m_title, m_description;
+    wxString m_title, m_description, m_nozzle;
     wxColour m_colour;
     bool m_source, m_hover = false, m_selected = false;
 };
@@ -271,7 +278,7 @@ bool plusU1Preprint(wxWindow *parent, U1Preprint &job)
     std::array<bool, 4> used{};
     bool inputValid = !job.filaments.empty() && job.filaments.size() <= 4;
     int active = -1;
-    auto *materials = new wxGridSizer(1, 0, 0, gap);
+    auto *materials = new wxGridSizer(0, 2, gap, gap);
     for (const auto &f : job.filaments) {
         if (f.tool < 0 || f.tool >= 4 || used[f.tool]) {
             inputValid = false;
@@ -291,9 +298,9 @@ bool plusU1Preprint(wxWindow *parent, U1Preprint &job)
     const wxBitmap icon = create_scaled_bitmap("plus_u1_toolhead", page, 32);
     for (int i = 0; i < 4; ++i) {
         const auto &head = job.heads[i];
-        const wxString title = wxString::Format("T%d  ", i + 1) + diameter(head.diameter);
+        const wxString title = wxString::Format("TOOLHEAD %d", i + 1);
         const wxString loaded = !head.loaded ? _L("Empty") : head.label.empty() ? _L("Unknown") : head.label;
-        heads[i] = new U1ChoiceCard(page, icon, title, loaded, head.loaded ? u1FilamentColour(head.color) : wxNullColour, false);
+        heads[i] = new U1ChoiceCard(page, icon, title, loaded, head.loaded ? u1FilamentColour(head.color) : wxNullColour, false, diameter(head.diameter));
         rack->Add(heads[i], 0, wxEXPAND);
     }
     content->Add(rack, 0, wxEXPAND);
@@ -361,12 +368,12 @@ bool plusU1Preprint(wxWindow *parent, U1Preprint &job)
                 break;
             }
             if (!job.heads[dest].loaded) {
-                issue = wxString::Format("T%d   ", dest + 1) + _L("Load filament or select another toolhead.");
+                issue = wxString::Format("TOOLHEAD %d   ", dest + 1) + _L("Load filament or select another toolhead.");
                 break;
             }
             const double actual = job.heads[dest].diameter;
             if (!(f.diameter > 0 && actual > 0 && std::abs(f.diameter - actual) < 0.001)) {
-                issue = wxString::Format("T%d   ", dest + 1) + _L("Check nozzle diameters.") + "  " + diameter(f.diameter);
+                issue = wxString::Format("TOOLHEAD %d   ", dest + 1) + _L("Check nozzle diameters.") + "  " + diameter(f.diameter);
                 break;
             }
             assigned[dest] = true;

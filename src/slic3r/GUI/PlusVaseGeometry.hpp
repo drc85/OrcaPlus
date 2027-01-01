@@ -187,12 +187,39 @@ struct PlusVaseGeometry : PlusCreatorSection {
         bool skipStrip=false,skipPattern=false,skipTwist=false,skipTexture=false,skipWave=false;
         double depth=1,transition=0;
         int mode=0;
+        // Relief, colour and saved masks use the same texel centres and edge coverage.
+        // Wrap the cylindrical seam, but never interpolate into a gap or the next tile.
+        static double sample(const PlusMasks::Field& f,double u,double t){
+            if(!f.valid())return 0.;
+            u-=std::floor(u);
+            double v=std::clamp(1.-t,0.,1.);
+            const bool wrap=!f.array&&f.rotation==0&&f.scale==1&&f.x==0&&f.y==0;
+            if(!wrap){
+                const double a=f.rotation*PI/180.,c=std::cos(a),s=std::sin(a);
+                const double dx=u-.5-f.x,dy=v-.5-f.y;
+                u=(c*dx-s*dy)/f.scale*(f.array?f.nx+(f.nx-1)*f.gapX:1)+.5;
+                v=(s*dx+c*dy)/f.scale*(f.array?f.ny+(f.ny-1)*f.gapY:1)+.5;
+                if(!PlusMasks::Field::cell(u,f.array?f.nx:1,f.gapX)||
+                   !PlusMasks::Field::cell(v,f.array?f.ny:1,f.gapY))return 0.;
+            }
+            double x=u*f.w-.5,y=std::clamp(v*f.h-.5,0.,double(f.h-1));
+            if(!wrap)x=std::clamp(x,0.,double(f.w-1));
+            int left=int(std::floor(x)),top=int(y);
+            x-=left;
+            if(left<0)left+=f.w;
+            const int right=(left+1==f.w)?0:left+1;
+            auto row=[&](int j){return (1-x)*f.data[j*f.w+left]+x*f.data[j*f.w+right];};
+            const double value=((1-(y-top))*row(top)+(y-top)*row(std::min(top+1,f.h-1)))/255.;
+            return f.invert?1.-value:value;
+        }
+        static double coverage_at(const PlusMasks::Field& f,double u,double t,double transition){
+            const double center=sample(f,u,t);
+            if(!transition)return center;
+            const double a=transition*.01;
+            return (4*center+sample(f,u-a,t)+sample(f,u+a,t)+sample(f,u,t-a)+sample(f,u,t+a))/8;
+        }
         double coverage(double u,double t)const{
-            if(!field.valid())return 0;
-            auto at=[&](double x,double y){return field.sample(x-std::floor(x),1-std::clamp(y,0.,1.));};
-            if(!transition)return at(u,t);
-            double a=transition*.01;
-            return (4*at(u,t)+at(u-a,t)+at(u+a,t)+at(u,t-a)+at(u,t+a))/8;
+            return coverage_at(field,u,t,transition);
         }
     } ink;
     bool useColor=false;

@@ -11,6 +11,7 @@
 #include "ColorSpaceConvert.hpp"
 #include "slic3r/GUI/GUI_Colors.hpp"
 #include "libslic3r/AABBTreeIndirect.hpp"
+#include "libslic3r/PlusSurfaceTransfer.hpp"
 #include "libslic3r/BoundingBox.hpp"
 #include "libslic3r/Color.hpp"
 #include "libslic3r/FilamentMixer.hpp"
@@ -210,146 +211,6 @@ bool point_in_triangle_coplanar(const Vec3f &p, const std::array<Vec3f, 3> &t)
     return (t[1] - t[0]).cross(p - t[0]).dot(n) >= eps &&
            (t[2] - t[1]).cross(p - t[1]).dot(n) >= eps &&
            (t[0] - t[2]).cross(p - t[2]).dot(n) >= eps;
-}
-
-// Carries one texture-displacement paint mask from `src_mesh` onto `dst_mesh` - a different
-// tessellation of the same surface (an isotropic remesh, in practice).
-//
-// TriangleSelector::remap_painting(), which ModelVolume::restore_painting() uses for the four
-// standard paint channels, is not usable here. It runs one select_patch() flood fill per
-// (painted sub-triangle x overlapping target facet) pair, and select_patch() splits the *target's*
-// triangles down to a 0.02-0.05 mm edge limit along every cursor boundary, behind an
-// O(target triangles) visited-set allocation per call. A coarse import painted with a fine brush
-// carries tens of thousands of painted sub-triangles, so that is tens of millions of sub-triangles
-// created on the target - which is what made Remesh, and Standard mode's Bake (which remeshes for
-// you), appear to hang rather than finish.
-//
-// Each target triangle here asks one question instead: is the point on the source surface closest
-// to my centroid inside a painted piece? One AABB-tree query per target triangle, whole facets
-// only, no splitting - O(target log source). `src_tree` is built over `src_mesh.its` by the caller
-// and shared across the layers; `dst_to_src` brings the target's vertices into the source's frame.
-TriangleSelector::TriangleSplittingData remap_texture_paint_spatial(
-    const TriangleMesh &src_mesh, const TriangleSelector::TriangleSplittingData &src_data,
-    const AABBTreeIndirect::Tree3f &src_tree, const TriangleMesh &dst_mesh, const Vec3f &dst_to_src,
-    bool keep_saved_splits = false)
-{
-    const indexed_triangle_set &src  = src_mesh.its;
-    const indexed_triangle_set &dst  = dst_mesh.its;
-    const size_t                ntri = src.indices.size();
-    if (src_data.bitstream.empty() || ntri == 0 || dst.indices.empty() || src_tree.empty())
-        return {};
-
-    // The painted patch, split into per-source-triangle pieces - the same shape
-    // collect_paint_region() builds, and for the same reason: a source triangle the brush only
-    // partly covered has to answer "is this point painted" geometrically rather than be rounded to
-    // painted-or-not, which leaves a ragged fringe along any curved brush boundary.
-    TriangleSelector src_sel(src_mesh);
-    src_sel.deserialize(src_data, false);
-    std::vector<int>           piece_src;
-    const indexed_triangle_set patch = src_sel.get_facets_strict(EnforcerBlockerType::ENFORCER, &piece_src);
-    if (patch.indices.empty())
-        return {};
-
-    const auto tri_area2 = [](const Vec3f &a, const Vec3f &b, const Vec3f &c) {
-        return (b - a).cross(c - a).norm();
-    };
-    std::vector<float> src_area2(ntri, 0.f), covered2(ntri, 0.f);
-    for (size_t i = 0; i < ntri; ++i)
-        src_area2[i] = tri_area2(src.vertices[size_t(src.indices[i][0])], src.vertices[size_t(src.indices[i][1])],
-                                 src.vertices[size_t(src.indices[i][2])]);
-    for (size_t j = 0; j < patch.indices.size() && j < piece_src.size(); ++j) {
-        if (size_t(piece_src[j]) >= ntri)
-            continue;
-        const stl_triangle_vertex_indices &t = patch.indices[j];
-        covered2[size_t(piece_src[j])] += tri_area2(patch.vertices[size_t(t[0])], patch.vertices[size_t(t[1])],
-                                                    patch.vertices[size_t(t[2])]);
-    }
-    std::vector<uint8_t> full(ntri, 0);
-    for (size_t i = 0; i < ntri; ++i)
-        full[i] = (src_area2[i] > 0.f && covered2[i] >= 0.999f * src_area2[i]) ? 1 : 0;
-
-    // CSR pieces, kept for partly covered sources only - a full one answers every query "painted".
-    std::vector<int> part_start(ntri + 1, 0);
-    for (size_t j = 0; j < patch.indices.size() && j < piece_src.size(); ++j)
-        if (size_t(piece_src[j]) < ntri && !full[size_t(piece_src[j])])
-            ++part_start[size_t(piece_src[j]) + 1];
-    for (size_t i = 0; i < ntri; ++i)
-        part_start[i + 1] += part_start[i];
-    std::vector<std::array<Vec3f, 3>> part;
-    part.resize(size_t(part_start[ntri])); // not a constructor call: `vector<T> p(size_t(x[n]));` parses
-                                           // as a function declaration, and every use of `part` below
-                                           // then fails with something that does not mention the cause.
-    {
-        std::vector<int> fill(part_start.begin(), part_start.begin() + ntri);
-        for (size_t j = 0; j < patch.indices.size() && j < piece_src.size(); ++j) {
-            const size_t S = size_t(piece_src[j]);
-            if (S >= ntri || full[S])
-                continue;
-            const stl_triangle_vertex_indices &t = patch.indices[j];
-            part[size_t(fill[S]++)] = { patch.vertices[size_t(t[0])], patch.vertices[size_t(t[1])],
-                                        patch.vertices[size_t(t[2])] };
-        }
-    }
-
-    // Classify in parallel, then write the mask serially - TriangleSelector is not thread safe.
-    std::vector<uint8_t> painted(dst.indices.size(), 0);
-    // A rebuild can reorder faces without changing their geometry. For saved masks
-    // preserve the full brush tree on those faces, even for sub-facet dots.
-    std::vector<int> exact;
-    if (keep_saved_splits && src_data.bitstream.size() > 4 * src_data.triangles_to_split.size())
-        exact.assign(dst.indices.size(), -1);
-    tbb::parallel_for(tbb::blocked_range<size_t>(0, dst.indices.size()),
-                      [&](const tbb::blocked_range<size_t> &range) {
-        for (size_t i = range.begin(); i < range.end(); ++i) {
-            const stl_triangle_vertex_indices &t = dst.indices[i];
-            const Vec3f centroid = (dst.vertices[size_t(t[0])] + dst.vertices[size_t(t[1])] +
-                                    dst.vertices[size_t(t[2])]) / 3.f + dst_to_src;
-            size_t hit     = 0;
-            Vec3f  hit_pos = Vec3f::Zero();
-            if (AABBTreeIndirect::squared_distance_to_indexed_triangle_set(src.vertices, src.indices, src_tree,
-                                                                          centroid, hit, hit_pos) < 0.f ||
-                hit >= ntri)
-                continue;
-            if (!exact.empty() && part_start[hit] != part_start[hit + 1]) {
-                const auto &face = src.indices[hit];
-                if (dst.vertices[t[0]] == src.vertices[face[0]] && dst.vertices[t[1]] == src.vertices[face[1]] &&
-                    dst.vertices[t[2]] == src.vertices[face[2]]) {
-                    exact[i] = int(hit);
-                    continue;
-                }
-            }
-            if (full[hit]) {
-                painted[i] = 1;
-                continue;
-            }
-            for (int k = part_start[hit]; k < part_start[hit + 1]; ++k)
-                if (point_in_triangle_coplanar(hit_pos, part[size_t(k)])) {
-                    painted[i] = 1;
-                    break;
-                }
-        }
-    });
-
-    TriangleSelector dst_sel(dst_mesh);
-    if (!exact.empty()) {
-        TriangleSelector::TriangleSplittingData copied;
-        const auto &trees = src_data.triangles_to_split;
-        for (size_t i = 0; i < exact.size(); ++i) {
-            if (exact[i] < 0) continue;
-            const auto it = std::lower_bound(trees.begin(), trees.end(), exact[i],
-                [](const auto &tree, int index) { return tree.triangle_idx < index; });
-            if (it == trees.end() || it->triangle_idx != exact[i]) continue;
-            const auto end = it + 1 == trees.end() ? src_data.bitstream.size() : size_t((it + 1)->bitstream_start_idx);
-            copied.triangles_to_split.emplace_back(int(i), int(copied.bitstream.size()));
-            copied.bitstream.insert(copied.bitstream.end(), src_data.bitstream.begin() + it->bitstream_start_idx,
-                                    src_data.bitstream.begin() + end);
-        }
-        dst_sel.deserialize(copied, false);
-    }
-    for (size_t i = 0; i < painted.size(); ++i)
-        if (painted[i])
-            dst_sel.set_facet(int(i), EnforcerBlockerType::ENFORCER);
-    return dst_sel.serialize();
 }
 
 // Edge of the RGB lookup cube make_palette_quantizer() builds. 24 gives 13824 cells - far finer than
@@ -5538,8 +5399,7 @@ void PlusMasks::replace_texture_mesh(Model &model, ModelVolume &part, TriangleMe
                 const auto &src = part.mesh().its;
                 if (tree.empty())
                     tree = AABBTreeIndirect::build_aabb_tree_over_indexed_triangle_set(src.vertices, src.indices);
-                mask->paint.set_data(remap_texture_paint_spatial(part.mesh(), mask->paint.get_data(), tree,
-                                                                next, Vec3f::Zero(), true));
+                mask->paint.set_data(PlusSurface::transfer_paint(part.mesh(), mask->paint.get_data(), tree, next));
             }
             saved[i] = std::move(mask);
         }
@@ -6320,7 +6180,7 @@ TextureDisplacementPrepareResult GLGizmoTextureDisplacement::prepare_mesh(
             for (int i = 0; i < int(TEXTURE_DISPLACEMENT_MAX_LAYERS); ++i) {
                 // Both meshes are the volume's own local frame, so there is no shift between them.
                 carried[size_t(i)] =
-                    remap_texture_paint_spatial(mesh, current[size_t(i)], old_tree, new_mesh, Vec3f::Zero());
+                    PlusSurface::transfer_paint(mesh, current[size_t(i)], old_tree, new_mesh);
                 any = any || !carried[size_t(i)].bitstream.empty();
             }
             mesh    = std::move(new_mesh);

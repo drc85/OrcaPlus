@@ -22,6 +22,8 @@
 #include "libslic3r/MeshRepair.hpp"
 #include "libslic3r/Model.hpp"
 #include "libslic3r/PlusSurface.hpp"
+#include "libslic3r/PlusSurfaceOverlay.hpp"
+#include "libslic3r/PlusSurfaceTransfer.hpp"
 #include "libslic3r/ObjectID.hpp"
 #include "libslic3r/TriangleSelector.hpp"
 #include "libslic3r/Geometry.hpp"
@@ -953,6 +955,37 @@ TEST_CASE("A color mask restores only the selected filament after clearing the s
     CHECK_FALSE(selector.has_facets(EnforcerBlockerType::Extruder2));
     CHECK(restored.paint.get_triangle_as_string(1) == "4");
     CHECK(restored.paint.get_triangle_as_string(5).empty());
+}
+
+TEST_CASE("A partial mask replaces only its side of a painted face and repeated LOAD is stable", "[Model][PlusSurface][Regression]")
+{
+    SavedSurfaceMask fixture;
+    PlusSurface::Snapshot base, mask;
+    base.paint.set_triangle_from_string(3, "2C"); // Filament 5 uses the extended encoding.
+    mask.paint.set_triangle_from_string(3, "401");
+    const auto overlay = PlusSurface::overlay_paint(base.paint.get_data(), mask.paint.get_data());
+    REQUIRE(overlay.has_value());
+    TriangleSelector result(fixture.part->mesh());
+    result.deserialize(*overlay);
+    CHECK(result.has_facets(EnforcerBlockerType::Extruder1));
+    CHECK(result.has_facets(EnforcerBlockerType::Extruder5));
+    const auto repeat = PlusSurface::overlay_paint(*overlay, mask.paint.get_data());
+    REQUIRE(repeat.has_value());
+    CHECK(repeat->bitstream == overlay->bitstream);
+}
+
+TEST_CASE("Projecting a colour boundary onto displaced triangles preserves both colours", "[Model][PlusSurface][Regression]")
+{
+    SavedSurfaceMask fixture;
+    PlusSurface::Snapshot colours;
+    colours.paint.set_triangle_from_string(3, "42C1");
+    const auto &mesh = fixture.part->mesh();
+    const auto tree = AABBTreeIndirect::build_aabb_tree_over_indexed_triangle_set(mesh.its.vertices, mesh.its.indices);
+    const auto transferred = PlusSurface::transfer_paint(mesh, colours.paint.get_data(), tree, mesh, Vec3f(0.001f, 0.001f, 0.001f));
+    TriangleSelector result(mesh);
+    result.deserialize(transferred);
+    CHECK(result.has_facets(EnforcerBlockerType::Extruder1));
+    CHECK(result.has_facets(EnforcerBlockerType::Extruder5));
 }
 
 TEST_CASE("A paint selector restores partial texture facets after removing a preceding object", "[Model][PlusSurface][Regression]")

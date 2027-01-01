@@ -94,6 +94,12 @@ public:
 
     // BBS
     bool on_number_key_down(int number);
+    void remap_selected_filament(const std::map<int, int>& moves)
+    {
+        const auto it = moves.find(int(m_selected_extruder_idx));
+        if (it != moves.end())
+            m_selected_extruder_idx = size_t(it->second);
+    }
     bool on_tool_shortcut(Shortcut shortcut) override;
 
 protected:

@@ -20,6 +20,8 @@
 #include "slic3r/GUI/GUI_App.hpp"
 #include "slic3r/GUI/Camera.hpp"
 #include "slic3r/GUI/Plater.hpp"
+#include "slic3r/GUI/NotificationManager.hpp"
+#include "libslic3r/PlusSurfaceOverlay.hpp"
 #include "slic3r/GUI/OpenGLManager.hpp"
 #include "slic3r/Utils/UndoRedo.hpp"
 #include "libslic3r/Model.hpp"
@@ -533,17 +535,20 @@ bool creatorPanel(PlusMasks::Field& f,double diameter,double height,const std::f
     }
     if(!ImGui::Button("Apply stamp",{-1,0})&&!creatorClick)return false;
     creatorClick=false;
-    PlusMasks::Field out;out.w=1024;out.h=512;out.data.resize(out.w*out.h);
+    // Match the brush density and keep the resolution of earlier strokes.
+    PlusMasks::Field out;
+    out.w=std::clamp(std::max(f.w,int(std::ceil(8.*PI*diameter))),1024,2048);
+    out.h=std::clamp(std::max(f.h,int(std::ceil(8.*height))),512,2048);
+    out.data.resize(size_t(out.w)*out.h);
+    const int map=repeater==2?wrapMapping:mapping;
     const float cs=std::cos(rotation*PI/180),sn=std::sin(rotation*PI/180);
     const float extent=std::max(.01f,brushSize*scaleFactor*2);
-    for(int j=0;j<out.h;++j)for(int i=0;i<out.w;++i){
-        double u=(i+.5)/out.w,v=(j+.5)/out.h;
+    auto stamp=[&](double u,double v){
         float x,y;
         if(!surface){
             x=float(std::remainder(u-cx,1.)*diameter*PI)/extent;
             y=float((cy-v)*height)/extent;
         }else{
-            int map=repeater==2?wrapMapping:mapping;
             if(map==0){
                 x=float((u-.5)*copies);
                 y=float(repeater==2?(.5-v)*rows:(1-v)*height/pitch);
@@ -557,10 +562,21 @@ bool creatorPanel(PlusMasks::Field& f,double diameter,double height,const std::f
             }
         }
         int value=sampleStamp(x,y,cs,sn);
-        out.data[j*out.w+i]=value>=0&&((value>=threshold)!=invert)?255:0;
+        return value>=0&&((value>=threshold)!=invert);
+    };
+    // Use fractional edge coverage instead of thresholding a single texel.
+    // Avoid four profile evaluations per texel on the radius-dependent projections.
+    const bool supersample=!surface||map==0;
+    const bool keep=f.valid()&&std::any_of(f.data.begin(),f.data.end(),[&](unsigned char x){return f.invert?x!=255:x!=0;});
+    for(int j=0;j<out.h;++j)for(int i=0;i<out.w;++i){
+        const double u=(i+.5)/out.w,v=(j+.5)/out.h;
+        const double du=.25/out.w,dv=.25/out.h;
+        const int covered=supersample?
+            stamp(u-du,v-dv)+stamp(u+du,v-dv)+stamp(u-du,v+dv)+stamp(u+du,v+dv):4*stamp(u,v);
+        int value=(255*covered+2)/4;
+        if(keep&&value<255)value=std::max(value,int(std::lround(255*f.sample(u,v))));
+        out.data[j*out.w+i]=static_cast<unsigned char>(value);
     }
-    if(f.valid())for(int j=0;j<out.h;++j)for(int i=0;i<out.w;++i)
-        if(!out.data[j*out.w+i])out.data[j*out.w+i]=(unsigned char)(255*f.sample((i+.5)/out.w,(j+.5)/out.h));
     f=std::move(out);return true;
 }
 
@@ -2006,6 +2022,16 @@ void GLGizmoPainterBase::on_set_state()
                 if(idx>=m_triangle_selectors.size())break;
                 auto& src=m_triangle_selectors[idx++];
                 if(candidate!=part||!src||&src->stamp_mesh()!=&part->mesh())continue;
+                auto commit_mask = [&] {
+                    src->request_update_render_data(true);
+                    update_model_object();
+                    m_parent.set_as_dirty();
+                    // The brush defaults to the first spool if its previous slot disappeared.
+                    if (get_painter_type() == PainterGizmoType::MM_SEGMENTATION &&
+                        int(state) == std::max(1, part->extruder_id()))
+                        pl->get_notification_manager()->push_notification(
+                            _u8L("Mask loaded with the part's base filament. Select a different filament and click LOAD for a visible colour change."));
+                };
                 // Creator masks consist of complete original facets. Apply these
                 // directly on the verified mesh, preserving other painted faces.
                 const auto& data=paint.get_data();
@@ -2018,8 +2044,7 @@ void GLGizmoPainterBase::on_set_state()
                         const auto offset=item.bitstream_start_idx;
                         if(data.bitstream[offset+2])src->set_facet(item.triangle_idx,state);
                     }
-                    src->request_update_render_data(true);
-                    update_model_object();m_parent.set_as_dirty();
+                    commit_mask();
                     return true;
                 }
                 TriangleSelector temp(part->mesh());
@@ -2028,11 +2053,16 @@ void GLGizmoPainterBase::on_set_state()
                 temp.remap_triangle_state(map);
                 if(!temp.has_facets(state))return false;
                 auto existing=src->serialize(),updated=temp.serialize();
-                if(!existing.triangles_to_split.empty())
-                    updated=TriangleSelector::remap_painting(part->mesh().its,updated,part->mesh().its,Transform3d::Identity(),std::cref(existing));
+                if (!existing.triangles_to_split.empty()) {
+                    if (auto exact = PlusSurface::overlay_paint(existing, updated))
+                        updated = std::move(*exact);
+                    else
+                        updated = TriangleSelector::remap_painting(part->mesh().its, updated, part->mesh().its,
+                                                                   Transform3d::Identity(), std::cref(existing));
+                }
                 Plater::TakeSnapshot snapshot(pl,"Load surface mask",UndoRedo::SnapshotType::GizmoAction);
-                src->deserialize(updated,true);src->request_update_render_data(true);
-                update_model_object();m_parent.set_as_dirty();
+                src->deserialize(updated,true);
+                commit_mask();
                 return true;
             }
             return false;

@@ -162,6 +162,7 @@ static std::string plus_read_svg_tile(const wxString& filename)
 #include "Plater.hpp"
 #include "GUI_App.hpp"
 #include "PlusMaskUI.hpp"
+#include "PlusPrinterPalette.hpp"
 #include "PlusNotice.hpp"
 #include "Selection.hpp"
 #include "Camera.hpp"
@@ -9021,16 +9022,22 @@ bool Tab::select_preset(
         bool flushing_volumes_loaded = false;
         // Orca: update presets for the selected printer
         if (m_type == Preset::TYPE_PRINTER && wxGetApp().app_config->get_bool("remember_printer_config")) {
-            // A saved project keeps its filaments, and so does an unsaved one using any filament but the first.
-            Plater             *plater = wxGetApp().plater();
-            const std::set<int> used   = plater->get_partplate_list().get_extruders();
-            const bool keep_project_filaments = !plater->get_project_filename().IsEmpty() || (!used.empty() && used != std::set<int>{1});
-            m_preset_bundle->update_selections(*wxGetApp().app_config, keep_project_filaments);
+            Plater *plater = wxGetApp().plater();
             const std::string &printer_name = m_presets->get_selected_preset_name();
+            const auto *choice = PlusPrinterPalette::active;
+            const bool manual = printer_switched && choice && choice->printer == printer_name && !plater->is_loading_project();
+            // The Printer menu has resolved missing slots. A project import or
+            // preset reload still keeps the project's own filament assignments.
+            const std::set<int> used = plater->get_partplate_list().get_extruders();
+            const bool keep_project_filaments = !manual &&
+                (!plater->get_project_filename().IsEmpty() || (!used.empty() && used != std::set<int>{1}));
+            if (manual) plater->sidebar().clear_combos_filament_badge();
+            auto &settings = manual ? choice->settings : *wxGetApp().app_config;
+            m_preset_bundle->update_selections(settings, keep_project_filaments);
             flushing_volumes_loaded = !keep_project_filaments &&
-                wxGetApp().app_config->has_printer_setting(printer_name, "flush_volumes_matrix");
+                settings.has_printer_setting(printer_name, "flush_volumes_matrix");
             if (flushing_volumes_loaded)
-                flushing_types = m_preset_bundle->remembered_flushing_volume_types(*wxGetApp().app_config, printer_name);
+                flushing_types = m_preset_bundle->remembered_flushing_volume_types(settings, printer_name);
             const size_t filament_count = m_preset_bundle->filament_presets.size();
             wxGetApp().plater()->sidebar().on_filament_count_change(filament_count);
             // Model paint and filament assignments past the new count must survive, so switching back restores them.

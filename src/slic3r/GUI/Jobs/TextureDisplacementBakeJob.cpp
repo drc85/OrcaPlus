@@ -6,6 +6,7 @@
 #include <string>
 #include <vector>
 #include "libslic3r/TextureDisplacement.hpp"
+#include "libslic3r/PlusSurfaceTransfer.hpp"
 #include "libslic3r/Point.hpp"
 #include <exception>
 #include <cstddef>
@@ -203,7 +204,14 @@ void TextureDisplacementBakeJob::finalize(bool canceled, std::exception_ptr &ept
             if (topology_changed) {
                 before[0] = volume->supported_facets.get_data();
                 before[1] = volume->seam_facets.get_data();
-                before[2] = volume->mmu_segmentation_facets.get_data();
+                // Resolve filament boundaries on the source mesh before replacing it.
+                // Keep sub-facet colour transitions even where the relief moved the surface.
+                const auto &paint = volume->mmu_segmentation_facets.get_data();
+                if (!paint.bitstream.empty()) {
+                    const auto &src = volume->mesh().its;
+                    const auto tree = AABBTreeIndirect::build_aabb_tree_over_indexed_triangle_set(src.vertices, src.indices);
+                    before[2] = PlusSurface::transfer_paint(volume->mesh(), paint, tree, m_results[i].mesh);
+                }
                 before[3] = volume->fuzzy_skin_facets.get_data();
             }
 
@@ -215,6 +223,10 @@ void TextureDisplacementBakeJob::finalize(bool canceled, std::exception_ptr &ept
                                                                 &volume->mmu_segmentation_facets,
                                                                 &volume->fuzzy_skin_facets };
                 for (size_t ch = 0; ch < target.size(); ++ch) {
+                    if (target[ch] == &volume->mmu_segmentation_facets) {
+                        target[ch]->set_data(std::move(before[ch]));
+                        continue;
+                    }
                     const std::vector<uint8_t> state =
                         transfer_facet_paint(input.base_mesh, before[ch], volume->mesh().its);
                     // Nothing was painted in this channel, or there is nothing to paint it onto: either
