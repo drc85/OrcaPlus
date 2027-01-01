@@ -181,6 +181,10 @@ Draw a vase, shade or container by editing its side profile and cross-sections. 
 | :---: | :---: |
 | <a href="docs/images/orca-plus/array.png"><img src="docs/images/orca-plus/array.png" width="365" alt="Array of 100 cubes on the Snapmaker U1 plate"></a> | <a href="docs/images/orca-plus/edge.png"><img src="docs/images/orca-plus/edge.png" width="365" alt="Preview of three selected edges with a 1 mm chamfer"></a> |
 
+| Fins · Breakaway supports | Thread · External thread |
+| :---: | :---: |
+| <a href="docs/images/orca-plus/fins.png"><img src="docs/images/orca-plus/fins.png" width="365" alt="Four yellow support fins beneath a tilted cube, with thickness, spacing and breakaway gap controls"></a> | <a href="docs/images/orca-plus/thread.png"><img src="docs/images/orca-plus/thread.png" width="365" alt="External thread preview on a 27 mm shaft with controls for pitch, depth and radial tolerance"></a> |
+
 <p align="center">
   <a href="docs/images/orca-plus/shell.png"><img src="docs/images/orca-plus/shell.png" width="640" alt="Shell settings, a hollow cube, a Voronoi shell and two halves with a mating rim"></a><br>
   <em>Shell with a connector, a hollow interior and a Voronoi example.</em>
