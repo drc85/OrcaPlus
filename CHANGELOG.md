@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Added 14 clickable screenshots to the README, covering printer and web tabs, Split View, themes, the library, filament and slicing controls, Gridfinity and the assistant.
+
 ## [1.0.3](https://github.com/drc85/OrcaPlus/releases/tag/v1.0.3) — 2027-01-01
 
 - Renamed the sliced plate button to **View** and aligned the eye icon with the other workspace controls.

@@ -30,7 +30,7 @@ Please use it at your own risk, and feel free to report any bugs you encounter. 
 Orca+ is my independent fork of [OrcaSlicer](https://github.com/OrcaSlicer/OrcaSlicer). I started with a plugin and wanted more freedom to change the interface. That grew into a new workspace for multiple printers, tools for building models directly on the plate and experiments with how the nozzle lays down material.
 
 > [!TIP]
-> **Gridfinity is included as a working example plugin.** I built it to develop and test the new plugin structure and show what you can add to Orca+. Enable **Gridfinity** in **Plugins** to make bins and baseplates, or [open the Python example](resources/orca_plus/examples/orca_gridfinity_plugin_any.py) to see how it works.
+> **Gridfinity is included as a working example plugin.** I built it to develop and test the new plugin structure and show what you can add to Orca+. Enable **Gridfinity** in **Plugins** to make bins and baseplates. [See the panel](#gridfinity-as-a-plugin-example) or [open the Python example](resources/orca_plus/examples/orca_gridfinity_plugin_any.py) to see how it works.
 
 ### New in the 1.0.3 build
 
@@ -77,6 +77,10 @@ Sign in to OrcaCloud and subscribe to the libraries you want. In Orca+, open **P
 | **+ tab** · 3D tools | [Split3MF](https://split3mf.com/) · [Sloyd](https://www.sloyd.ai/) · [Tripo](https://studio.tripo3d.com/) · [iDither](https://idither.com/) |
 | **Additional resources** | [Bamboo Network Plugin on OrcaCloud](https://cloud.orcaslicer.com/app/plugins/shared-plugins/5d35283e-0378-474d-8d3a-6d8f718fddeb) · [BumpMesh Textures on OrcaCloud](https://cloud.orcaslicer.com/app/plugins/shared-plugins/3688fd9b-34ad-4446-bc55-7abaa7389dca) |
 
+| Open a printer or website with **+** | Browse MakerWorld in a tab |
+| :---: | :---: |
+| <a href="docs/images/orca-plus/new-tab.png"><img src="docs/images/orca-plus/new-tab.png" width="365" alt="New tab menu with printer profiles, eight web shortcuts and Edit List"></a> | <a href="docs/images/orca-plus/makerworld-tab.png"><img src="docs/images/orca-plus/makerworld-tab.png" width="365" alt="MakerWorld open beside the Bambu Lab H3C project tab"></a> |
+
 ## What changed at a glance
 
 - **New UI** with printer tabs, split view, camera overview, per-printer themes and a combined settings panel.
@@ -98,13 +102,40 @@ Sign in to OrcaCloud and subscribe to the libraries you want. In Orca+, open **P
 
 ## A redesigned interface
 
+Select a screenshot to open it at full size.
+
+### Home and themes
+
 - **New workspace** — Switch between Prepare, View and Device from the top bar. Printer, nozzle, plate and filament controls stay together. The main action changes from Slice to Reslice as the plate changes.
+- **Home** — Open a recent project, customize the toolbar or go straight to Plugins, Preferences and the Theme Editor.
+- **Per-printer themes** — Start with Sunset, Glacier or Violet. Edit gradients, menus, tool icons, viewport and toolpath colors. Share palettes as `.orcatheme` files and customize the splash glow.
+
+| Home menu | Theme Editor |
+| :---: | :---: |
+| <a href="docs/images/orca-plus/home-menu.png"><img src="docs/images/orca-plus/home-menu.png" width="365" alt="Home menu with project commands, calibration, plugins and Orca PLUS preferences"></a> | <a href="docs/images/orca-plus/theme-editor.png"><img src="docs/images/orca-plus/theme-editor.png" width="365" alt="H3C theme settings for toolbar colors, button gradients, the viewport and the assistant"></a> |
+
+### Printer tabs and Split View
+
 - **Printer tabs** — Keep up to four projects open with independent printer settings. Move from a two-filament setup to ten colors without shifting the Add button and the other tools.
 - **Split View and Camera View** — Arrange two to four printer workspaces side by side. Drag tabs to swap panes or check available camera views together.
 - **New Tab library** — Open websites in tabs, launch desktop apps and edit up to eleven shortcuts. The starter list includes MakerWorld, Aimia, Printables, Snapmaker Models, Split3MF, Sloyd, Tripo and iDither.
+
+| Two panes · Monitor both printers | Four panes · Monitor and prepare |
+| :---: | :---: |
+| <a href="docs/images/orca-plus/split-view-two.png"><img src="docs/images/orca-plus/split-view-two.png" width="365" alt="Bambu Lab H3C Device view beside the Snapmaker U1 dashboard"></a> | <a href="docs/images/orca-plus/split-view-four.png"><img src="docs/images/orca-plus/split-view-four.png" width="365" alt="Two printer dashboards on the left and their build plates on the right"></a> |
+
+### Extras and the model library
+
+Open **Extras** in the top right to reach **Library**, **Project** and tools for the current printer. Choose **Library** to browse SVGs and models. The **Bamboo Network** entry shown here comes from the [optional plugin](#bambu-cloud-printing-requires-a-separate-plugin).
+
+| Extras · Workspace tools | Library · SVGs and models |
+| :---: | :---: |
+| <a href="docs/images/orca-plus/extras-menu.png"><img src="docs/images/orca-plus/extras-menu.png" width="365" alt="Extras menu with Library, Project, Bambu printer tools and an optional plugin"></a> | <a href="docs/images/orca-plus/svg-library.png"><img src="docs/images/orca-plus/svg-library.png" width="365" alt="Floating library showing folders and a grid of SVG thumbnails beside the build plate"></a> |
+
+### Workspace controls
+
 - **Fewer trips through menus** — Global process and object settings share one panel. Customize the toolbar, pin menus and move, rotate or scale with the combined Transform tool.
-- **Per-printer themes** — Start with Sunset, Glacier or Violet. Edit gradients, menus, tool icons, viewport and toolpath colors. Share palettes as `.orcatheme` files and customize the splash glow.
-- **Workspace preferences** — Set movement increments, rotation snapping, startup behavior, sound and asset folders. Tune thumbnail size and grid density. Scroll through a panel without nudging a slider until you hover over it for 750 ms.
+- **Workspace preferences** — Set movement increments, rotation snapping, startup behavior, sound and asset folders. Tune thumbnail size and grid density. Tool sliders respond to the mouse wheel immediately. In the settings panel, hover over a slider for 750 ms before scrolling to change its value.
 
 <p align="center">
   <a href="docs/images/orca-plus/transform.png"><img src="docs/images/orca-plus/transform.png" width="640" alt="Transform gizmo on a painted cube with Move, Rotate and Scale controls"></a><br>
@@ -172,7 +203,13 @@ Draw a vase, shade or container by editing its side profile and cross-sections. 
 
 ## Surface & Toolpath
 
-Open **Process → Surface & Toolpath** to find the mask thumbnails, Fuzzy Skin, Vase and Extras. For a first experiment, choose **G-code manipulation** under Fuzzy Skin. Use **Contour** for a whole perimeter or **Painted only** for selected areas.
+Open **Process → Surface & Toolpath** to find the mask thumbnails, Fuzzy Skin, Vase and Extras. Use **Contour** for a whole perimeter or **Painted only** for selected areas.
+
+To try the pattern shown below, set **Fuzzy skin noise type** to **G-code manipulation**. Select **Non-Planar**, choose **Stitches** under **Structure** and adjust **Depth** and **Spacing** in the live preview.
+
+| Fuzzy Skin · Choose G-code manipulation | Stitches · Preview the toolpath |
+| :---: | :---: |
+| <a href="docs/images/orca-plus/fuzzy-skin-mode.png"><img src="docs/images/orca-plus/fuzzy-skin-mode.png" width="365" alt="Fuzzy skin noise type menu with G-code manipulation highlighted below Ripple"></a> | <a href="docs/images/orca-plus/stitches-preview.png"><img src="docs/images/orca-plus/stitches-preview.png" width="365" alt="Live 3D preview of the repeating Stitches pattern with depth, spacing and Z-tilt controls"></a> |
 
 - **Live Slice 3D** — Click the orange lines to inspect how a setting changes the walls. Rotate, pan and zoom around the model. The preview runs on a copy. Check infill, extrusion and plugin changes in the final slice.
 - **Stitches** — Create repeating stitch patterns around the contour. Positive Z-tilt can move the nozzle up and down along eligible spiral turns.
@@ -184,6 +221,10 @@ Open **Process → Surface & Toolpath** to find the mask thumbnails, Fuzzy Skin,
 - **Columns, Mesh and Lace** — Explore the shape on a selected object. These three studies are preview-only and currently produce no printable lattice paths.
 
 ## Slicing
+
+<a href="docs/images/orca-plus/slicing-extras.png"><img src="docs/images/orca-plus/slicing-extras.png" width="166" align="right" alt="Process Extras showing Fine Layers, Wave overhangs, Conformal infill, SVG infill, Brick Layers and three previews"></a>
+
+Find these controls under **Process → Surface & Toolpath → Extras** in the left panel. The **Open** buttons for Columns, Mesh and Lace launch previews.
 
 ### Fine Layers
 
@@ -204,7 +245,14 @@ Print a detailed outer skin while retaining thicker interior layers. On a **0.20
 
 Choose one of these two infill modes at a time. Both affect internal sparse fill. Solid top and bottom skins keep their usual paths.
 
+<br clear="all">
+
 ## Printers and monitoring
+
+<p align="center">
+  <a href="docs/images/orca-plus/filament-menu.png"><img src="docs/images/orca-plus/filament-menu.png" width="640" alt="H3C filament dropdown with two columns of color swatches, material presets and flushing controls"></a><br>
+  <em>Select the colored numbers in the toolbar to edit filaments, set flushing volumes or add a mixed filament.</em>
+</p>
 
 ### Bambu Lab H3C and P3C
 
@@ -238,6 +286,11 @@ Choose sounds for completion and errors. A green check marks a finished job. A r
 
 I used Gridfinity to build and test the path from a Python plugin to a tool on the plate. You can try it without writing any code. Enable **Gridfinity** in **Plugins**, open the **Plugin** tool, choose a preset, check the dimensions and press **Make**.
 
+<p align="center">
+  <a href="docs/images/orca-plus/gridfinity.png"><img src="docs/images/orca-plus/gridfinity.png" width="640" alt="Gridfinity panel in the upper right with Bin, Divided, Pockets, Solid and Plate presets and an open bin preview"></a><br>
+  <em>A 2 × 1 bin, four units high. Check the dimensions in the preview before choosing Make.</em>
+</p>
+
 For a starting point for your own plugin, [follow the Python implementation](resources/orca_plus/examples/orca_gridfinity_plugin_any.py#L439-L468).
 
 1. `register_capabilities()` requests tool access and registers the script.
@@ -253,6 +306,11 @@ The [illustrated Gridfinity panel](src/slic3r/GUI/PlusGridfinityPage.ipp) is par
 - **Plugin extensions** — Add toolbar tools, settings pages for printers, filaments and processes, and custom theme colors through the existing OrcaSlicer plugin system.
 - **Assistant sidebar** — Connect configured Codex, Claude Code or OpenCode clients. MCP can open supported tools and adjust Creator dimensions, wall thickness and twist. Chat mode supports Gemini or a local Ollama model.
 - **Report Bug** — Prepare a report, search for duplicates, export Markdown or draft a GitHub issue. Review screenshots and logs before sharing. The composer needs Python 3.11+ with Tcl/Tk.
+
+<p align="center">
+  <a href="docs/images/orca-plus/assistant-sidebar.png"><img src="docs/images/orca-plus/assistant-sidebar.png" width="640" alt="Orca+ assistant sidebar with Gemini Login, Open MCP Settings and example prompts beside a Snapmaker U1 plate"></a><br>
+  <em>Use Gemini for browser chat or open MCP Settings to connect a client that can work on the plate.</em>
+</p>
 
 ## Documentation
 
