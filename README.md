@@ -25,7 +25,7 @@ Please use it at your own risk, and feel free to report any bugs you encounter. 
 >
 > **Setup** — Subscribe on OrcaCloud, open **Plugins** in Orca+, refresh the list and enable **Persano’s Bamboo Network Plugin**. Restart Orca+, finish setup in the **Bamboo Network** tab and sign in to **Bambu Cloud**. You can skip this for local Snapmaker U1 printing.
 
-<img src="resources/images/orca_plus_mark.svg" width="72" alt="Orca+">
+
 
 **Made with the help of [CODEX](https://openai.com/codex/)** · I’ve personally tested Orca+ only on **Windows 11** with the **Snapmaker U1** and **Bambu Lab H3C**.
 
@@ -181,10 +181,16 @@ Choose one of these two infill modes at a time. Both affect internal sparse fill
 - **Filament mapping** — Check the model, time, material weight, loaded colors and toolheads. Click a matching head to assign a filament. Selecting an occupied head swaps the assignments.
 - **Print options** — Choose flow calibration, time-lapse and auto leveling. Only **Start Print** sends the job. The built-in workflow keeps Preview open and works independently of Set & Send.
 
-<img width="1919" height="1030" alt="Screenshot 2027-01-01 135718" src="https://github.com/user-attachments/assets/4b2a60b1-bd03-449a-84e3-1f4dd88c31b0" />
-<img width="1919" height="1030" alt="Screenshot 2027-01-01 135718" src="https://github.com/user-attachments/assets/143f9114-768d-4f23-a528-be7cd020faad" />
+
+
+
+<img width="1912" height="1027" alt="Screenshot 2027-01-01 135043" src="https://github.com/user-attachments/assets/fa60107e-0c2c-40d0-bbf1-2ebd7310c594" />
+
 <img width="1919" height="1031" alt="Screenshot 2027-01-01 135735" src="https://github.com/user-attachments/assets/a905caef-2f2b-4d9f-879f-432628022fd2" />
-<img width="1919" height="1027" alt="Screenshot 2027-01-01 135428" src="https://github.com/user-attachments/assets/e182c981-0f90-4f18-a843-a9ce4a8a15ba" />
+
+
+
+
 
 
 ### Windows notifications
@@ -226,7 +232,13 @@ I built Orca+ on the work of many other developers. Thank you to everyone who sh
 - [aiden0rchad’s rack UI](https://github.com/OrcaSlicer/OrcaSlicer/pull/18242) and [Bambu Studio’s nozzle editor](https://github.com/bambulab/BambuStudio/blob/613ba466542f049150998e17ebfb76cb03311863/src/slic3r/GUI/Widgets/NozzleSettingsCardDialog.cpp) informed the picker. Bambu Studio supplied the [nozzle artwork](https://github.com/bambulab/BambuStudio/tree/23a33758933e712c6041e1f8f135f7d6b50004aa/resources/images) and [toolhead images](https://github.com/bambulab/BambuStudio/tree/613ba466542f049150998e17ebfb76cb03311863/resources/images).
 - [Bambu Studio’s camera control](https://github.com/bambulab/BambuStudio/blob/master/src/slic3r/GUI/MediaPlayCtrl.cpp) and [file transfer API](https://github.com/bambulab/BambuStudio/blob/master/src/slic3r/Utils/FileTransferObject.cpp) informed the still-image workflow.
 - [Snapmaker Orca’s print window](https://github.com/Snapmaker/OrcaSlicer/blob/main/src/slic3r/GUI/WebPreprintDialog.cpp) inspired the U1 dialog. Special thanks to **Marty at LayerLab** for [Set & Send](https://layerlab.store/pages/set-and-send) on [OrcaCloud](https://cloud.orcaslicer.com/app/plugins/plugin-hub/5ff7e03e-bb1e-4bba-9c19-43ab523801e7), the reference for tool mapping, status queries and print options.
-<img width="1912" height="1027" alt="Screenshot 2027-01-01 135043" src="https://github.com/user-attachments/assets/fa60107e-0c2c-40d0-bbf1-2ebd7310c594" />
+
+
+<img width="1919" height="1030" alt="Screenshot 2027-01-01 135718" src="https://github.com/user-attachments/assets/4b2a60b1-bd03-449a-84e3-1f4dd88c31b0" />
+
+
+<img width="1919" height="1027" alt="Screenshot 2027-01-01 135428" src="https://github.com/user-attachments/assets/e182c981-0f90-4f18-a843-a9ce4a8a15ba" />
+
 
 
 ### Ideas behind the surface and toolpath experiments
