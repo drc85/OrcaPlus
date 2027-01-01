@@ -5,7 +5,15 @@
 
 <img width="1919" height="1029" alt="image" src="https://github.com/user-attachments/assets/0fcde65c-d11b-4632-81bf-298d529d0183" />
 
+⚠️ IMPORTANT NOTE – PLEASE READ BEFORE TESTING
 
+Orca+ is based on a nightly build of OrcaSlicer and should still be considered experimental.
+
+While everything should work as intended, there are so many features, settings and possible combinations that I simply haven't had enough time to test them all. I cannot guarantee that everything will work flawlessly or that nothing will go wrong.
+So far, I've only tested Orca+ on Windows 11 with the Snapmaker U1 and Bambu Lab H3C.
+If you're relatively new to 3D printing or feel uncomfortable testing experimental software, I'd recommend waiting for a more thoroughly tested release.
+Please NEVER leave your printer unattended while testing Orca+! Stay close enough to stop the print immediately if anything unexpected happens.
+Please use it at your own risk, and feel free to report any bugs you encounter. Your feedback helps me improve Orca+ for everyone! ❤️
 
 
 ## Bambu Cloud printing requires a separate plugin
