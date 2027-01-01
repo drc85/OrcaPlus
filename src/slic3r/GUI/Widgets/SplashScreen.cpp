@@ -186,7 +186,7 @@ void paint_splash(wxWindow& target, wxDC& dc, const SplashArt& art, const wxStri
                 auto extent=canvas.GetTextExtent(text);
                 canvas.DrawText(text,(width-extent.x)/2,int(center*c_sz.y)-extent.y/2);
             };
-            label("Orca PLUS 1.0.0 BETA",17,.685,true,wxColour("#FFF4F2"));
+            label("Orca+ 1.0.1 BETA",17,.685,true,wxColour("#FFF4F2"));
             label(wxString::FromUTF8(plusBaseVersion()),11,.728,false,wxColour("#FFAD83"));
             auto byFont=art.action_font.Bold();
             byFont.SetPixelSize(wxSize(0,target.FromDIP(9)));

@@ -468,7 +468,7 @@ class PlusWorkspace final : public wxPanel {
         for(int i=0;i<toolCount;i++)if(toolActive(i)){tool=commands[i].label;break;}
         nlohmann::json info={{"profile",data_dir()},{"pid",GetCurrentProcessId()},
             {"printer",coverPreset},{"tab",page.ToStdString(wxConvUTF8)},{"tool",tool},
-            {"version",std::string("Orca PLUS 1.0.0 BETA / ")+SLIC3R_VERSION+" / "+__DATE__+" "+__TIME__}};
+            {"version",std::string("Orca+ 1.0.1 BETA / ")+SLIC3R_VERSION+" / "+__DATE__+" "+__TIME__}};
         {
             wxScreenDC screen;
             auto rect=frame->GetScreenRect();

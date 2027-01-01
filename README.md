@@ -1,4 +1,4 @@
-# Orca+ 1.0.0
+# Orca+ 1.0.1
 
 ## Bambu Cloud printing requires a separate plugin
 
@@ -13,9 +13,15 @@
 
 **Made with the help of [CODEX](https://openai.com/codex/)** · I’ve personally tested Orca+ only on **Windows 11** with the **Snapmaker U1** and **Bambu Lab H3C**.
 
-**[Download Orca+ 1.0.0 for Windows x64](https://github.com/drc85/OrcaPlus/releases/tag/v1.0.0)** · [Changelog](CHANGELOG.md) · [Developer guide](docs/OrcaPlus-Developers.md) · [Report a bug](https://github.com/drc85/OrcaPlus/issues)
+**[Download Orca+ 1.0.1 for Windows x64 (portable ZIP)](https://github.com/drc85/OrcaPlus/releases/download/v1.0.1/OrcaPlus-1.0.1-Windows-x64-Portable-Core.zip)** · [Changelog](CHANGELOG.md) · [Developer guide](docs/OrcaPlus-Developers.md) · [Report a bug](https://github.com/drc85/OrcaPlus/issues)
 
 Orca+ is my independent fork of [OrcaSlicer](https://github.com/OrcaSlicer/OrcaSlicer). I started with a plugin and wanted more freedom to change the interface. That grew into a new workspace for multiple printers, tools for building models directly on the plate and experiments with how the nozzle lays down material.
+
+### New in 1.0.1
+
+- **Gridfinity** slides in from the top left of **Prepare**. You can still rotate and inspect the model with the panel open.
+- **Local plugin installs** now update only the plugin you selected. Your other OrcaCloud plugins stay listed, and Orca+ checks for installed cloud plugins when you sign in.
+- **Plugins** now has two install options. Choose **Install plugin** for OrcaCloud or **Install local plugin** for a Python file or wheel. The starter pack button is gone.
 
 ## What’s in the ZIP
 
@@ -57,7 +63,7 @@ Sign in to OrcaCloud and subscribe to the libraries you want. In Orca+, open **P
 
 ## Quick start
 
-1. Download **OrcaPlus-1.0.0-Windows-x64-Portable-Core.zip** from Releases. Extract the entire folder to a short, writable path.
+1. Download [**OrcaPlus-1.0.1-Windows-x64-Portable-Core.zip**](https://github.com/drc85/OrcaPlus/releases/tag/v1.0.1) under **Assets**. Extract the entire folder to a short, writable path.
 2. Launch **Orca-PLUS.exe**. Leave **OrcaPLUS.portable** beside it. Your settings and accounts stay in **orca_plus_data**. Keep this folder private.
 3. Add a printer and check its nozzle, build plate and filament. For a local U1 or another Klipper printer, enter the printer’s address in the host settings.
 4. For Bambu Cloud printing, follow the [separate plugin setup](#bambu-cloud-printing-requires-a-separate-plugin) at the top of this page.
