@@ -48,7 +48,7 @@ Select any screenshot to open it at full size.
 ### Home and themes
 
 - **Live colors** — Open **Theme Editor** and adjust a swatch. The toolbar and active tab share a color. Preview solid colors or gradients for Accent, Print, Canvas and AI. Right-click a swatch and choose **Reset** to restore that field. Inactive states appear briefly so you can check the new color. Set **Outer splash glow** independently of **Splash glow**. Both use the same pulse.
-- **New workspace** — Switch between Prepare, View and Device from the top bar. Printer, nozzle, plate and filament controls stay together. The main action changes from Slice to Reslice as the plate changes.
+- **New workspace** — Switch between Prepare, View and Device from the top bar. Printer, nozzle, plate and filament controls stay together.
 - **Home** — Open a recent project, customize the toolbar or go straight to Plugins, Preferences and the Theme Editor.
 - **Per-printer themes** — Start with Sunset, Glacier or Violet. Edit gradients, menus, tool icons, viewport and toolpath colors. Share palettes as `.orcatheme` files and customize the splash glow.
 
@@ -61,6 +61,18 @@ Use **Home** for project commands and settings. Right-click a model in Prepare f
 | Home menu | Context menus |
 | :---: | :---: |
 | <a href="images/orca-plus/home-menu-detail.png"><img src="images/orca-plus/home-menu-detail.png" width="155" alt="Home menu with project shortcuts, plugins and Orca PLUS settings"></a> | <a href="images/orca-plus/context-menu.png"><img src="images/orca-plus/context-menu.png" width="183" alt="Object context menu with scroll arrows and a slim scrollbar"></a> |
+
+### Slice, View and Print
+
+<p align="center">
+  <a href="images/orca-plus/prepare-slice-view.svg"><img src="images/orca-plus/prepare-slice-view.svg" width="540" alt="Prepare before slicing, View showing the sliced plate, and Prepare with View and Print still available"></a>
+</p>
+
+1. In **Prepare**, click **Slice** to generate toolpaths. **Waiting for slice** means the plate is not ready to print.
+2. In **View**, check the toolpaths. Click **Print** to review the job or **Prepare** to return to the model.
+3. Back in **Prepare**, the green **View** button reopens the existing preview. **Print** stays available until a change invalidates the slice.
+
+If you change a setting that affects the toolpaths, click **Slice** in Prepare or **Reslice** in View to update the preview.
 
 ### Portable updates
 

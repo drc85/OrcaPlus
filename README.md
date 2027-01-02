@@ -222,6 +222,10 @@ Select a tool name for instructions. Click a screenshot to expand it below its d
   <table align="right"><tr><td width="330" height="262"><strong><a href="docs/OrcaPlus-Guide.md#home-and-themes">Home and toolbar</a></strong> · Home / Prepare<br>Recent projects, customizable tools, pinned menus and Slice / Reslice status</td></tr></table>
   <table align="left"><tr><td width="445"><details><summary><picture><img src="https://github.com/user-attachments/assets/0fcde65c-d11b-4632-81bf-298d529d0183" width="100%" alt="Orca+ workspace"></picture></summary><hr width="762"></details></td></tr></table>
 </td></tr>
+<tr><td colspan="2">
+  <table align="right"><tr><td width="330" height="262"><strong><a href="docs/OrcaPlus-Guide.md#slice-view-and-print">Slice, View and Print</a></strong> · Top bar<br>Orange marks the active workspace. Click <strong>Slice</strong> to preview the toolpaths. Return to <strong>Prepare</strong> without editing the plate and you can still open <strong>View</strong> or click <strong>Print</strong>.</td></tr></table>
+  <table align="left"><tr><td width="445"><details><summary><picture><img src="docs/images/orca-plus/prepare-slice-view.svg" width="100%" alt="Prepare before slicing, View showing the sliced plate, and Prepare with View and Print still available"></picture></summary><hr width="762"></details></td></tr></table>
+</td></tr>
 <tr><td colspan="2"><strong><a href="docs/OrcaPlus-Guide.md#workspace-controls">Process panel</a></strong> · Global / Objects<br>Shared settings panel, compact menus and hover scrolling</td></tr>
 <tr><td colspan="2">
   <table align="right"><tr><td width="330" height="262"><strong><a href="docs/OrcaPlus-Guide.md#extras-and-the-model-library">Extras menu</a></strong> · Top bar → Extras<br>Open the model library, project information and tools for the current printer.</td></tr></table>

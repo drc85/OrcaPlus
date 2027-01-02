@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **Toolbar guide** shows [Slice, View and Print](docs/OrcaPlus-Guide.md#slice-view-and-print) before slicing, in the preview and after returning to Prepare.
+
 ## [1.0.5](https://github.com/drc85/OrcaPlus/releases/tag/v1.0.5) — 2027-01-02
 
 - **Snapmaker U1** opens Print Preprocessing for the current plate when you click **Print** after a reslice. A preset without a connection opens the dialog offline with **Start Print** disabled.
