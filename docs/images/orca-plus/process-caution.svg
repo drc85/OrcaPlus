@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="544" height="100" viewBox="0 0 544 100" role="img" aria-labelledby="heading details">
+  <title id="heading">Use the new Process settings with caution.</title>
+  <desc id="details">They are implemented and expected to work, but some have yet to be tested on a physical printer. Check the final toolpaths and supervise a small test print.</desc>
+  <style>
+    text { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Arial, sans-serif; font-size: 17px; fill: #c62828; }
+    @media (prefers-color-scheme: dark) { text { fill: #ff8585; } }
+  </style>
+  <text x="0" y="18" font-weight="700">Use the new Process settings with caution.</text>
+  <text x="0" y="44">They are implemented and expected to work, but some</text>
+  <text x="0" y="68">have yet to be tested on a physical printer. Check the final</text>
+  <text x="0" y="92">toolpaths and supervise a small test print.</text>
+</svg>

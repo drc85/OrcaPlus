@@ -64,7 +64,7 @@ The MCP sweep's tests (`tools/mcp/run_sweep.py`) are designed top down: [tools/m
 
 ## Pull requests
 
-Before opening a pull request or posting on GitHub, read [CONTRIBUTING.md](CONTRIBUTING.md), including its "If you are an AI agent" section.
+Before opening a pull request or posting on GitHub, read [CONTRIBUTING.md](../.github/CONTRIBUTING.md), including its "If you are an AI agent" section.
 
 ## Code review focus areas
 

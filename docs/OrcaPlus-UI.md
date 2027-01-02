@@ -14,7 +14,7 @@ This changelog covers the desktop workspace, model editing tools and local integ
 - **Settings and context menus.** Process and object controls share the side panel. Object, plate and empty-workspace context menus use common menu drawing and command icons. The PLUS dialog helper supplies themed notices and confirmations. System file pickers and some upstream dialogs retain their native presentation.
 - **Input.** The application event filter delays wheel changes on native sliders until the pointer has rested for 750 ms. Earlier wheel input goes to the surrounding panel. Leaving the slider clears the timer. Clicks, drags and numeric entry are independent of this delay.
 
-**Implementation** — [Workspace](../src/slic3r/GUI/OrcaPlusWorkspace.hpp), [tabs](../src/slic3r/GUI/OrcaPlusTabs.hpp), [app grid](../src/slic3r/GUI/OrcaPlusGrid.hpp), [process panel](../src/slic3r/GUI/OrcaPlusProcessPanel.hpp), [menus](../src/slic3r/GUI/OrcaPlusDropdown.hpp), [notices](../src/slic3r/GUI/PlusNotice.hpp) and [input routing](../src/slic3r/GUI/GUI_App.cpp).
+**Implementation** — [Workspace](../source/src/slic3r/GUI/OrcaPlusWorkspace.hpp), [tabs](../source/src/slic3r/GUI/OrcaPlusTabs.hpp), [app grid](../source/src/slic3r/GUI/OrcaPlusGrid.hpp), [process panel](../source/src/slic3r/GUI/OrcaPlusProcessPanel.hpp), [menus](../source/src/slic3r/GUI/OrcaPlusDropdown.hpp), [notices](../source/src/slic3r/GUI/PlusNotice.hpp) and [input routing](../source/src/slic3r/GUI/GUI_App.cpp).
 
 ## Nozzles and toolheads
 
@@ -27,7 +27,7 @@ In **Prepare**, look under the printer for the numbered nozzle strip. Each card 
 
 In **Device**, the rack movement buttons sit below **Bed**. Select **Hotends** to find **Read All** on the right. The extruder image follows the reported rack state. It shows an unclamped head, a mounted hotend with or without filament, or a hotend being picked up or returned. The **Send** dialog uses higher contrast for the AMS picker in dark mode. Disabled positions remain unavailable. Connected-printer behavior still needs hardware testing.
 
-**Implementation** - [Nozzle strip and editor](../src/slic3r/GUI/PlusNozzleRack.ipp), [Device controls](../src/slic3r/GUI/StatusPanel.cpp), [AMS mapping](../src/slic3r/GUI/AmsMappingPopup.cpp) and [rack synchronization](OrcaPlus-Changes.md#rack-selection-and-synchronization).
+**Implementation** - [Nozzle strip and editor](../source/src/slic3r/GUI/PlusNozzleRack.ipp), [Device controls](../source/src/slic3r/GUI/StatusPanel.cpp), [AMS mapping](../source/src/slic3r/GUI/AmsMappingPopup.cpp) and [rack synchronization](OrcaPlus-Changes.md#rack-selection-and-synchronization).
 
 **Sources** - Thanks to [aiden0rchad](https://github.com/OrcaSlicer/OrcaSlicer/pull/18242) and the [Bambu Studio nozzle editor](https://github.com/bambulab/BambuStudio/blob/613ba466542f049150998e17ebfb76cb03311863/src/slic3r/GUI/Widgets/NozzleSettingsCardDialog.cpp) contributors for the UI references. Bambu Studio supplied the light and dark [prepare_nozzle_normal and prepare_nozzle_empty SVGs](https://github.com/bambulab/BambuStudio/tree/23a33758933e712c6041e1f8f135f7d6b50004aa/resources/images) and five [toolhead PNGs per model](https://github.com/bambulab/BambuStudio/tree/613ba466542f049150998e17ebfb76cb03311863/resources/images). The N10 images use the base filenames. The N11 variants carry the `_n11` suffix.
 
@@ -46,7 +46,7 @@ Most theme keys follow the selected printer preset. They cover the toolbar, butt
 
 The theme importer accepts legacy palette lengths and fills missing entries from defaults. Enabled plugin colors can take precedence over stored theme values. A theme file contains color values, separate from printer and filament configuration.
 
-**Implementation** — [Preferences pages](../src/slic3r/GUI/OrcaPlusPreferences.hpp), [editor and file format](../src/slic3r/GUI/Preferences.cpp), [theme keys](../src/slic3r/GUI/OrcaPlusTheme.hpp), [splash](../src/slic3r/GUI/PlusSplashGlow.hpp) and [asset browser](../src/slic3r/GUI/PlusLibraryDialog.ipp).
+**Implementation** — [Preferences pages](../source/src/slic3r/GUI/OrcaPlusPreferences.hpp), [editor and file format](../source/src/slic3r/GUI/Preferences.cpp), [theme keys](../source/src/slic3r/GUI/OrcaPlusTheme.hpp), [splash](../source/src/slic3r/GUI/PlusSplashGlow.hpp) and [asset browser](../source/src/slic3r/GUI/PlusLibraryDialog.ipp).
 
 ## Model editing
 
@@ -58,7 +58,7 @@ The toolbar now calls the former **Vase** geometry editor **Creator**. The older
 - Apply soft or hard strips, Voronoi openings, low-poly effects, surface patterns, texture or height maps and twist. Edit hollow walls and rim dimensions. Paint color or mask data on supported lofts. Drag the circular or spherical brush to paint a continuous stroke. Hold **Shift** to erase. The live preview and **Make** refine the edges of the stroke while preserving the original solid.
 - Imported silhouettes must be suitable for the chosen section. The bottom outline requires one boundary crossing per ray from the center. Direct surface painting requires a compatible, non-perforated loft. A connector can fail on a narrow or interrupted rim.
 
-**Implementation** — [Creator controls](../src/slic3r/GUI/PlusVasePanel.ipp), [geometry](../src/slic3r/GUI/PlusVaseGeometry.hpp), [drawing and import](../src/slic3r/GUI/PlusVaseSvg.hpp), [history](../src/slic3r/GUI/PlusCreatorHistory.hpp), [brush](../src/slic3r/GUI/PlusCreatorBrush.hpp), [paint boundaries](../src/slic3r/GUI/PlusCreatorPaint.hpp) and [model creation](../src/slic3r/GUI/OrcaPlusToolbox.hpp).
+**Implementation** — [Creator controls](../source/src/slic3r/GUI/PlusVasePanel.ipp), [geometry](../source/src/slic3r/GUI/PlusVaseGeometry.hpp), [drawing and import](../source/src/slic3r/GUI/PlusVaseSvg.hpp), [history](../source/src/slic3r/GUI/PlusCreatorHistory.hpp), [brush](../source/src/slic3r/GUI/PlusCreatorBrush.hpp), [paint boundaries](../source/src/slic3r/GUI/PlusCreatorPaint.hpp) and [model creation](../source/src/slic3r/GUI/OrcaPlusToolbox.hpp).
 
 ### Cut and Split
 
@@ -70,7 +70,7 @@ The toolbar now calls the former **Vase** geometry editor **Creator**. The older
 
 Connector choices include plugs, a thread option for flat cuts, imported STL geometry and a shared cut-surface option. Geometry checks reject overlapping connectors, insufficient depth and placements that miss the shared surface. The available controls depend on the cut mode.
 
-**Implementation** — [Cut and Split](../src/slic3r/GUI/Gizmos/GLGizmoCut.cpp), [projected handles](../src/slic3r/GUI/Gizmos/PlusCutHandles.ipp), [canvas events](../src/slic3r/GUI/GLCanvas3D.cpp), [area connectors](../src/slic3r/GUI/PlusAreaConnector.hpp) and [shared surfaces](../src/slic3r/GUI/PlusSurfaceConnector.hpp).
+**Implementation** — [Cut and Split](../source/src/slic3r/GUI/Gizmos/GLGizmoCut.cpp), [projected handles](../source/src/slic3r/GUI/Gizmos/PlusCutHandles.ipp), [canvas events](../source/src/slic3r/GUI/GLCanvas3D.cpp), [area connectors](../source/src/slic3r/GUI/PlusAreaConnector.hpp) and [shared surfaces](../source/src/slic3r/GUI/PlusSurfaceConnector.hpp).
 
 ### Additional Prepare tools
 
@@ -82,7 +82,7 @@ Connector choices include plugs, a thread option for flat cuts, imported STL geo
 | Edge | Chamfers or rounds a selected right-angle edge. | Designed for compatible edges. Arbitrary blends and complex intersections can fail. |
 | Thread | Cuts internal or external threads from a circular rim. Single and paired shaft/hole modes expose pitch, depth, crest, chamfer, fit and alignment. | Disabled for incompatible selections. Choose an unpainted part with a recognizable circular rim. Paired radial clearance is applied once. |
 
-**Implementation** — [Tool dispatch and application](../src/slic3r/GUI/OrcaPlusToolbox.hpp), [mesh generation](../src/slic3r/GUI/PlusModelTools.hpp), [array transforms](../src/slic3r/GUI/PlusPreview89.hpp), [edge and rim picking](../src/slic3r/GUI/PlusEdge.hpp) and [thread profiles](../src/slic3r/GUI/PlusThreadProfiles.hpp).
+**Implementation** — [Tool dispatch and application](../source/src/slic3r/GUI/OrcaPlusToolbox.hpp), [mesh generation](../source/src/slic3r/GUI/PlusModelTools.hpp), [array transforms](../source/src/slic3r/GUI/PlusPreview89.hpp), [edge and rim picking](../source/src/slic3r/GUI/PlusEdge.hpp) and [thread profiles](../source/src/slic3r/GUI/PlusThreadProfiles.hpp).
 
 ## Painting, masks and Stamp
 
@@ -96,7 +96,7 @@ The project stores `OrcaPlusMask01` through `OrcaPlusMask03`, optional names and
 - **Text stamp** has an Input field, searchable system font list, bold and italic. It rasterizes text to a brush mask. Use the separate **Text** gizmo for editable embossed or engraved geometry.
 - **Texture Displacement** uses a compact Size row with direct numeric entry, a shorter View row and separate mapping and tiling controls. Invert and Colors share the row with the mirror controls. While stamping, the active texture layer's mask slots move above the SVG/Images selector. The duplicate row under that active layer is hidden.
 
-**Implementation** — [Mask slots](../src/slic3r/GUI/PlusMaskUI.hpp), [field format](../src/slic3r/GUI/PlusMaskField.hpp), [surface matching](../src/libslic3r/PlusSurface.hpp), [Stamp and painter callbacks](../src/slic3r/GUI/Gizmos/GLGizmoPainterBase.cpp), [Texture Displacement](../src/slic3r/GUI/Gizmos/GLGizmoTextureDisplacement.cpp) and [3MF metadata](../src/libslic3r/Format/bbs_3mf.cpp).
+**Implementation** — [Mask slots](../source/src/slic3r/GUI/PlusMaskUI.hpp), [field format](../source/src/slic3r/GUI/PlusMaskField.hpp), [surface matching](../source/src/libslic3r/PlusSurface.hpp), [Stamp and painter callbacks](../source/src/slic3r/GUI/Gizmos/GLGizmoPainterBase.cpp), [Texture Displacement](../source/src/slic3r/GUI/Gizmos/GLGizmoTextureDisplacement.cpp) and [3MF metadata](../source/src/libslic3r/Format/bbs_3mf.cpp).
 
 ## Windows profiles and printer sessions
 
@@ -112,7 +112,7 @@ The Windows entry point chooses a PLUS data root before it decides whether to fo
 
 The file name `OrcaSlicer.conf` remains inside the PLUS profile for compatibility with the configuration loader. The Windows application name is `OrcaPLUS`, the cloud credential service is `OrcaPLUS/Auth` and the Windows file type identifier is `OrcaPLUS.Document.1`. Existing OrcaSlicer credentials are separate. A printer tab is a working copy. Changes in a child session should not be assumed to replace the primary profile.
 
-**Implementation** — [Windows entry point](../src/OrcaSlicer.cpp), [application configuration and associations](../src/slic3r/GUI/GUI_App.cpp), [credential storage](../src/slic3r/Utils/OrcaCloudServiceAgent.cpp) and [printer session helper](../resources/orca_plus/printer_tab.py).
+**Implementation** — [Windows entry point](../source/src/OrcaSlicer.cpp), [application configuration and associations](../source/src/slic3r/GUI/GUI_App.cpp), [credential storage](../source/src/slic3r/Utils/OrcaCloudServiceAgent.cpp) and [printer session helper](../source/resources/orca_plus/printer_tab.py).
 
 ## Printer monitoring and notifications
 
@@ -124,14 +124,14 @@ The Windows monitor receives the current process ID, profile directory, bundled 
 
 For a supported Bambu printer, open **Device**, hover over the camera preview or select **Test camera**. PLUS requests a still through the active Bambu plugin before playback and can also show the last decoded video frame. **Non-live image** indicates a still. Its local time refers to the request or decoded frame. A printer switch clears the image. Custom camera URLs continue to use their configured source.
 
-**Implementation** — [Monitor UI](../src/slic3r/GUI/OrcaPlusMonitor.hpp), [camera preview](../src/slic3r/GUI/OrcaPlusPreview.hpp), [monitor entry point](../resources/orca_plus/monitor/PlusMonitor.cs), [status and test requests](../resources/orca_plus/monitor/Monitor.cs) and [device reader](../resources/orca_plus/monitor/DeviceReader.cs).
+**Implementation** — [Monitor UI](../source/src/slic3r/GUI/OrcaPlusMonitor.hpp), [camera preview](../source/src/slic3r/GUI/OrcaPlusPreview.hpp), [monitor entry point](../source/resources/orca_plus/monitor/PlusMonitor.cs), [status and test requests](../source/resources/orca_plus/monitor/Monitor.cs) and [device reader](../source/resources/orca_plus/monitor/DeviceReader.cs).
 
 ## Plugins, automation and reporting
 
 ### Snapmaker U1
 
 - **Prepare → Printer** shows four toolheads with their profile diameters. An orange border marks the active tool when the selected U1 reports it. These cards are read-only.
-- **Device → Extruder** uses the same [toolhead SVG](../resources/images/plus_u1_toolhead.svg). The drawing follows the [Snapmaker U1 toolhead reference](https://wiki.snapmaker.com/en/snapmaker_u1/troubleshooting/toolhead_replacement_guide).
+- **Device → Extruder** uses the same [toolhead SVG](../source/resources/images/plus_u1_toolhead.svg). The drawing follows the [Snapmaker U1 toolhead reference](https://wiki.snapmaker.com/en/snapmaker_u1/troubleshooting/toolhead_replacement_guide).
 - **Print** on a local U1 opens **Print Preprocessing** for the current sliced plate. Review the model, estimated time and weight. Use **Change printer** to set up a host, then reopen **Print**.
 - Click a toolhead card to choose a loaded toolhead with the matching nozzle diameter. For multiple filaments, select a filament first. If another filament already uses that head, the two assignments swap. Check each assignment, color and material before selecting **Start Print**.
 - Choose **Extrusion Flow Calibration**, **Time-lapse Camera** and **Auto Leveling** as needed. Only **Start Print** sends the job. **Cancel** returns to the plate. The arrow beside **Print** lists only file exports. Review one plate at a time. Sending a job leaves the preview open. The built-in dialog works independently of Set & Send.
@@ -149,12 +149,12 @@ For **Texture Displacement**, I recommend these four optional OrcaCloud download
 - **Assistant.** The Python bridge detects configured Codex, Claude Code and OpenCode clients. Codex can target the current project's MCP endpoint after checking its process ID. Other clients have restrictions in multi-project sessions. Chat fallback can use Gemini with a user-supplied key or a local Ollama model. Chat mode has no printer controls. External providers have their own account, data and quota policies.
 - **Report Bug.** The optional Python/Tk composer provides a local Markdown export, duplicate search, a browser issue draft and authenticated issue submission. Review screenshots and log excerpts before sharing. Text redaction cannot remove information visible in a screenshot. Opening a browser draft and submitting an issue are separate actions.
 
-**Implementation** — [Plugin adapter](../src/slic3r/GUI/PlusExtensions.hpp), [Gridfinity example](../resources/orca_plus/examples/orca_gridfinity_plugin_any.py), [MCP tool registration](../src/slic3r/GUI/Mcp/Tools/GuiTools.cpp), [assistant bridge](../resources/orca_plus/ask_orca_bridge.py) and [report composer](../resources/orca_plus/report_bug.py).
+**Implementation** — [Plugin adapter](../source/src/slic3r/GUI/PlusExtensions.hpp), [Gridfinity example](../source/resources/orca_plus/examples/orca_gridfinity_plugin_any.py), [MCP tool registration](../source/src/slic3r/GUI/Mcp/Tools/GuiTools.cpp), [assistant bridge](../source/resources/orca_plus/ask_orca_bridge.py) and [report composer](../source/resources/orca_plus/report_bug.py).
 
 ## Credits and scope
 
 Thanks to the [OrcaSlicer contributors](https://github.com/OrcaSlicer/OrcaSlicer) for the application, slicer, preset and project infrastructure, standard gizmos, plugin manager and MCP server that this fork extends. The PLUS workspace, printer session management, Creator controls, shared mask workflow, Stamp integration, added tool modes and the UI extension adapter are fork-specific work built on those systems. The existing Text, Texture Displacement, Cut and painting tools retain upstream implementation and attribution.
 
-The Fine paint tool comes from the [Fine Layers work by I-changed-a-thing](https://github.com/I-changed-a-thing/OrcaSlicer/tree/fine-layers-preview). Its PLUS integration adds the toolbar entry and places related process controls in the reorganized panel. See the [Fine Layers design](HLSD/fine-layers.md) for the algorithm.
+The Fine paint tool comes from the [Fine Layers work by I-changed-a-thing](https://github.com/I-changed-a-thing/OrcaSlicer/tree/fine-layers-preview). Its PLUS integration adds the toolbar entry and places related process controls in the reorganized panel. See the [Fine Layers design](../source/docs/HLSD/fine-layers.md) for the algorithm.
 
 Thanks also to the projects behind [wxWidgets](https://github.com/wxWidgets/wxWidgets), [Dear ImGui](https://github.com/ocornut/imgui), [ImGuizmo](https://github.com/CedricGuillemet/ImGuizmo), [NanoSVG](https://github.com/memononen/nanosvg) and [libigl](https://github.com/libigl/libigl). These supply windowing, in-canvas controls, transforms, SVG parsing and mesh processing used by the fork. The linked upstream projects are credited for those components. The PLUS-specific tools and layout are maintained in this tree.

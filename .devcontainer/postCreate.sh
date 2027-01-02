@@ -3,6 +3,7 @@
 apt update
 apt upgrade -y          
 
+cd -- "$(dirname -- "$0")/../source" || exit 1
 build_linux="./build_linux.sh -u"
 echo "-----------------------------------------"	
 echo "Running ${build_linux}..."

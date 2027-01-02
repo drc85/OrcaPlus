@@ -24,10 +24,22 @@ deps_job_name="$job / Build Deps / Build Deps"
 out() { echo "$1" >> "${GITHUB_OUTPUT:-/dev/stdout}"; }
 
 # The cache key depends on deps/ and on the workflows under .github/.
-local_key_inputs() { echo "$(git rev-parse "$1:.github") $(git rev-parse "$1:deps")"; }
+local_key_inputs() {
+  local deps
+  deps=$(git rev-parse --verify "$1:source/deps" 2>/dev/null || git rev-parse --verify "$1:deps") || return 1
+  echo "$(git rev-parse "$1:.github") $deps"
+}
 remote_key_inputs() {
-  gh api "repos/$REPO/git/trees/$1" < /dev/null \
-    --jq '[.tree[] | select(.path == ".github" or .path == "deps") | {key: .path, value: .sha}] | from_entries | "\(.[".github"]) \(.deps)"'
+  local root source deps actions
+  root=$(gh api "repos/$REPO/git/trees/$1" < /dev/null) || return 1
+  actions=$(jq -er '.tree[] | select(.path == ".github") | .sha' <<< "$root") || return 1
+  # Older builds kept deps at the top level.
+  source=$(jq -r '.tree[] | select(.path == "source" and .type == "tree") | .sha' <<< "$root")
+  if [ -n "$source" ]; then
+    root=$(gh api "repos/$REPO/git/trees/$source" < /dev/null) || return 1
+  fi
+  deps=$(jq -er '.tree[] | select(.path == "deps") | .sha' <<< "$root") || return 1
+  echo "$actions $deps"
 }
 
 # Prints the id of a push build of the base branch that has not finished, is not

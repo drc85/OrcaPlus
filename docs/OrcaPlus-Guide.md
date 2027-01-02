@@ -1,6 +1,6 @@
 # Orca+ user guide
 
-[Feature table](../README.md#feature-overview) · [Screenshots](../README.md#screenshots) · [Download 1.0.4](https://github.com/drc85/OrcaPlus/releases/tag/v1.0.4) · [Changelog](../CHANGELOG.md)
+[Feature table](../README.md#feature-overview) · [Download 1.0.4](https://github.com/drc85/OrcaPlus/releases/tag/v1.0.4) · [Changelog](../CHANGELOG.md)
 
 | Guide | What you can do |
 | --- | --- |
@@ -14,15 +14,9 @@
 
 ## Setup
 
-[Quick start](../README.md#quick-start) · [Portable updates](#portable-updates) · [Bambu Cloud](#bambu-cloud-printing-requires-a-separate-plugin) · [Texture libraries](#recommended-texture-plugins)
-
-### Portable updates
+[Bambu Cloud](#bambu-cloud-printing-requires-a-separate-plugin) · [Texture libraries](#recommended-texture-plugins)
 
 Your settings and account data stay in **orca_plus_data**. Keep this folder private.
-
-**Already using 1.0.3 or an earlier 1.0.4 build?** Download the [revised ZIP](https://github.com/drc85/OrcaPlus/releases/tag/v1.0.4) manually. The updater skips builds with the same version number. You can identify this build by the two separate brush checkboxes. [Source for this build](https://github.com/drc85/OrcaPlus/tree/67ee88ba9db8984cd4528f88c5440fe9f58665d3)
-
-In **Orca PLUS → Workspace**, startup checks and automatic updates are on by default. Keep the startup check on and turn off **Auto update** to confirm each installation. With startup checks off, use **Help → Check for Updates**. The updater verifies the Windows portable ZIP and restarts Orca+ after installation.
 
 ### Bambu Cloud printing requires a separate plugin
 
@@ -61,6 +55,10 @@ Select any screenshot to open it at full size.
 | Home menu | Theme Editor |
 | :---: | :---: |
 | <a href="images/orca-plus/home-menu.png"><img src="images/orca-plus/home-menu.png" width="365" alt="Home menu with project commands, calibration, plugins and Orca PLUS preferences"></a> | <a href="images/orca-plus/theme-editor.png"><img src="images/orca-plus/theme-editor.png" width="365" alt="H3C theme settings for toolbar colors, button gradients, the viewport and the assistant"></a> |
+
+### Portable updates
+
+**Orca PLUS → Workspace** groups the startup check and automatic installation preferences. Both are enabled by default.
 
 ### Printer tabs and Split View
 
@@ -337,13 +335,13 @@ I used Gridfinity to build and test the path from a Python plugin to a tool on t
   <em>A 2 × 1 bin, four units high. Check the dimensions in the preview before choosing Make.</em>
 </p>
 
-For a starting point for your own plugin, [follow the Python implementation](../resources/orca_plus/examples/orca_gridfinity_plugin_any.py#L439-L468).
+For a starting point for your own plugin, [follow the Python implementation](../source/resources/orca_plus/examples/orca_gridfinity_plugin_any.py#L439-L468).
 
 1. `register_capabilities()` requests tool access and registers the script.
 2. `get_default_config()` supplies the starting values for the settings panel.
 3. `execute()` reads the settings. The built-in generator calls `object_add_mesh` to place the result on the plate.
 
-The [illustrated Gridfinity panel](../src/slic3r/GUI/PlusGridfinityPage.ipp) is part of Orca+. The [developer guide](OrcaPlus-Developers.md) covers the plugin interface.
+The [illustrated Gridfinity panel](../source/src/slic3r/GUI/PlusGridfinityPage.ipp) is part of Orca+. The [developer guide](OrcaPlus-Developers.md) covers the plugin interface.
 
 ### Other extensions
 
@@ -360,4 +358,4 @@ The [illustrated Gridfinity panel](../src/slic3r/GUI/PlusGridfinityPage.ipp) is 
 
 ## Technical references
 
-[Workspace and tools](OrcaPlus-UI.md) · [Slicing and devices](OrcaPlus-Changes.md) · [Fine Layers design](HLSD/fine-layers.md) · [Source credits](OrcaPlus-Credits.md)
+[Workspace and tools](OrcaPlus-UI.md) · [Slicing and devices](OrcaPlus-Changes.md) · [Fine Layers design](../source/docs/HLSD/fine-layers.md) · [Source credits](OrcaPlus-Credits.md)

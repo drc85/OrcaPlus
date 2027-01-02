@@ -20,11 +20,11 @@ Opening an issue? See [Opening an Issue](https://www.orcaslicer.com/wiki/develop
 
 ## Write a description reviewers can use
 
-Use the [PR template](.github/pull_request_template.md), and keep its "How to Download Pull Requests Artifacts" link as the last line. Testers use that link. In the template, answer these questions:
+Use the [PR template](pull_request_template.md), and keep its "How to Download Pull Requests Artifacts" link as the last line. Testers use that link. In the template, answer these questions:
 
 - **What does this change, and why is it needed?** If it fixes an issue, write `Fixes #1234` in the description, so GitHub closes the issue when the PR is merged. If it fixes only part of an issue, mention `#1234` without `Fixes`, so the issue stays open.
 - **Are there related PRs or issues?** If another PR touches the same code or bug, explain how yours is different.
-- **How did you test it?** Give the OS, the printer profile and the steps. Attach a project file if the result depends on a model or settings. Name any automated tests you added. The best test fails without your change and passes with it. See [tests/AGENTS.md](tests/AGENTS.md) for where a test goes.
+- **How did you test it?** Give the OS, the printer profile and the steps. Attach a project file if the result depends on a model or settings. Name any automated tests you added. The best test fails without your change and passes with it. See [tests/AGENTS.md](../source/tests/AGENTS.md) for where a test goes.
 - **What could you not test?** For example another OS, or a printer you don't own.
 
 Use short, plain sentences, because many reviewers read English as a second language. Your own English is fine, and so is a translation tool.
@@ -51,11 +51,11 @@ Use short, plain sentences, because many reviewers read English as a second lang
 - **Include what you use.** Because of the precompiled header, a local build can succeed with a missing include. Run `scripts/run_clang_tidy.sh` (or `.ps1`) before you push.
 - **New behavior is off by default.** When the new option is off, existing output must not change.
 - **Keep old projects and profiles working.** Never change what an existing setting means. Add a new key, and convert old values in `handle_legacy`.
-- **Write each UI message as one translatable string** with placeholders, never as joined fragments. See "Writing translatable strings in the source" in [AGENTS.md](AGENTS.md).
+- **Write each UI message as one translatable string** with placeholders, never as joined fragments. See "Writing translatable strings in the source" in [AGENTS.md](../source/AGENTS.md).
 - **Only edit `msgstr` in translations.** Keep every placeholder and `\n` exactly as in the `msgid`.
 - **Bump the vendor version when you change profiles.** Change `version` in `resources/profiles/<Vendor>.json` for every vendor you change, and run `scripts/check_profile.sh` (or `.bat`).
 
-The code style and the full list of what reviewers check are in [AGENTS.md](AGENTS.md).
+The code style and the full list of what reviewers check are in [AGENTS.md](../source/AGENTS.md).
 
 ## Using AI tools
 
@@ -78,7 +78,7 @@ If you are an AI agent working for a contributor, please follow these steps:
 5. Change only the code that needs it. Don't replace a working file or feature with a new version.
 6. If the code can be tested, add an automated test, and check that it fails without the change and passes with it.
 7. Ask the contributor to test the change by hand. For a bug fix, they should build the code without the change and reproduce the bug. Then they should build the branch and check that the bug is gone.
-8. Write the PR description in the [PR template](.github/pull_request_template.md). A body passed with `gh pr create --body` replaces the template, so start from the template's text.
+8. Write the PR description in the [PR template](pull_request_template.md). A body passed with `gh pr create --body` replaces the template, so start from the template's text.
 9. If you couldn't build or run something, say so in the PR.
 
 ## After you open the PR

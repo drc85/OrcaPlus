@@ -6,7 +6,8 @@
 
 - **Process** has separate **Surface** and **Toolpath** tabs in the 1.0.5 development build. Surface groups masks, Fuzzy Skin and Live Slice 3D. Toolpath contains Vase and Extras. The 1.0.4 release uses a single tab.
 - **Prepare and Preview** now center notifications horizontally at their previous height. Warnings and slicing progress stack upward from the same bottom edge, above the Preview slider.
-- **Documentation** brings the [feature table](README.md#feature-overview), [screenshots](README.md#screenshots) and setup tips together in the README. The [illustrated guide](docs/OrcaPlus-Guide.md#toolpath-generator) adds steps for the Toolpath Generator, Wave Overhangs, Brick Layers and custom infill.
+- **Documentation** puts clickable screenshots in the [feature table](README.md#feature-overview), highlights the limits of physical testing for Process settings and lists [project credits](README.md#credits-and-license). The [illustrated guide](docs/OrcaPlus-Guide.md#toolpath-generator) covers the Toolpath Generator, Wave Overhangs, Brick Layers and custom infill.
+- **Repository layout** groups the slicer, dependencies and build scripts under `source/`. The [Windows build instructions](docs/OrcaPlus-Build.md#windows-development-build) and development links follow the new layout.
 
 ## [1.0.4](https://github.com/drc85/OrcaPlus/releases/tag/v1.0.4) — 2027-01-01
 
