@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **Illustrated guide** — Added Cut and connector examples, stamp layouts, brush smoothing, paint bleed, preferences and the plugin manager. Updated the Theme Editor screenshot and added Fuzzy Skin, Stitches and Toolpath previews.
+
 ## [1.0.6 ALPHA](https://github.com/drc85/OrcaPlus/releases/tag/v1.0.6) — 2027-01-02
 
 - **Snapmaker U1 connection hotfix** — Assign an IP address directly to a system preset on Windows. You no longer need a user preset just to save the IP. Device, filament sync and Print use the selected tab’s connection. Print checks it again before sending.

@@ -54,13 +54,23 @@ Select any screenshot to open it at full size.
 
 | Home menu | Theme Editor |
 | :---: | :---: |
-| <a href="images/orca-plus/home-menu.png"><img src="images/orca-plus/home-menu.png" width="365" alt="Home menu with project commands, calibration, plugins and Orca PLUS preferences"></a> | <a href="images/orca-plus/theme-editor.png"><img src="images/orca-plus/theme-editor.png" width="365" alt="H3C theme settings for toolbar colors, button gradients, the viewport and the assistant"></a> |
+| <a href="images/orca-plus/home-menu.png"><img src="images/orca-plus/home-menu.png" width="365" alt="Home menu with project commands, calibration, plugins and Orca PLUS preferences"></a> | <a href="images/orca-plus/theme-editor.png"><img src="images/orca-plus/theme-editor.png" width="365" alt="Snapmaker U1 theme settings with a live preview of Prepare, Slice and Print"></a> |
 
 Use **Home** for project commands and settings. Right-click a model in Prepare for object actions. Hover over either arrow to scroll a long menu.
 
 | Home menu | Context menus |
 | :---: | :---: |
 | <a href="images/orca-plus/home-menu-detail.png"><img src="images/orca-plus/home-menu-detail.png" width="155" alt="Home menu with project shortcuts, plugins and Orca PLUS settings"></a> | <a href="images/orca-plus/context-menu.png"><img src="images/orca-plus/context-menu.png" width="183" alt="Object context menu with scroll arrows and a slim scrollbar"></a> |
+
+| Printer & camera | Workspace |
+| :---: | :---: |
+| <a href="images/orca-plus/preferences-printer-camera.png"><img src="images/orca-plus/preferences-printer-camera.png" width="365" alt="Printer &amp; camera. Select a printer, preview its camera and set separate sounds for completed prints and errors."></a> | <a href="images/orca-plus/preferences-workspace.png"><img src="images/orca-plus/preferences-workspace.png" width="365" alt="Workspace. Set update preferences, slider sensitivity, rotation steps and notification sounds."></a> |
+| Select a printer, preview its camera and set separate sounds for completed prints and errors. | Set update preferences, slider sensitivity, rotation steps and notification sounds. |
+
+<p align="center">
+  <a href="images/orca-plus/preferences-library.png"><img src="images/orca-plus/preferences-library.png" width="420" alt="Library. Choose folders for models, SVG files and height maps. Adjust the thumbnail grid below."></a><br>
+  <em>Choose folders for models, SVG files and height maps. Adjust the thumbnail grid below.</em>
+</p>
 
 ### Compact toolbar
 
@@ -166,6 +176,21 @@ Choose **Rectangle**, **Ellipse**, **Hexagon** or **Lasso** for a freehand outli
 | :---: | :---: |
 | <a href="images/orca-plus/cut-shapes.png"><img src="images/orca-plus/cut-shapes.png" width="365" alt="Rectangle cut on a cube with cyan outside and magenta inside regions"></a> | <a href="images/orca-plus/cut-svg.png"><img src="images/orca-plus/cut-svg.png" width="365" alt="Arrow-shaped cut on the front of a cube with SVG selected in the Cut menu"></a> |
 
+| Hexagon | Lasso |
+| :---: | :---: |
+| <a href="images/orca-plus/cut-hexagon.png"><img src="images/orca-plus/cut-hexagon.png" width="365" alt="Hexagon. A locked hexagon cuts through the cube. Cyan and magenta show which pieces you can keep."></a> | <a href="images/orca-plus/cut-lasso.png"><img src="images/orca-plus/cut-lasso.png" width="365" alt="Lasso. Draw a freehand outline and drag the points to refine the curve."></a> |
+| A locked hexagon cuts through the cube. Cyan and magenta show which pieces you can keep. | Draw a freehand outline and drag the points to refine the curve. |
+
+<p align="center">
+  <a href="images/orca-plus/cut-flat-pyramid.png"><img src="images/orca-plus/cut-flat-pyramid.png" width="680" alt="Flat Pyramid plug. Select Plug, Prism and Flat Pyramid. Adjust the depth and taper angle before confirming."></a><br>
+  <em>Select Plug, Prism and Flat Pyramid. Adjust the depth and taper angle before confirming.</em>
+</p>
+
+| Thread setup | Threaded pair |
+| :---: | :---: |
+| <a href="images/orca-plus/cut-thread-preview.png"><img src="images/orca-plus/cut-thread-preview.png" width="365" alt="Thread setup. Place the threaded connector on a flat cut and set the pitch, diameter and clearance."></a> | <a href="images/orca-plus/cut-thread-result.png"><img src="images/orca-plus/cut-thread-result.png" width="365" alt="Threaded pair. The finished cut gives one half an external thread and the other a matching socket."></a> |
+| Place the threaded connector on a flat cut and set the pitch, diameter and clearance. | The finished cut gives one half an external thread and the other a matching socket. |
+
 #### Trace a split or paint an insert
 
 In **Split → Surface Path**, click along the model to trace a boundary across faces. Click the first point to close the path. For a wrap, go once around the model in order.
@@ -238,12 +263,22 @@ Enable both to filter jitter while pulling the brush. Release the mouse when the
 
 These controls work with Color Painting, Supports, Seam, Fuzzy Skin, Painted Modifier, Fine Layers, Texture and **Split → Paint On**. Stamps, triangle selection and fills keep their direct controls.
 
+<p align="center">
+  <a href="images/orca-plus/brush-stroke-smoothing.png"><img src="images/orca-plus/brush-stroke-smoothing.png" width="650" alt="Stroke Smoothing. The guide line connects the pointer and the brush tip. Adjust Rope length to smooth the stroke."></a><br>
+  <em>The guide line connects the pointer and the brush tip. Adjust Rope length to smooth the stroke.</em>
+</p>
+
 ### Color repair and masks
 
 - **Color Painting → Repair borders** — Use Smooth Border to soften jagged edges or Edit Border to grow or shrink a color. Remove Islands clears small patches. Fill Enclosed Gaps closes holes. Merge Colors groups similar shades, and Snap to Geometry follows edges. Combine the checked operations in one undoable edit.
 - **Painted Modifier** — Paint a region directly or load a saved mask. Use the resulting modifier to change local settings, such as Fine Layers, without drawing the selection again.
 - **Paint bleed and Texture bleed** — Extend paint past the mask to cover the edge of a texture. Paint starts at 2.5% and texture at 0%. Each tool has its own slider. The saved mask stays unchanged.
 - **Three reusable masks per project** — Paint a selection once, hover over a thumbnail and choose **Set**. Load it in a compatible tool such as Color, Fuzzy Skin, Painted Modifier, Texture or Split. Rename masks, preview their overlays or clear the active one without losing the saved selection.
+
+<p align="center">
+  <a href="images/orca-plus/paint-bleed.png"><img src="images/orca-plus/paint-bleed.png" width="640" alt="Paint bleed. The red edge shows how far paint extends beyond the original gray mask."></a><br>
+  <em>The red edge shows how far paint extends beyond the original gray mask.</em>
+</p>
 
 ### Stamps and texture
 
@@ -259,11 +294,26 @@ These controls work with Color Painting, Supports, Seam, Fuzzy Skin, Painted Mod
 | :---: | :---: |
 | <a href="images/orca-plus/stamp-modes.png"><img src="images/orca-plus/stamp-modes.png" width="365" alt="Stamp menu with SVG, images, text, surface structures and multicolor stamps"></a> | <a href="images/orca-plus/stamp-preview.png"><img src="images/orca-plus/stamp-preview.png" width="365" alt="SVG stamp preview next to the stamped design on the cube"></a> |
 
+<p align="center">
+  <a href="images/orca-plus/stamp-use-surface.png"><img src="images/orca-plus/stamp-use-surface.png" width="720" alt="Use Surface. Apply the artwork across the surface and inspect how the pattern meets at the corners."></a><br>
+  <em>Apply the artwork across the surface and inspect how the pattern meets at the corners.</em>
+</p>
+
+| Wrap whole object | Box mapping |
+| :---: | :---: |
+| <a href="images/orca-plus/stamp-whole-object.png"><img src="images/orca-plus/stamp-whole-object.png" width="365" alt="Wrap whole object. Wrap the design around the body in a single pass."></a> | <a href="images/orca-plus/stamp-box-array.png"><img src="images/orca-plus/stamp-box-array.png" width="365" alt="Box mapping. Choose Box (all faces) and set Rows and Copies to repeat the stamp across all six faces."></a> |
+| Wrap the design around the body in a single pass. | Choose Box (all faces) and set Rows and Copies to repeat the stamp across all six faces. |
+
 <a name="surface--toolpath"></a>
 
 ## Surface
 
 Open **Process → Global → Surface** for the three mask slots, **Fuzzy Skin** and **Live Slice 3D**. A green dot marks a tab with changes. Use the reset control next to a setting to restore its value. Resetting a mask selection keeps your saved masks.
+
+<table>
+<tr><th>Fuzzy Skin</th><th>Structure</th><th>Stitches</th><th>Toolpath</th></tr>
+<tr><td width="25%" valign="top"><a href="images/orca-plus/surface-fuzzy-settings.png"><img src="images/orca-plus/surface-fuzzy-settings.png" width="100%" alt="Fuzzy Skin. Choose the walls and generator in the Surface tab. The three mask slots sit above Fuzzy Skin."></a></td><td width="25%" valign="top"><a href="images/orca-plus/surface-structure-menu.png"><img src="images/orca-plus/surface-structure-menu.png" width="100%" alt="Structure. Choose Stitches, Distortion or Swell under Non-Planar."></a></td><td width="25%" valign="top"><a href="images/orca-plus/surface-stitches-settings.png"><img src="images/orca-plus/surface-stitches-settings.png" width="100%" alt="Stitches. Adjust depth, spacing and shape while watching the orange wall preview."></a></td><td width="25%" valign="top"><a href="images/orca-plus/toolpath-extras.png"><img src="images/orca-plus/toolpath-extras.png" width="100%" alt="Toolpath. Scroll down to Extras and click Open next to a study."></a></td></tr>
+</table>
 
 ### Toolpath Generator
 
@@ -294,6 +344,11 @@ Open **Process → Global → Toolpath** to find **Vase** and **Extras**.
 
 - **Spiral Vase** — For Z modulation, use relative extrusion with one object and one print region. Painting or loading a surface mask switches off the spiral Z effect. XY patterns can still follow the selected area.
 - **Columns, Mesh and Lace** — Explore the shape on a selected object. These three studies are preview-only and currently produce no printable lattice paths.
+
+<p align="center">
+  <a href="images/orca-plus/toolpath-studies.png"><img src="images/orca-plus/toolpath-studies.png" width="790" alt="Columns, Mesh and Lace. The three windows preview the geometry. They do not export G-code."></a><br>
+  <em>Open a study from Toolpath → Extras to compare the three shapes.</em>
+</p>
 
 <a href="images/orca-plus/slicing-extras.png"><img src="images/orca-plus/slicing-extras.png" width="166" align="right" alt="Process Extras showing Fine Layers, Wave overhangs, Conformal infill, SVG infill, Brick Layers and three previews"></a>
 
@@ -420,6 +475,11 @@ For a starting point for your own plugin, [follow the Python implementation](../
 The [illustrated Gridfinity panel](../source/src/slic3r/GUI/PlusGridfinityPage.ipp) is part of Orca+. The [developer guide](OrcaPlus-Developers.md) covers the plugin interface.
 
 ### Other extensions
+
+<p align="center">
+  <a href="images/orca-plus/plugin-manager.png"><img src="images/orca-plus/plugin-manager.png" width="490" alt="Plugin manager. Gridfinity is the only bundled plugin. The other entries show an example setup."></a><br>
+  <em>Gridfinity is the only bundled plugin. The other entries show an example setup.</em>
+</p>
 
 - **Texture libraries** — Install the [four recommended texture plugins](#recommended-texture-plugins) separately from OrcaCloud.
 - **Plugin manager** — Choose **Install plugin** to browse OrcaCloud or **Install local plugin** to select a Python file or wheel.

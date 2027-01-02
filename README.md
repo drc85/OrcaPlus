@@ -81,6 +81,10 @@ Select a tool name for instructions. Click a screenshot to expand it below its d
   <table align="right"><tr><td width="330" height="262"><strong><a href="docs/OrcaPlus-Guide.md#cut-split-and-connectors">Shape cuts</a></strong> · Cut<br>Draw a rectangle, ellipse, hexagon or freehand lasso. Adjust the outline from the current view or a selected face.</td></tr></table>
   <table align="left"><tr><td width="445" align="center"><details><summary><picture><img src="docs/images/orca-plus/cut-shapes.png" width="100%" alt="Rectangle cut on a cube with cyan outside and magenta inside regions"></picture></summary><hr width="762"></details></td></tr></table>
 </td></tr>
+<tr>
+  <td width="50%" valign="top"><strong>Hexagon</strong><br><a href="docs/images/orca-plus/cut-hexagon.png"><img src="docs/images/orca-plus/cut-hexagon.png" width="100%" alt="Hexagon. A locked hexagon cuts through the cube. Cyan and magenta show which pieces you can keep."></a><br>A locked hexagon cuts through the cube. Cyan and magenta show which pieces you can keep.</td>
+  <td width="50%" valign="top"><strong>Lasso</strong><br><a href="docs/images/orca-plus/cut-lasso.png"><img src="docs/images/orca-plus/cut-lasso.png" width="100%" alt="Lasso. Draw a freehand outline and drag the points to refine the curve."></a><br>Draw a freehand outline and drag the points to refine the curve.</td>
+</tr>
 <tr><td colspan="2">
   <table align="right"><tr><td width="330" height="262"><strong><a href="docs/OrcaPlus-Guide.md#cut-split-and-connectors">SVG cut</a></strong> · Cut → SVG<br>Choose a closed outline from the SVG Library, then position, scale and rotate it on the model.</td></tr></table>
   <table align="left"><tr><td width="445" align="center"><details><summary><picture><img src="docs/images/orca-plus/cut-svg.png" width="100%" alt="Arrow-shaped cut on the front of a cube with SVG selected in the Cut menu"></picture></summary><hr width="762"></details></td></tr></table>
@@ -103,6 +107,14 @@ Select a tool name for instructions. Click a screenshot to expand it below its d
 </td></tr>
 <tr><td colspan="2"><strong><a href="docs/OrcaPlus-Guide.md#cut-split-and-connectors">Connectors</a></strong> · Cut / Split<br>Plugs, flat-cut threads, custom STLs and shared-surface connectors</td></tr>
 <tr><td colspan="2">
+  <table align="right"><tr><td width="330" height="262"><strong><a href="docs/OrcaPlus-Guide.md#cut-split-and-connectors">Flat Pyramid plug</a></strong><br>Select Plug, Prism and Flat Pyramid. Adjust the depth and taper angle before confirming.</td></tr></table>
+  <table align="left"><tr><td width="445"><a href="docs/images/orca-plus/cut-flat-pyramid.png"><img src="docs/images/orca-plus/cut-flat-pyramid.png" width="100%" alt="Flat Pyramid plug. Select Plug, Prism and Flat Pyramid. Adjust the depth and taper angle before confirming."></a></td></tr></table>
+</td></tr>
+<tr>
+  <td width="50%" valign="top"><strong>Thread setup</strong><br><a href="docs/images/orca-plus/cut-thread-preview.png"><img src="docs/images/orca-plus/cut-thread-preview.png" width="100%" alt="Thread setup. Place the threaded connector on a flat cut and set the pitch, diameter and clearance."></a><br>Place the threaded connector on a flat cut and set the pitch, diameter and clearance.</td>
+  <td width="50%" valign="top"><strong>Threaded pair</strong><br><a href="docs/images/orca-plus/cut-thread-result.png"><img src="docs/images/orca-plus/cut-thread-result.png" width="100%" alt="Threaded pair. The finished cut gives one half an external thread and the other a matching socket."></a><br>The finished cut gives one half an external thread and the other a matching socket.</td>
+</tr>
+<tr><td colspan="2">
   <table align="right"><tr><td width="330" height="262"><strong><a href="docs/OrcaPlus-Guide.md#stamps-and-texture">Stamp</a></strong> · Painting → Stamp<br>Place an SVG, image, text or pattern on the model. Preview the design and repeat it in an array.</td></tr></table>
   <table align="left"><tr><td width="445"><details><summary><picture><img src="docs/images/orca-plus/stamp-preview.png" width="100%" alt="SVG stamp preview next to the stamped design on the cube"></picture></summary><hr width="762"></details></td></tr></table>
 </td></tr>
@@ -110,6 +122,13 @@ Select a tool name for instructions. Click a screenshot to expand it below its d
   <table align="right"><tr><td width="330" height="262"><strong><a href="docs/OrcaPlus-Guide.md#stamps-and-texture">Stamp modes</a></strong> · Color / Texture → Stamp<br>Assign two filaments to light and dark areas or use the stamp to create surface relief.</td></tr></table>
   <table align="left"><tr><td width="445"><details><summary><picture><img src="docs/images/orca-plus/stamp-modes.png" width="100%" alt="Stamp menu with SVG, images, text, surface structures and multicolor stamps"></picture></summary><hr width="762"></details></td></tr></table>
 </td></tr>
+<tr>
+  <td colspan="2" valign="top"><strong>Use Surface</strong><br><a href="docs/images/orca-plus/stamp-use-surface.png"><img src="docs/images/orca-plus/stamp-use-surface.png" width="100%" alt="Use Surface. Apply the artwork across the surface and inspect how the pattern meets at the corners."></a><br>Apply the artwork across the surface and inspect how the pattern meets at the corners.</td>
+</tr>
+<tr>
+  <td width="50%" valign="top"><strong>Wrap whole object</strong><br><a href="docs/images/orca-plus/stamp-whole-object.png"><img src="docs/images/orca-plus/stamp-whole-object.png" width="100%" alt="Wrap whole object. Wrap the design around the body in a single pass."></a><br>Wrap the design around the body in a single pass.</td>
+  <td width="50%" valign="top"><strong>Box mapping</strong><br><a href="docs/images/orca-plus/stamp-box-array.png"><img src="docs/images/orca-plus/stamp-box-array.png" width="100%" alt="Box mapping. Choose Box (all faces) and set Rows and Copies to repeat the stamp across all six faces."></a><br>Choose Box (all faces) and set Rows and Copies to repeat the stamp across all six faces.</td>
+</tr>
 <tr><td colspan="2">
   <table align="right"><tr><td width="330" height="262"><strong><a href="docs/OrcaPlus-Guide.md#stamps-and-texture">Texture Displacement</a></strong> · Texture<br>Height maps, tiling, mirroring, masks and texture baking</td></tr></table>
   <table align="left"><tr><td width="445"><details><summary><picture><img src="docs/images/orca-plus/texture-mask.png" width="100%" alt="Bark displacement applied to the same three regions"></picture></summary><hr width="762"></details></td></tr></table>
@@ -137,6 +156,10 @@ Select a tool name for instructions. Click a screenshot to expand it below its d
   <table align="left"><tr><td width="445"><details><summary><picture><img src="docs/images/orca-plus/paint-mask.png" width="100%" alt="Three turquoise regions painted on a cube and saved in one mask slot"></picture></summary><hr width="762"></details></td></tr></table>
 </td></tr>
 <tr><td colspan="2"><strong><a href="docs/OrcaPlus-Guide.md#color-repair-and-masks">Paint and texture bleed</a></strong> · Color / Texture<br>Independent edge extensions that preserve the stored mask</td></tr>
+<tr>
+  <td width="50%" valign="top"><strong>Paint bleed</strong><br><a href="docs/images/orca-plus/paint-bleed.png"><img src="docs/images/orca-plus/paint-bleed.png" width="100%" alt="Paint bleed. The red edge shows how far paint extends beyond the original gray mask."></a><br>The red edge shows how far paint extends beyond the original gray mask.</td>
+  <td width="50%" valign="top"><strong>Stroke Smoothing</strong><br><a href="docs/images/orca-plus/brush-stroke-smoothing.png"><img src="docs/images/orca-plus/brush-stroke-smoothing.png" width="100%" alt="Stroke Smoothing. The guide line connects the pointer and the brush tip. Adjust Rope length to smooth the stroke."></a><br>The guide line connects the pointer and the brush tip. Adjust Rope length to smooth the stroke.</td>
+</tr>
 <tr><td colspan="2">
   <table align="right"><tr><td width="330" height="262"><strong><a href="docs/OrcaPlus-Guide.md#snapmaker-u1">Snapmaker U1 toolheads</a></strong> · Prepare → Printer<br>Check nozzle size and type for T1 through T4. Select a toolhead to review its settings.</td></tr></table>
   <table align="left"><tr><td width="445"><details><summary><picture><img src="docs/images/orca-plus/snapmaker-u1.png" width="100%" alt="Snapmaker U1 build plate and four toolhead cards with T1 selected"></picture></summary><hr width="762"></details></td></tr></table>
@@ -163,10 +186,19 @@ Select a tool name for instructions. Click a screenshot to expand it below its d
 </td></tr>
 <tr><td colspan="2"><strong><a href="docs/OrcaPlus-Guide.md#bambu-lab-h3c-and-p3c">AMS sync</a></strong> · Filament → Sync<br>Before-and-after color previews, unused spools and identical-color merging</td></tr>
 <tr><td colspan="2"><strong><a href="docs/OrcaPlus-Guide.md#windows-notifications">Windows notifications</a></strong> · Orca PLUS → Workspace<br>Taskbar progress, completion sounds, cancellation and error details</td></tr>
-<tr><td colspan="2"><strong><a href="docs/OrcaPlus-Guide.md#other-extensions">Plugin manager</a></strong> · Home → Plugins<br>OrcaCloud and local Python plugins · Toolbar tools, settings pages and theme colors</td></tr>
+<tr><td colspan="2">
+  <table align="right"><tr><td width="330" height="262"><strong><a href="docs/OrcaPlus-Guide.md#other-extensions">Plugin manager</a></strong><br>Gridfinity is the only bundled plugin. The other entries show an example setup.</td></tr></table>
+  <table align="left"><tr><td width="445"><a href="docs/images/orca-plus/plugin-manager.png"><img src="docs/images/orca-plus/plugin-manager.png" width="100%" alt="Plugin manager. Gridfinity is the only bundled plugin. The other entries show an example setup."></a></td></tr></table>
+</td></tr>
 <tr><td colspan="2"><strong><a href="docs/OrcaPlus-Guide.md#other-extensions">Report Bug</a></strong> · Title bar<br>Click the blue bug icon beside Minimize to search for duplicates, export Markdown or draft a GitHub issue.</td></tr>
 <tr><td colspan="2"><strong><a href="docs/OrcaPlus-Guide.md#portable-updates">Portable updates</a></strong> · Orca PLUS → Workspace<br>Startup checks, automatic or confirmed updates and manual checks</td></tr>
 <tr><th colspan="2" align="left"><a name="new-process-settings"></a><strong>⚙️ New Process Settings</strong> &nbsp;·&nbsp; <strong>Process → Surface / Toolpath</strong> &nbsp; · &nbsp; <a href="docs/OrcaPlus-Guide.md#toolpath-generator">Toolpath Generator</a> · <a href="docs/OrcaPlus-Guide.md#vase-and-extras">Vase and Extras</a></th></tr>
+<tr><td colspan="2">
+<table>
+<tr><th>Fuzzy Skin</th><th>Structure</th><th>Stitches</th><th>Toolpath</th></tr>
+<tr><td width="25%" valign="top"><a href="docs/images/orca-plus/surface-fuzzy-settings.png"><img src="docs/images/orca-plus/surface-fuzzy-settings.png" width="100%" alt="Fuzzy Skin. Choose the walls and generator in the Surface tab. The three mask slots sit above Fuzzy Skin."></a></td><td width="25%" valign="top"><a href="docs/images/orca-plus/surface-structure-menu.png"><img src="docs/images/orca-plus/surface-structure-menu.png" width="100%" alt="Structure. Choose Stitches, Distortion or Swell under Non-Planar."></a></td><td width="25%" valign="top"><a href="docs/images/orca-plus/surface-stitches-settings.png"><img src="docs/images/orca-plus/surface-stitches-settings.png" width="100%" alt="Stitches. Adjust depth, spacing and shape while watching the orange wall preview."></a></td><td width="25%" valign="top"><a href="docs/images/orca-plus/toolpath-extras.png"><img src="docs/images/orca-plus/toolpath-extras.png" width="100%" alt="Toolpath. Scroll down to Extras and click Open next to a study."></a></td></tr>
+</table>
+</td></tr>
 <tr><td colspan="2">
   <table align="right"><tr><td width="330" height="262"><strong><a href="docs/OrcaPlus-Guide.md#toolpath-generator">Toolpath Generator</a></strong> · Fuzzy Skin → G-code manipulation<br>Shape the whole contour or just painted areas with Non-Planar patterns and Blobs</td></tr></table>
   <table align="left"><tr><td width="445"><details><summary><picture><img src="docs/images/orca-plus/fuzzy-skin-mode.png" width="100%" alt="Fuzzy skin noise type menu with G-code manipulation highlighted below Ripple"></picture></summary><hr width="762"></details></td></tr></table>
@@ -190,11 +222,19 @@ Select a tool name for instructions. Click a screenshot to expand it below its d
 <tr><td colspan="2"><strong><a href="docs/OrcaPlus-Guide.md#brick-layers">Brick Layers</a></strong> · Extras<br>Eligible inner walls staggered vertically by half a layer</td></tr>
 <tr><td colspan="2"><strong><a href="docs/OrcaPlus-Guide.md#conformal-infill">Conformal Infill</a></strong> · Extras<br>Radial zigzags fitted to the XY cross-section of each layer</td></tr>
 <tr><td colspan="2"><strong><a href="docs/OrcaPlus-Guide.md#svg-infill">SVG Infill</a></strong> · Extras<br>Custom repeating SVG paths clipped to sparse infill and saved with the 3MF</td></tr>
-<tr><td colspan="2"><strong><a href="docs/OrcaPlus-Guide.md#vase-and-extras">Columns, Mesh and Lace</a></strong> · Extras → Open<br><strong>Preview only</strong> · Three geometry studies without printable G-code</td></tr>
+<tr><td colspan="2"><strong><a href="docs/OrcaPlus-Guide.md#vase-and-extras">Columns, Mesh and Lace</a></strong> · Extras → Open<br><strong>Preview only</strong> · Three geometry studies without printable G-code<br><a href="docs/images/orca-plus/toolpath-studies.png"><img src="docs/images/orca-plus/toolpath-studies.png" width="100%" alt="Columns, Mesh and Lace. The three windows preview the geometry. They do not export G-code."></a></td></tr>
 <tr><th colspan="2" align="left"><a name="new-ui"></a><strong>🎨 New UI</strong> &nbsp;·&nbsp; <strong>Workspace</strong> &nbsp; · &nbsp; <a href="docs/OrcaPlus-Guide.md#a-redesigned-interface">Workspace guide</a></th></tr>
+<tr>
+  <td width="50%" valign="top"><strong>Printer &amp; camera</strong><br><a href="docs/images/orca-plus/preferences-printer-camera.png"><img src="docs/images/orca-plus/preferences-printer-camera.png" width="100%" alt="Printer &amp; camera. Select a printer, preview its camera and set separate sounds for completed prints and errors."></a><br>Select a printer, preview its camera and set separate sounds for completed prints and errors.</td>
+  <td width="50%" valign="top"><strong>Workspace</strong><br><a href="docs/images/orca-plus/preferences-workspace.png"><img src="docs/images/orca-plus/preferences-workspace.png" width="100%" alt="Workspace. Set update preferences, slider sensitivity, rotation steps and notification sounds."></a><br>Set update preferences, slider sensitivity, rotation steps and notification sounds.</td>
+</tr>
+<tr><td colspan="2">
+  <table align="right"><tr><td width="330" height="262"><strong><a href="docs/OrcaPlus-Guide.md#home-and-themes">Library</a></strong><br>Choose folders for models, SVG files and height maps. Adjust the thumbnail grid below.</td></tr></table>
+  <table align="left"><tr><td width="445"><a href="docs/images/orca-plus/preferences-library.png"><img src="docs/images/orca-plus/preferences-library.png" width="100%" alt="Library. Choose folders for models, SVG files and height maps. Adjust the thumbnail grid below."></a></td></tr></table>
+</td></tr>
 <tr><td colspan="2">
   <table align="right"><tr><td width="330" height="262"><strong><a href="docs/OrcaPlus-Guide.md#home-and-themes">Theme Editor</a></strong> · Home → Theme Editor<br>Customize colors, gradients and splash glows for each printer. Preview changes and share .orcatheme files.<br>1.0.5 · Fixed button slider behavior and theme integration.</td></tr></table>
-  <table align="left"><tr><td width="445"><details><summary><picture><img src="docs/images/orca-plus/theme-editor.png" width="100%" alt="H3C theme settings for toolbar colors, button gradients, the viewport and the assistant"></picture></summary><hr width="762"></details></td></tr></table>
+  <table align="left"><tr><td width="445"><details><summary><picture><img src="docs/images/orca-plus/theme-editor.png" width="100%" alt="Snapmaker U1 theme settings with a live preview of Prepare, Slice and Print"></picture></summary><hr width="762"></details></td></tr></table>
 </td></tr>
 <tr><td colspan="2">
   <table align="right"><tr><td width="330" height="408"><strong><a href="docs/OrcaPlus-Guide.md#home-and-themes">Home menu</a></strong> · Home<br>Create or open a project, access recent files, manage plugins or jump to the Theme Editor.</td></tr></table>
