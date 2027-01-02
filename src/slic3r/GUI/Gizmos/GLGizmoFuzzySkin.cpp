@@ -335,7 +335,7 @@ void GLGizmoFuzzySkin::on_render_input_window(float x, float y, float bottom_lim
     }
     PlusStamp::brushSlots(this);
     if (m_tool_type == ToolType::BRUSH && PlusStroke::round_brush(m_cursor_type) && !PlusStamp::active(this))
-        PlusStroke::panel(*m_imgui, scale);
+        PlusStroke::panel(*m_imgui);
     PlusStamp::endScroll();
     ImGui::Separator();
 

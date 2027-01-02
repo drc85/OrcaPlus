@@ -1222,7 +1222,7 @@ struct PlusShapeCut {
     bool smooth_brush() const
     {
         return mode == 8 && (paintTool == 0 || paintTool == 3) &&
-               PlusStroke::settings.enabled && !PlusStamp::active(this);
+               PlusStroke::settings.enabled() && !PlusStamp::active(this);
     }
     float fillAngle=25.f;
     bool splitConnectors=false;
@@ -6412,7 +6412,7 @@ void GLGizmoCut3D::on_render_input_window(float x, float y, float bottom_limit)
                         else if(shape.brush)shape.showPatch(shape.brush->get_facets_strict(EnforcerBlockerType(shape.invert?0:1)),-1);
                     }
                     if ((shape.paintTool == 0 || shape.paintTool == 3) && !PlusStamp::active(&shape))
-                        PlusStroke::panel(*m_imgui, sc);
+                        PlusStroke::panel(*m_imgui);
                 }
                 PlusStamp::endScroll();
                 if(!shape.patch.indices.empty()){

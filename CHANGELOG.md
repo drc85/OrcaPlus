@@ -6,7 +6,7 @@
 
 ### Brushes, Split and filament sync · January 2, 2027
 
-- **Stroke Smoothing** is optional for Circle and Sphere. Choose **Stabilizer** to reduce jitter or **Rope** to pull the brush behind the pointer. The setting follows you between freehand tools during the session.
+- **Stabilizer** and **Stroke Smoothing** now have separate checkboxes for Circle and Sphere. Use either one or both together. **Strength** controls how much jitter the brush filters out. **Rope length** sets how far the pointer can move before the brush follows. Both settings start off and are shared across freehand tools for the session.
 - **Split → By Color** combines protrusion detection with inset depth, inward taper, edge offset, tolerance and depth gap. A negative edge offset expands the outline. Flat regions set to **Full cut** now cut through the body. Auto Split keeps strokes in the base filament with the unpainted body. If the fit removes a small region, a warning identifies the filament and region and leaves the original intact.
 - **Snapmaker U1** has a shorter Control panel and larger toolheads. The printer image sits slightly lower in Printing Task.
 - **Bambu AMS** uses smaller previews and tighter spacing so the expanded sync options fit more screens.

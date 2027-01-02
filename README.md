@@ -10,7 +10,7 @@ Orca+ is my independent fork of [OrcaSlicer](https://github.com/OrcaSlicer/OrcaS
 
 ## Try these in 1.0.4
 
-- **[Smooth a brush stroke](#painting-stamps-and-masks)** — Try Stabilizer for shaky lines or pull the brush with a visible rope. Both work with Circle and Sphere.
+- **[Smooth a brush stroke](#painting-stamps-and-masks)** — Use Stabilizer and Stroke Smoothing separately or together with Circle and Sphere.
 - **[Stack parts with Breakaway](#breakaway)** — Cut a model horizontally or repeat it along Z. Preview the small contact points that hold the parts together, then inspect the actual extrusion paths layer by layer.
 - **[Sync a Snapmaker U1](#snapmaker-u1)** — Check all four toolheads, then preview how the colors loaded in your printer will look on the model. Empty heads stay out of the filament list.
 - **[Clean up painted details](#painting-stamps-and-masks)** — Repair borders, adjust how far paint and texture extend past a mask, then split a painted region into a full part or a shallow insert.
@@ -192,12 +192,14 @@ Breakaway is off by default. It requires overlapping faces, a flat bed and fixed
 
 ## Painting, stamps and masks
 
-Select **Circle** or **Sphere** and check **Stroke Smoothing** at the bottom of the brush settings. In Texture, look directly below **Brush size**. The setting starts off and stays shared across freehand tools until you close Orca+.
+Select **Circle** or **Sphere** and look at the bottom of the brush settings. In Texture, look directly below **Brush size**. Both checkboxes start off. Your choices apply across freehand tools until you close Orca+.
 
-- **Stabilizer** reduces small hand movements. Increase **Strength** for smoother lines.
-- **Rope** holds the tip still until the pointer pulls the line taut. Set **Rope length** in pixels. Release the mouse where the brush tip should stop.
+- **Stabilizer** filters small hand movements. Set **Strength** from 0 to 100%.
+- **Stroke Smoothing** lets you pull the tip along a visible line. Set **Rope length** from 1 to 150 pixels. The tip waits until the line is taut.
 
-Use either mode for Color Painting, Supports, Seam, Fuzzy Skin, Painted Modifier, Fine Layers, Texture and **Split → Paint On**. Stamps, triangle selection and fills keep their direct controls.
+Enable both to filter jitter while pulling the brush. Release the mouse when the **brush tip** reaches the end of your line. Turn both off for direct painting.
+
+These controls work with Color Painting, Supports, Seam, Fuzzy Skin, Painted Modifier, Fine Layers, Texture and **Split → Paint On**. Stamps, triangle selection and fills keep their direct controls.
 
 - **Color Painting → Repair borders** — Use Smooth Border to soften jagged edges or Edit Border to grow or shrink a color. Remove Islands clears small patches. Fill Enclosed Gaps closes holes. Merge Colors groups similar shades, and Snap to Geometry follows edges. Combine the checked operations in one undoable edit.
 - **Paint bleed and Texture bleed** — Extend paint past the mask to cover the edge of a texture. Paint starts at 2.5% and texture at 0%. Each tool has its own slider. The saved mask stays unchanged.

@@ -872,40 +872,41 @@ std::vector<Transform3d> GLGizmoPainterBase::mesh_trafo_matrices() const
     return trafo_matrices;
 }
 
-void PlusStroke::panel(ImGuiWrapper& imgui, float scale)
+void PlusStroke::panel(ImGuiWrapper& imgui)
 {
     ImGui::Separator();
-    imgui.bbl_checkbox(_L("Stroke Smoothing"), settings.enabled);
-    if (!settings.enabled) return;
-
-    imgui.push_multi_switch_style(scale);
-    imgui.multi_switch("##stroke_mode", {_u8L("Stabilizer"), _u8L("Rope")}, settings.mode);
-    imgui.pop_multi_switch_style();
-
-    const bool rope = settings.mode == 1;
-    ImGui::AlignTextToFramePadding();
-    imgui.text(rope ? _L("Rope length") : _L("Strength"));
-    ImGui::SameLine();
-    ImGui::SetNextItemWidth(imgui.scaled(7.f));
-    if (rope)
-        imgui.bbl_slider_float_style("##rope_length", &settings.rope_length, 1.f, 150.f, "%.0f px", 1.f, true,
-                                     _L("The brush follows only when the line to the pointer is taut."));
-    else
+    imgui.bbl_checkbox(_L("Stabilizer"), settings.stabilizer);
+    if (settings.stabilizer) {
+        ImGui::AlignTextToFramePadding();
+        imgui.text(_L("Strength"));
+        ImGui::SameLine();
+        ImGui::SetNextItemWidth(imgui.scaled(7.f));
         imgui.bbl_slider_float_style("##stroke_strength", &settings.strength, 0.f, 100.f, "%.0f%%", 1.f, true,
                                      _L("Higher values smooth out more hand movement."));
-    ImGui::SameLine();
-    ImGui::SetNextItemWidth(imgui.scaled(3.75f));
-    if (rope)
-        ImGui::BBLDragFloat("##rope_length_input", &settings.rope_length, 1.f, 1.f, 150.f, "%.0f px");
-    else
+        ImGui::SameLine();
+        ImGui::SetNextItemWidth(imgui.scaled(3.75f));
         ImGui::BBLDragFloat("##stroke_strength_input", &settings.strength, 1.f, 0.f, 100.f, "%.0f%%");
-    settings.rope_length = std::clamp(settings.rope_length, 1.f, 150.f);
-    settings.strength = std::clamp(settings.strength, 0.f, 100.f);
+        settings.strength = std::clamp(settings.strength, 0.f, 100.f);
+    }
+
+    imgui.bbl_checkbox(_L("Stroke Smoothing"), settings.stroke_smoothing);
+    if (settings.stroke_smoothing) {
+        ImGui::AlignTextToFramePadding();
+        imgui.text(_L("Rope length"));
+        ImGui::SameLine();
+        ImGui::SetNextItemWidth(imgui.scaled(7.f));
+        imgui.bbl_slider_float_style("##rope_length", &settings.rope_length, 1.f, 150.f, "%.0f px", 1.f, true,
+                                     _L("The brush follows only when the line to the pointer is taut."));
+        ImGui::SameLine();
+        ImGui::SetNextItemWidth(imgui.scaled(3.75f));
+        ImGui::BBLDragFloat("##rope_length_input", &settings.rope_length, 1.f, 1.f, 150.f, "%.0f px");
+        settings.rope_length = std::clamp(settings.rope_length, 1.f, 150.f);
+    }
 }
 
 void PlusStroke::draw_rope(const Vec2d& tip, const Vec2d& mouse)
 {
-    if (!settings.enabled || settings.mode != 1 || !ImGui::GetCurrentContext() || ImGui::GetIO().WantCaptureMouse)
+    if (!settings.stroke_smoothing || !ImGui::GetCurrentContext() || ImGui::GetIO().WantCaptureMouse)
         return;
     const Vec2d offset = tip - mouse;
     if (offset.squaredNorm() < 1.) return;
@@ -923,7 +924,7 @@ bool GLGizmoPainterBase::render_follows_cursor() const
     // answer for render_cursor().
     if (m_c->selection_info() == nullptr || m_c->selection_info()->model_object() == nullptr)
         return false;
-    const bool follow = is_painting() && m_last_mouse_click != Vec2d::Zero() && PlusStroke::settings.enabled && m_tool_type == ToolType::BRUSH &&
+    const bool follow = is_painting() && m_last_mouse_click != Vec2d::Zero() && PlusStroke::settings.enabled() && m_tool_type == ToolType::BRUSH &&
                         PlusStroke::round_brush(m_cursor_type) && !PlusStamp::active(this);
     update_raycast_cache(follow ? m_last_mouse_click : m_parent.get_local_mouse_position(), wxGetApp().plater()->get_camera(), mesh_trafo_matrices());
     return m_rr.mesh_id != -1;
@@ -1032,7 +1033,7 @@ void GLGizmoPainterBase::render_cursor()
     const std::vector<Transform3d> trafo_matrices = mesh_trafo_matrices();
     // Raycast and return if there's no hit.
     const Vec2d raw = m_parent.get_local_mouse_position();
-    const bool follow = is_painting() && m_last_mouse_click != Vec2d::Zero() && PlusStroke::settings.enabled && m_tool_type == ToolType::BRUSH &&
+    const bool follow = is_painting() && m_last_mouse_click != Vec2d::Zero() && PlusStroke::settings.enabled() && m_tool_type == ToolType::BRUSH &&
                         PlusStroke::round_brush(m_cursor_type) && !PlusStamp::active(this);
     if (follow) PlusStroke::draw_rope(m_last_mouse_click, raw);
     update_raycast_cache(follow ? m_last_mouse_click : raw, camera, trafo_matrices);
@@ -1703,7 +1704,7 @@ bool GLGizmoPainterBase::gizmo_event(SLAGizmoEventType action, const Vec2d& mous
         
         // Filter after axis locks and before projecting the stroke onto the surface.
         if (action == SLAGizmoEventType::Dragging && m_last_mouse_click != Vec2d::Zero() &&
-            PlusStroke::settings.enabled && m_tool_type == ToolType::BRUSH && PlusStroke::round_brush(m_cursor_type)) {
+            PlusStroke::settings.enabled() && m_tool_type == ToolType::BRUSH && PlusStroke::round_brush(m_cursor_type)) {
             _mouse_position = PlusStroke::settings.advance(m_last_mouse_click, _mouse_position);
             if (_mouse_position == m_last_mouse_click)
                 return true;

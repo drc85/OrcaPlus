@@ -462,7 +462,7 @@ void GLGizmoFdmSupports::on_render_input_window(float x, float y, float bottom_l
     ImGui::BBLDragFloat("##angle_threshold_deg_input", &m_highlight_by_angle_threshold_deg, 0.05f, 0.0f, 0.0f, "%.2f");
 
     if (m_tool_type == ToolType::BRUSH && PlusStroke::round_brush(m_cursor_type))
-        PlusStroke::panel(*m_imgui, scale);
+        PlusStroke::panel(*m_imgui);
     ImGui::Separator();
 
     render_tooltip_button(x, y);

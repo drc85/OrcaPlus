@@ -241,7 +241,7 @@ void GLGizmoSeam::on_render_input_window(float x, float y, float bottom_limit)
 
 
     if (m_tool_type == ToolType::BRUSH && PlusStroke::round_brush(m_cursor_type))
-        PlusStroke::panel(*m_imgui, scale);
+        PlusStroke::panel(*m_imgui);
     ImGui::Separator();
 
     GLGizmoUtils::render_tooltip_button(m_imgui, m_parent, m_shortcuts, x, y);
