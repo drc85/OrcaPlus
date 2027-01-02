@@ -4,6 +4,20 @@
 
 ## [1.0.4](https://github.com/drc85/OrcaPlus/releases/tag/v1.0.4) — 2027-01-01
 
+### Brushes, Split and filament sync · January 2, 2027
+
+- **Stroke Smoothing** is optional for Circle and Sphere. Choose **Stabilizer** to reduce jitter or **Rope** to pull the brush behind the pointer. The setting follows you between freehand tools during the session.
+- **Split → By Color** combines protrusion detection with inset depth, inward taper, edge offset, tolerance and depth gap. A negative edge offset expands the outline. Flat regions set to **Full cut** now cut through the body. Auto Split keeps strokes in the base filament with the unpainted body. If the fit removes a small region, a warning identifies the filament and region and leaves the original intact.
+- **Snapmaker U1** has a shorter Control panel and larger toolheads. The printer image sits slightly lower in Printing Task.
+- **Bambu AMS** uses smaller previews and tighter spacing so the expanded sync options fit more screens.
+
+### Snapmaker U1 update · January 2, 2027
+
+- **Filament → Sync** reads the four toolheads in the active tab and skips empty ones. When T2 is empty, the three loaded colors stay assigned to T1, T3 and T4. Yellow checks mark synced filaments.
+- **Mapping** and **Overwriting** share one dialog with before-and-after previews. Mapping combines colors assigned to the same toolhead. Overwriting uses loaded heads in order and assigns extra colors to the first loaded head. Confirm once with **Synchronize now**, then slice again. Manual color changes need no confirmation.
+- Toolhead details in **Print Preprocessing** open above the color assignments.
+- Already running 1.0.4? Download the updated portable ZIP manually. The version number is unchanged.
+
 ### Breakaway
 
 - Added optional **Breakaway** contacts for horizontal Planar Cut and Z stacks in Array. The two halves stay aligned and retain their original dimensions. Array adds the interface height between each pair of copies.
@@ -25,7 +39,7 @@
 
 - In **Color Painting → Repair borders**, combine Smooth Border, Edit Border, Remove Islands, Fill Enclosed Gaps, Merge Colors and Snap to Geometry in a single undoable step. Edit Border grows or shrinks the selected filament within the current paint resolution.
 - **Paint bleed** starts at 2.5% and **Texture bleed** at 0%. Adjust them independently without changing the saved mask.
-- **Split by Color** detects protrusions and surface details. Adjust sensitivity and depth or override individual regions. With connectors enabled, all regions use the connector inset depth. Flat inserts follow the painted outline after mask expansion and border repair.
+- **Split by Color** detects protrusions and surface details. Adjust sensitivity or override individual regions. Flat inserts follow the painted outline after mask expansion and border repair.
 
 ### Workspace and updates
 

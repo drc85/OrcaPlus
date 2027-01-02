@@ -35,7 +35,6 @@ struct Settings {
     bool detect = true;
     bool full_by_default = false;
     float sensitivity = 50.f;
-    float depth = .6f;
     // its_split enumerates islands in first-facet order, within a single paint snapshot.
     std::map<std::pair<int, int>, Method> overrides;
 

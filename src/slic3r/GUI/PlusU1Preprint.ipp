@@ -46,14 +46,108 @@ static wxColour u1FilamentColour(const wxString &hex)
     return wxColour((value >> 16) & 255, (value >> 8) & 255, value & 255);
 }
 
+// Use one owned, non-activating window above the native scroll area. A child
+// overlay in the dialog can be painted behind the page and its controls.
+class U1HeadDetails final : public wxFrame
+{
+public:
+    explicit U1HeadDetails(wxWindow *host)
+        : wxFrame(host, wxID_ANY, wxEmptyString, wxDefaultPosition, wxDefaultSize,
+                  wxFRAME_TOOL_WINDOW | wxFRAME_NO_TASKBAR | wxBORDER_NONE), m_guard(this)
+    {
+        SetName("U1 toolhead details");
+        SetBackgroundStyle(wxBG_STYLE_PAINT);
+        SetCanFocus(false);
+#ifdef __WXMSW__
+        // Bind to this dialog only. Do not stay above unrelated windows.
+        const HWND hwnd = (HWND)GetHandle();
+        ::SetWindowLongPtrW(hwnd, GWLP_HWNDPARENT, reinterpret_cast<LONG_PTR>(host->GetHandle()));
+        ::SetWindowLongPtrW(hwnd, GWL_EXSTYLE, ::GetWindowLongPtrW(hwnd, GWL_EXSTYLE) | WS_EX_NOACTIVATE | WS_EX_TOOLWINDOW);
+#endif
+        Bind(wxEVT_PAINT, [this](wxPaintEvent &) {
+            wxAutoBufferedPaintDC dc(this);
+            dc.SetBackground(wxBrush(GetParent()->GetBackgroundColour()));
+            dc.Clear();
+            PlusU1Hover::draw(dc, *this, GetClientRect(), m_title, m_material, m_colour, m_nozzle);
+        });
+        // Moving the dialog, scrolling or switching apps can skip a leave event.
+        Bind(wxEVT_TIMER, [this](wxTimerEvent &) {
+            if (!m_card || !canShow(*m_card) || m_card->GetScreenRect() != m_anchor)
+                dismiss();
+        }, m_guard.GetId());
+    }
+
+    void present(wxWindow &card, const wxString &title, const wxString &material,
+                 const wxColour &colour, const wxString &nozzle)
+    {
+        if (!canShow(card)) { dismiss(); return; }
+        const int display = wxDisplay::GetFromWindow(&card);
+        const wxRect area = display == wxNOT_FOUND ? wxGetClientDisplayRect() : wxDisplay(display).GetClientArea();
+        const wxSize size = PlusU1Hover::size(card, false);
+        if (area.width < size.x) { dismiss(); return; }
+        const wxRect anchor = card.GetScreenRect();
+        const int gap = card.FromDIP(4);
+        const int x = std::clamp(anchor.x + (anchor.width - size.x) / 2, area.x, area.x + area.width - size.x);
+        int y = anchor.y - size.y - gap;
+        if (y < area.y) y = anchor.y + anchor.height + gap;
+        if (y + size.y > area.y + area.height) { dismiss(); return; }
+
+        m_card = &card;
+        m_anchor = anchor;
+        m_title = title;
+        m_material = material;
+        m_colour = colour;
+        m_nozzle = nozzle;
+        SetSize(x, y, size.x, size.y);
+#ifdef __WXMSW__
+        const HWND hwnd = (HWND)GetHandle();
+        const int corner = card.FromDIP(22);
+        HRGN shape = ::CreateRoundRectRgn(0, 0, size.x + 1, size.y + 1, corner, corner);
+        if (shape && !::SetWindowRgn(hwnd, shape, FALSE)) ::DeleteObject(shape);
+#endif
+        ShowWithoutActivating();
+#ifdef __WXMSW__
+        ::SetWindowPos(hwnd, HWND_TOP, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_NOOWNERZORDER);
+#endif
+        Refresh(false);
+        m_guard.Start(80);
+    }
+
+    void dismiss(wxWindow *card = nullptr)
+    {
+        if (card && m_card.get() != card) return;
+        m_guard.Stop();
+        m_card.Release();
+        Hide();
+    }
+
+private:
+    bool canShow(wxWindow &card) const
+    {
+        if (card.IsBeingDeleted() || !card.IsShownOnScreen() || !GetParent() || GetParent()->IsBeingDeleted() ||
+            !GetParent()->IsShownOnScreen() || !GetParent()->IsEnabled() || wxWindow::GetCapture()) return false;
+#ifdef __WXMSW__
+        if (::GetForegroundWindow() != (HWND)GetParent()->GetHandle()) return false;
+#endif
+        return card.GetScreenRect().Contains(wxGetMousePosition());
+    }
+
+    wxTimer m_guard;
+    wxWeakRef<wxWindow> m_card;
+    wxRect m_anchor;
+    wxString m_title, m_material, m_nozzle;
+    wxColour m_colour;
+};
+
 // One focusable hit target for the entire card, including its preview and text.
 class U1ChoiceCard final : public wxControl
 {
 public:
     U1ChoiceCard(wxWindow *parent, const wxBitmap &icon, const wxString &title,
-                 const wxString &description, const wxColour &colour, bool source, const wxString &nozzle = {})
+                 const wxString &description, const wxColour &colour, bool source, const wxString &nozzle = {},
+                 U1HeadDetails *details = nullptr)
         : wxControl(parent, wxID_ANY, wxDefaultPosition, wxDefaultSize, wxBORDER_NONE),
-          m_icon(icon), m_title(title), m_description(description), m_nozzle(nozzle), m_colour(colour), m_source(source)
+          m_icon(icon), m_title(title), m_description(description), m_nozzle(nozzle), m_colour(colour), m_details(details), m_source(source)
     {
         SetBackgroundStyle(wxBG_STYLE_PAINT);
         SetFont(source ? Label::Body_11.Bold() : Label::Body_10.Bold());
@@ -66,22 +160,29 @@ public:
         Bind(wxEVT_PAINT, &U1ChoiceCard::paint, this);
         Bind(wxEVT_ENTER_WINDOW, [this](wxMouseEvent &) {
             m_hover = true;
-            if (!m_source && !HasCapture()) showDetails();
+            if (m_details) m_details->present(*this, m_title, m_description, m_colour, m_nozzle);
             Refresh(false);
+        });
+        Bind(wxEVT_MOTION, [this](wxMouseEvent &e) {
+            // Moving or activating the modal can put the pointer inside a
+            // card before the first enter event is delivered.
+            if (m_details && !m_details->IsShown() && !e.Dragging() && !HasCapture())
+                m_details->present(*this, m_title, m_description, m_colour, m_nozzle);
+            e.Skip();
         });
         Bind(wxEVT_LEAVE_WINDOW, [this](wxMouseEvent &) {
             m_hover = false;
-            if (m_details) m_details->Hide();
+            if (m_details) m_details->dismiss(this);
             Refresh(false);
         });
         Bind(wxEVT_MOVE, [this](wxMoveEvent &e) {
-            if (m_details) m_details->Hide();
+            if (m_details) m_details->dismiss(this);
             e.Skip();
         });
         Bind(wxEVT_SET_FOCUS, [this](wxFocusEvent &e) { Refresh(); e.Skip(); });
         Bind(wxEVT_KILL_FOCUS, [this](wxFocusEvent &e) { Refresh(); e.Skip(); });
         Bind(wxEVT_LEFT_DOWN, [this](wxMouseEvent &) {
-            if (m_details) m_details->Hide();
+            if (m_details) m_details->dismiss(this);
             SetFocus();
             CaptureMouse();
         });
@@ -110,41 +211,9 @@ public:
     }
 
 private:
-    // Keep the overlay in the dialog, outside the scrolling page. It never
-    // takes focus or covers the card that receives the mapping click.
-    void showDetails()
-    {
-        wxWindow *host = wxGetTopLevelParent(this);
-        if (!host || host->IsBeingDeleted()) return;
-        const wxSize size = PlusU1Hover::size(*host, false);
-        const wxSize area = host->GetClientSize();
-        const wxRect card(host->ScreenToClient(GetScreenPosition()), GetSize());
-        const int gap = FromDIP(4);
-        if (area.x < size.x) return;
-        const int x = std::clamp(card.x + (card.width - size.x) / 2, 0, area.x - size.x);
-        int y = card.y - size.y - gap;
-        if (y < 0) y = card.y + card.height + gap;
-        if (y + size.y > area.y) return;
-        if (!m_details) {
-            m_details = new wxWindow(host, wxID_ANY, wxPoint(x, y), size, wxBORDER_NONE);
-            m_details->SetCanFocus(false);
-            m_details->SetBackgroundStyle(wxBG_STYLE_PAINT);
-            m_details->Bind(wxEVT_PAINT, [tip = m_details, title = m_title,
-                material = m_description, colour = m_colour, nozzle = m_nozzle](wxPaintEvent &) {
-                wxAutoBufferedPaintDC dc(tip);
-                dc.SetBackground(wxBrush(tip->GetParent()->GetBackgroundColour()));
-                dc.Clear();
-                PlusU1Hover::draw(dc, *tip, tip->GetClientRect(), title, material, colour, nozzle);
-            });
-        }
-        m_details->SetSize(x, y, size.x, size.y);
-        m_details->Show();
-        m_details->Raise();
-        m_details->Refresh(false);
-    }
-
     void activate()
     {
+        if (m_details) m_details->dismiss(this);
         wxCommandEvent event(wxEVT_BUTTON, GetId());
         event.SetEventObject(this);
         ProcessWindowEvent(event);
@@ -199,7 +268,7 @@ private:
     wxBitmap m_icon;
     wxString m_title, m_description, m_nozzle;
     wxColour m_colour;
-    wxWindow *m_details = nullptr;
+    wxWeakRef<U1HeadDetails> m_details;
     bool m_source, m_hover = false, m_selected = false;
 };
 
@@ -340,13 +409,18 @@ bool plusU1Preprint(wxWindow *parent, U1Preprint &job)
     if (materials->GetItemCount()) content->Add(materials, 0, wxEXPAND | wxBOTTOM, gap);
     else delete materials;
 
+    wxWeakRef<U1HeadDetails> headTip(new U1HeadDetails(&dlg));
+    dlg.Bind(wxEVT_ACTIVATE, [headTip](wxActivateEvent &event) {
+        if (!event.GetActive() && headTip) headTip->dismiss();
+        event.Skip();
+    });
     auto *rack = new wxGridSizer(1, 4, 0, gap);
     const wxBitmap icon = create_scaled_bitmap("plus_u1_printhead", page, 56);
     for (int i = 0; i < 4; ++i) {
         const auto &head = job.heads[i];
         const wxString title = wxString::Format("TOOLHEAD %d", i + 1);
         const wxString loaded = !head.loaded ? _L("Empty") : head.label.empty() ? _L("Unknown") : head.label;
-        heads[i] = new U1ChoiceCard(page, icon, title, loaded, head.loaded ? u1FilamentColour(head.color) : wxNullColour, false, diameter(head.diameter));
+        heads[i] = new U1ChoiceCard(page, icon, title, loaded, head.loaded ? u1FilamentColour(head.color) : wxNullColour, false, diameter(head.diameter), headTip.get());
         rack->Add(heads[i], 0, wxEXPAND);
     }
     content->Add(rack, 0, wxEXPAND);
@@ -477,6 +551,7 @@ bool plusU1Preprint(wxWindow *parent, U1Preprint &job)
     cancel->SetFocus();
     dlg.CentreOnParent();
     const int result = dlg.ShowModal();
+    if (headTip) headTip->dismiss();
     if (result != wxID_OK || !confirmed || !validate()) return false;
     // Keep local edits while changing printers. Only Start Print can confirm the job.
     job.mapping = mapping;

@@ -1,4 +1,5 @@
 #include "../PlusStampScroll.hpp"
+#include "PlusStrokeSmoothing.hpp"
 #include "../PlusToolFooter.hpp"
 #include "../PlusStamp.hpp"
 namespace Slic3r::GUI::PlusStamp { void brushSlots(const void*); }
@@ -305,6 +306,8 @@ void GLGizmoPaintedModifier::on_render_input_window(float x, float y, float bott
     }
 
     PlusStamp::brushSlots(this);
+    if (m_tool_type == ToolType::BRUSH && PlusStroke::round_brush(m_cursor_type) && !PlusStamp::active(this))
+        PlusStroke::panel(*m_imgui, scale);
     PlusStamp::endScroll();
     ImGui::Separator();
 

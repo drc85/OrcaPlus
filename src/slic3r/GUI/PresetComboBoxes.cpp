@@ -1116,13 +1116,19 @@ void PlaterPresetComboBox::update_badge_according_flag()
 {
     // A regular preset can match an AMS entry by name and colour even after editing its settings.
     // Only the sidebar knows whether this row still represents a synchronized slot.
+    if (m_sync_badge && m_type == Preset::TYPE_FILAMENT && m_preset_bundle &&
+        m_preset_bundle->printers.get_edited_preset().config.opt_string("printer_model") == "Snapmaker U1") {
+        badge = ScalableBitmap(this, "badge", 18, false, false, false, {"#E4AC14"});
+        Refresh();
+        return;
+    }
     ShowBadge(m_sync_badge);
 }
 
 void PlaterPresetComboBox::set_sync_badge(bool show)
 {
     m_sync_badge = show;
-    ShowBadge(show);
+    update_badge_according_flag();
     // The level belongs to the synced slot, so it goes when the filament stops being synced.
     if (!show) {
         m_synced_slot = -1;

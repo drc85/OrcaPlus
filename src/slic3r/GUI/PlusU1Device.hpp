@@ -432,6 +432,11 @@ inline void PlusU1Device::paint(wxPaintEvent &)
     const int y=bar+gap, bottom=y+upper+gap, x=col+2*gap;
     const int pad=col>px(380)?px(18):px(9);
     const int titleH=std::min(px(46),lower/4);
+    // Keep Control compact independently of the camera. On short windows
+    // reserve enough space for the jog pad before giving the rest to Filament.
+    const int controlH=std::min(upper-titleH,std::clamp(available*56/100-titleH,px(150),px(285)));
+    const int rackY=y+titleH+controlH+gap;
+    const int rackH=height-gap-rackY-titleH;
     auto panel=[&](int xx,int yy,int h,wxString title) {
         card({xx,yy,col,h},tile,line,10);
         text({xx+pad,yy,col-pad*2,titleH},title,ink,15,true);
@@ -439,9 +444,9 @@ inline void PlusU1Device::paint(wxPaintEvent &)
         dc.DrawLine(xx+1,yy+titleH,xx+col-1,yy+titleH);
     };
     panel(gap,y,upper,_L("Camera"));
-    panel(x,y,upper,_L("Control"));
+    panel(x,y,titleH+controlH,_L("Control"));
     panel(gap,bottom,lower,_L("Printing Task"));
-    panel(x,bottom,lower,_L("Filament"));
+    panel(x,rackY,titleH+rackH,_L("Filament"));
     const int l=gap+pad, r=x+pad, inner=col-pad*2;
     const int top=y+titleH, taskY=bottom+titleH;
     const int h=upper-titleH;
@@ -488,11 +493,11 @@ inline void PlusU1Device::paint(wxPaintEvent &)
     namespace Ctl=PlusU1Control;
     auto fraction=[](double n)->wxString { return n<0?wxString(wxS("\u2013")):wxString::Format("%.0f%%",100*n); };
     const int space=px(5), middle=r+inner*43/100, a=middle-r-space, b=middle+space, rw=r+inner-b;
-    const int rowH=std::min(px(32),std::max(px(18),h/8)), row1=top+space,row2=row1+rowH+space;
-    const int centerY=(row2+rowH+top+h)/2, leftX=r+a/2, xyX=b+rw/3, bedX=b+rw*5/6;
-    const int size=std::max(px(15),std::min({(h-2*rowH-space*5)/4,rw/6,px(47)}));
+    const int rowH=std::clamp(controlH/8,px(18),px(32)), row1=top+space,row2=row1+rowH+space;
+    const int centerY=(row2+rowH+top+controlH)/2, leftX=r+a/2, xyX=b+rw/3, bedX=b+rw*5/6;
+    const int size=std::max(px(15),std::min({(controlH-3*rowH-space*7)/3,rw/6,px(47)}));
     dc.SetPen(wxPen(line));
-    dc.DrawLine(middle,top+space,middle,top+h-space);
+    dc.DrawLine(middle,top+space,middle,top+controlH-space);
     const bool sending=action.valid();
     auto controlButton=[&](wxRect rect,const wxString &str,int id,const wxString &hint,int arrow=0,bool highlight=false) {
         if (rect.width<px(10) || rect.height<px(10)) return;
@@ -563,7 +568,7 @@ inline void PlusU1Device::paint(wxPaintEvent &)
     if (actionError || sending)
         text({r+px(66),y,inner-px(170),titleH},sending?_L("Sending..."):_L("Command not confirmed. Check printer."),
              sending?dim:wxColour("#FF717C"),12,true,c);
-    if (h>px(145)) {
+    if (controlH>px(145)) {
         const int dist=size+space;
         auto arrow=[&](int cx,int cy,int id,int dir,const wxString &hint) {
             controlButton({cx-size/2,cy-size/2,size,size},"",id,hint,dir);
@@ -575,7 +580,7 @@ inline void PlusU1Device::paint(wxPaintEvent &)
         const bool park=data.mounted>=0;
         const wxString dock=park?_L("Park Extruder"):_L("Pick Extruder");
         const int dw=std::min(px(173),a-space);
-        controlButton({leftX-dw/2,top+h-rowH-space,dw,rowH},dock+wxString::Format("  T%d",1+(park?data.mounted:tool)),
+        controlButton({leftX-dw/2,top+controlH-rowH-space,dw,rowH},dock+wxString::Format("  T%d",1+(park?data.mounted:tool)),
                       Ctl::Dock,dock);
         arrow(xyX,centerY-dist,Ctl::Back,1,"Y +");
         arrow(xyX,centerY+dist,Ctl::Front,2,"Y -");
@@ -610,7 +615,7 @@ inline void PlusU1Device::paint(wxPaintEvent &)
     if (photoW>0) {
         if (!taskPhoto.IsOk() || taskPhoto.GetWidth()!=photoW)
             taskPhoto=wxBitmap(printerPhoto.Scale(photoW,photoW,wxIMAGE_QUALITY_HIGH));
-        dc.DrawBitmap(taskPhoto,l+inner-photoW,taskY+px(7),true);
+        dc.DrawBitmap(taskPhoto,l+inner-photoW,taskY+px(12),true);
     }
     const int offset=imageW>0?imageW+px(12):0;
     const int labelWidth=inner-offset-(photoW>0?photoW+px(10):0);
@@ -631,14 +636,15 @@ inline void PlusU1Device::paint(wxPaintEvent &)
         text({l,barY+px(8),inner-percentW-px(4),footerH},inner>=px(256)?_L("Elapsed time")+"    "+elapsed:elapsed,dim);
     }
 
-    // The rack starts just below the header. Reserve its space before sizing
-    // the camera so the toolheads stay visible at smaller window heights.
+    // Fit the 1:2 head images and their labels within the four slots.
     const int slot=inner/4;
-    const int captionH=taskH>px(90)?px(23):0;
-    const int nameH=taskH>px(62)?px(26):0;
-    const int iconH=std::min({taskH-captionH-nameH-px(12),px(150),slot*2-px(8)});
+    const int captionH=data.online && rackH>px(90)?px(23):0;
+    const int nameH=rackH>px(62)?px(26):0;
+    const int iconRoom=rackH-captionH-nameH;
+    // Cache a limited number of bitmap sizes while dragging a window edge.
+    const int iconH=std::min({iconRoom-px(12),px(330),2*(slot-px(12))})/px(4)*px(4);
     if (iconH<px(12)) return;
-    const int iconTop=taskY+px(6);
+    const int iconTop=rackY+titleH+(iconRoom-iconH)/2;
     auto *icon=images.load_png("plus_u1_printhead",0,unsigned(iconH));
     for (int i=0;i<4;i++) {
         const int ax=r+slot*i;

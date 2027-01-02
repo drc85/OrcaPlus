@@ -1,4 +1,5 @@
 #include "../PlusTexturePicker.hpp"
+#include "PlusStrokeSmoothing.hpp"
 #include "../PlusStamp.hpp"
 #include "../PlusStampModes.hpp"
 #include "GLGizmoTextureDisplacement.hpp"
@@ -7540,6 +7541,9 @@ void GLGizmoTextureDisplacement::on_render_input_window(float x, float y, float 
     }
 
     if(m_tool_type!=ToolType::BRUSH||m_cursor_type!=TriangleSelector::CursorType::CIRCLE)PlusStamp::off(this);
+    if (wholeSelection != this && !m_adjust_texture_mode && !m_seam_edit_mode &&
+        m_tool_type == ToolType::BRUSH && PlusStroke::round_brush(m_cursor_type) && !PlusStamp::active(this))
+        PlusStroke::panel(*m_imgui, scale);
     // ---- View: Normal / Fast / Checker / Distortion as one group, Wireframe on its own ----
     // The underlying state stays m_use_shaded_preview + m_uv_check_mode.
     {

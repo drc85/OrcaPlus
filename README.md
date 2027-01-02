@@ -10,8 +10,9 @@ Orca+ is my independent fork of [OrcaSlicer](https://github.com/OrcaSlicer/OrcaS
 
 ## Try these in 1.0.4
 
+- **[Smooth a brush stroke](#painting-stamps-and-masks)** — Try Stabilizer for shaky lines or pull the brush with a visible rope. Both work with Circle and Sphere.
 - **[Stack parts with Breakaway](#breakaway)** — Cut a model horizontally or repeat it along Z. Preview the small contact points that hold the parts together, then inspect the actual extrusion paths layer by layer.
-- **[Connect a Snapmaker U1](#snapmaker-u1)** — Open Device from the active tab, set the IP address once and switch between SnOrca and Mainsail. Check all four toolheads before sending a job.
+- **[Sync a Snapmaker U1](#snapmaker-u1)** — Check all four toolheads, then preview how the colors loaded in your printer will look on the model. Empty heads stay out of the filament list.
 - **[Clean up painted details](#painting-stamps-and-masks)** — Repair borders, adjust how far paint and texture extend past a mask, then split a painted region into a full part or a shallow insert.
 - **[Customize the workspace](#home-and-themes)** — Preview color changes as you make them and set the outer splash glow separately. The title bar now keeps **Report Bug** beside Minimize.
 
@@ -78,7 +79,7 @@ Sign in to OrcaCloud and subscribe to the libraries you want. In Orca+, open **P
 
 ### Portable updates
 
-Install 1.0.4 manually if you are upgrading from 1.0.3. Under **Orca PLUS → Workspace**, startup checks and automatic updates are both enabled by default. Leave the startup check on and disable **Auto update** to decide before each installation. With startup checks off, use **Help → Check for Updates**. The updater verifies the Windows portable ZIP and restarts Orca+ after installation.
+Download the [updated 1.0.4 portable ZIP](https://github.com/drc85/OrcaPlus/releases/tag/v1.0.4) manually if you have 1.0.3 or the first 1.0.4 build. The version number is unchanged, so the updater skips this download on an earlier 1.0.4 installation. Under **Orca PLUS → Workspace**, startup checks and automatic updates are both enabled by default. Leave the startup check on and disable **Auto update** to decide before each installation. With startup checks off, use **Help → Check for Updates**. The updater verifies the Windows portable ZIP and restarts Orca+ after installation.
 
 ## A redesigned interface
 
@@ -191,9 +192,18 @@ Breakaway is off by default. It requires overlapping faces, a flat bed and fixed
 
 ## Painting, stamps and masks
 
+Select **Circle** or **Sphere** and check **Stroke Smoothing** at the bottom of the brush settings. In Texture, look directly below **Brush size**. The setting starts off and stays shared across freehand tools until you close Orca+.
+
+- **Stabilizer** reduces small hand movements. Increase **Strength** for smoother lines.
+- **Rope** holds the tip still until the pointer pulls the line taut. Set **Rope length** in pixels. Release the mouse where the brush tip should stop.
+
+Use either mode for Color Painting, Supports, Seam, Fuzzy Skin, Painted Modifier, Fine Layers, Texture and **Split → Paint On**. Stamps, triangle selection and fills keep their direct controls.
+
 - **Color Painting → Repair borders** — Use Smooth Border to soften jagged edges or Edit Border to grow or shrink a color. Remove Islands clears small patches. Fill Enclosed Gaps closes holes. Merge Colors groups similar shades, and Snap to Geometry follows edges. Combine the checked operations in one undoable edit.
 - **Paint bleed and Texture bleed** — Extend paint past the mask to cover the edge of a texture. Paint starts at 2.5% and texture at 0%. Each tool has its own slider. The saved mask stays unchanged.
-- **Split by Color** — Enable protrusion detection to separate a projecting feature as a whole part while keeping a flat detail as a shallow insert. Tune the sensitivity and depth, then check each region and override the result as needed.
+- **Split → By Color** — Leave **Detect protrusions** on to separate projecting parts at their rim and make shallow inserts for surface details. Click a region to override the choice. **Full cut** on a flat marking cuts through the body along the face normal.
+- **Fit an insert** — Set **Inset depth** and **Inward taper**. Negative **Edge offset** expands the outline and positive values shrink it. **Tolerance** leaves space on each side and **Depth gap** adds room below the insert. For a small painted dot, start at zero offset. A circular dot must be wider than twice the sum of the offset and tolerance. For example, 1.81 mm offset and 0.13 mm tolerance require more than 3.88 mm diameter.
+- **Auto Split** — Use Objects and keep both pieces. When some faces are unpainted, strokes in the base filament stay with the body. Check that neighboring outlines do not overlap after expansion.
 - **Three reusable masks per project** — Paint a selection once, hover over a thumbnail and choose **Set**. Load it in a compatible tool such as Color, Fuzzy Skin, Painted Modifier, Texture or Split. Rename masks, preview their overlays or clear the active one without losing the saved selection.
 - **Stamp** — Place SVGs, images, text or generated patterns on a surface. Choose a system font, invert the stamp or repeat it in an array. Color supports multicolor stamps. Texture uses the stamp as relief.
 - **Texture Displacement** — Adjust size, mapping, tiling and mirroring for the active layer. Use a mask to keep a grip textured while leaving a logo smooth.
@@ -262,6 +272,7 @@ Choose one of these two infill modes at a time. Both affect internal sparse fill
 
 ### Bambu Lab H3C and P3C
 
+- **AMS sync** — Compare the smaller original and mapped previews, then expand **Advanced settings** to include unused filaments or merge identical colors.
 - **Nozzle flow** — On a single-extruder nozzle rack, click a segment or drag the orange selector to the flow type you want. The available choices follow the printer profile.
 - **Nozzle editor** — See nine H3C or seven P3C rack positions. Click a numbered card, the heading or the pencil to set diameter, flow type or an empty slot. The two rows match the rack layout.
 - **Rack synchronization** — Check whether slots came from the printer, project or profile. A matching printer can refresh the layout before slicing. Editing the local setup leaves the physical rack unchanged.
@@ -275,7 +286,10 @@ Choose one of these two infill modes at a time. Both affect internal sparse fill
 ### Snapmaker U1
 
 - **Connect** — Open **Device** on the active printer tab. SnOrca opens even if the preset has no address. Use **IP settings** to configure the connection. When starting from a system preset, save a user copy. The header shows the selected printer and no longer opens another picker.
-- **Monitor** — Switch between **SnOrca** and **Mainsail (IP)**. Use **Play** to start the camera. The task panel shows the preview on the left and the U1 on the right, with elapsed time and percentage below the progress bar. Completed and cancelled jobs keep their thumbnail when available. Hover over a toolhead to see filament, color, nozzle diameter and temperatures.
+- **Monitor** — Switch between **SnOrca** and **Mainsail (IP)**. The compact Control panel leaves room for four larger toolhead images. Use **Play** to start the camera. The task panel shows the preview on the left and the U1 on the right, with elapsed time and percentage below the progress bar. Completed and cancelled jobs keep their thumbnail when available. Hover over a toolhead to see filament, color, nozzle diameter and temperatures.
+- **Sync** — Open **Filament → Sync** to read the spools from the U1 in the active tab. The four head positions stay visible. If T2 is empty, the loaded list contains T1, T3 and T4. A yellow check in the upper corner marks a synced filament. You can still change individual colors directly.
+- **Mapping** — Choose a loaded toolhead for each project color and compare the original model with the preview. Colors assigned to the same head merge. Leave **Add unused loaded toolheads** checked to include every loaded spool.
+- **Overwriting** — Replace the palette in toolhead order, skipping empty heads. Extra project colors use the first loaded head. Check the preview and click **Synchronize now**, then slice the plate again. **Cancel** leaves the palette and paint unchanged.
 - **Send** — Choose a color above the four toolheads, then select the head that should print it. This also works for a single color. Check the duration and filament weight. Selecting an occupied head swaps the assignments. Set flow calibration, time-lapse or auto leveling as needed. Only **Start Print** sends the job to a connected, ready printer.
 - **After sending** — **Switch to Device after sending** is on by default. The dashboard opens after a successful transfer if the same printer is still selected.
 

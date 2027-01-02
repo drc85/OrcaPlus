@@ -262,7 +262,10 @@
 #include "BackgroundSlicingProcess.hpp"
 #include "PostProcessor.hpp"
 #include "PlusSetAndSend.hpp"
+#include "CapsuleButton.hpp"
 #include "PlusU1Host.hpp"
+#include "../Utils/SnapmakerPrinterAgent.hpp"
+#include <wx/weakref.h>
 #include "PlusU1Target.hpp"
 #include "PlusU1Hover.hpp"
 #include "Widgets/ComboBox.hpp"
@@ -3778,6 +3781,7 @@ Sidebar::Sidebar(Plater *parent)
 
     ams_btn = new ScalableButton(p->m_panel_filament_title, wxID_ANY, "ams_fila_sync", wxEmptyString, wxDefaultSize, wxDefaultPosition,
                                                  wxBU_EXACTFIT | wxNO_BORDER, false, 16); // ORCA match icon size with other icons as 16x16
+    ams_btn->SetName("Filament sync");
     ams_btn->SetToolTip(_L("Synchronize filament list from AMS"));
     ams_btn->Bind(wxEVT_BUTTON, [this](wxCommandEvent &e) {
         sync_ams_list();
@@ -4266,6 +4270,8 @@ void Sidebar::update_all_preset_comboboxes(bool update_filament_combos)
     auto cfg = preset_bundle.printers.get_edited_preset().config;
     const bool use_printer_agents = wxGetApp().app_config->get_bool("use_printer_agents");
     const bool use_native_device_tab = preset_bundle.use_bbl_device_tab() || use_printer_agents;
+    const bool local_u1 = !use_printer_agents && cfg.opt_string("printer_model") == "Snapmaker U1";
+    ams_btn->SetToolTip(local_u1 ? _L("Sync loaded filaments from the U1 toolheads") : _L("Synchronize filament list from AMS"));
 
     if (preset_bundle.use_bbl_network()) {
         //only show connection button for not-BBL printer
@@ -4282,7 +4288,7 @@ void Sidebar::update_all_preset_comboboxes(bool update_filament_combos)
 
         // ORCA: show/hide sync-ams button based on filament sync mode
         auto agent = wxGetApp().getAgent();
-        if (agent && agent->get_filament_sync_mode() != FilamentSyncMode::none)
+        if (local_u1 || (agent && agent->get_filament_sync_mode() != FilamentSyncMode::none))
             p->m_bpButton_ams_filament->Show();
         else
             p->m_bpButton_ams_filament->Hide();
@@ -4311,8 +4317,7 @@ void Sidebar::update_all_preset_comboboxes(bool update_filament_combos)
             p_mainframe->load_printer_url(url, apikey);
 
 
-        // The local U1 preflight can choose the printer after slicing a system preset.
-        if (!use_printer_agents && cfg.opt_string("printer_model") == "Snapmaker U1")
+        if (local_u1)
             print_btn_type = MainFrame::PrintSelectType::eSendGcode;
         p_mainframe->set_print_button_to_default(print_btn_type);
 
@@ -6950,6 +6955,8 @@ void Sidebar::load_ams_list(MachineObject* obj)
     p->combo_printer->update();
 }
 
+#include "PlusU1FilamentSync.ipp"
+
 // A direct sync replaces the project palette. Resolve colours that would otherwise
 // be stripped by update_extruder_count() before either the palette or paint changes.
 struct PaintedSlotSync
@@ -7083,66 +7090,82 @@ struct PaintedSlotSync
 
 std::optional<Ops::Refusal> Sidebar::sync_ams_list(bool is_from_big_sync_btn)
 {
-    wxBusyCursor cursor;
-    // Force load ams list
-    DeviceManager* devices = wxGetApp().getDeviceManager();
-    auto           obj     = devices != nullptr ? devices->get_selected_machine() : nullptr;
-    if (obj) {
-        GUI::wxGetApp().sidebar().load_ams_list(obj);
-        // Before the sync dialog: the slots' toolheads are known even when the dialog is cancelled.
-        if (p->plater->is_same_printer_for_connected_and_selected(/*popup_warning=*/false))
-            update_lane_feeds_from_printer();
-    }
-    if (std::optional<Ops::Refusal> refusal = Ops::ams_sync_refusal(Ops::ams_sync_state(), std::nullopt)) {
-        // The warning that says why, with its way to the Device page. With no printer there is none.
-        const std::string code = refusal->code;
-        if (code == "no_filament_system")
-            p->plater->pop_warning_and_go_to_device_page(from_u8(obj->get_dev_name()), Plater::PrinterWarningType::NO_FILAMENT_SYSTEM,
-                                                         _L("Sync printer information"));
-        else if (code == "not_connected")
-            p->plater->pop_warning_and_go_to_device_page(p->plater->get_selected_printer_name_in_combox(),
-                                                         Plater::PrinterWarningType::NOT_CONNECTED, _L("Sync printer information"));
-        else if (code == "no_filament")
-            p->plater->pop_warning_and_go_to_device_page("", Plater::PrinterWarningType::UNINSTALL_FILAMENT, _L("Sync printer information"));
-        else if (code == "unknown_filaments")
-            p->plater->pop_warning_and_go_to_device_page("", Plater::PrinterWarningType::EMPTY_FILAMENT, _L("Sync printer information"));
-        else if (code == "other_printer")
-            wxGetApp().plater()->is_same_printer_for_connected_and_selected(/*popup_warning=*/true);
-        return refusal;
-    }
-    wxGetApp().plater()->update_all_plate_thumbnails(true);//preview thumbnail for sync_dlg
-    SyncAmsInfoDialog::SyncInfo temp_info;
-    temp_info.use_dialog_pos = false;
-    temp_info.cancel_text_to_later = is_from_big_sync_btn;
-    if (m_sync_dlg == nullptr) {
-        m_sync_dlg = new SyncAmsInfoDialog(this, temp_info);
-    } else {
-        m_sync_dlg->set_info(temp_info);
-    }
-    int dlg_res{(int) wxID_CANCEL};
-    if (m_sync_dlg->is_need_show()) {
-        m_sync_dlg->deal_only_exist_ext_spool(obj);
-        if (m_sync_dlg->is_dirty_filament()) {
-            wxGetApp().get_tab(Preset::TYPE_FILAMENT)->select_preset(wxGetApp().preset_bundle->filament_presets[0], false, "", false, true);
-            wxGetApp().preset_bundle->export_selections(*wxGetApp().app_config);
-            update_dynamic_filament_list();
-        }
-        m_sync_dlg->set_check_dirty_fialment(false);
-        dlg_res = m_sync_dlg->ShowModal();
-    } else {
-        dlg_res =(int) wxID_YES;
-    }
-    if (dlg_res == wxID_CANCEL)
-        return std::nullopt;
-    auto sync_result = m_sync_dlg->get_result();
-    if (!sync_result.is_same_printer) {
-        BOOST_LOG_TRIVIAL(info) << __FUNCTION__ << "check error: sync_result.is_same_printer value is false";
-        return std::nullopt;
-    }
+    auto &active_bundle = *wxGetApp().preset_bundle;
+    const bool local_u1 = active_bundle.printers.get_edited_preset().config.opt_string("printer_model") == "Snapmaker U1" &&
+                          !wxGetApp().app_config->get_bool("use_printer_agents");
+    U1Trays u1;
+    std::map<int,int> u1_moves;
     Ops::AmsSyncChoice choice;
-    choice.direct_sync        = sync_result.direct_sync;
-    choice.sync_maps          = sync_result.sync_maps;
-    choice.every_slot_changed = dlg_res == wxID_YES;
+    if (local_u1) {
+        if (auto refusal = readU1Spools(active_bundle, u1)) {
+            show_error(this, refusal->translated(), false);
+            return refusal;
+        }
+        if (!u1SyncDialog(wxGetApp().mainframe, active_bundle, u1, u1_moves))
+            return std::nullopt;
+        choice.direct_sync = true;
+        choice.every_slot_changed = true;
+    } else {
+        wxBusyCursor cursor;
+        // Force load ams list
+        DeviceManager* devices = wxGetApp().getDeviceManager();
+        auto           obj     = devices != nullptr ? devices->get_selected_machine() : nullptr;
+        if (obj) {
+            GUI::wxGetApp().sidebar().load_ams_list(obj);
+            // Before the sync dialog: the slots' toolheads are known even when the dialog is cancelled.
+            if (p->plater->is_same_printer_for_connected_and_selected(/*popup_warning=*/false))
+                update_lane_feeds_from_printer();
+        }
+        if (std::optional<Ops::Refusal> refusal = Ops::ams_sync_refusal(Ops::ams_sync_state(), std::nullopt)) {
+            // The warning that says why, with its way to the Device page. With no printer there is none.
+            const std::string code = refusal->code;
+            if (code == "no_filament_system")
+                p->plater->pop_warning_and_go_to_device_page(from_u8(obj->get_dev_name()), Plater::PrinterWarningType::NO_FILAMENT_SYSTEM,
+                                                             _L("Sync printer information"));
+            else if (code == "not_connected")
+                p->plater->pop_warning_and_go_to_device_page(p->plater->get_selected_printer_name_in_combox(),
+                                                             Plater::PrinterWarningType::NOT_CONNECTED, _L("Sync printer information"));
+            else if (code == "no_filament")
+                p->plater->pop_warning_and_go_to_device_page("", Plater::PrinterWarningType::UNINSTALL_FILAMENT, _L("Sync printer information"));
+            else if (code == "unknown_filaments")
+                p->plater->pop_warning_and_go_to_device_page("", Plater::PrinterWarningType::EMPTY_FILAMENT, _L("Sync printer information"));
+            else if (code == "other_printer")
+                wxGetApp().plater()->is_same_printer_for_connected_and_selected(/*popup_warning=*/true);
+            return refusal;
+        }
+        wxGetApp().plater()->update_all_plate_thumbnails(true);//preview thumbnail for sync_dlg
+        SyncAmsInfoDialog::SyncInfo temp_info;
+        temp_info.use_dialog_pos = false;
+        temp_info.cancel_text_to_later = is_from_big_sync_btn;
+        if (m_sync_dlg == nullptr) {
+            m_sync_dlg = new SyncAmsInfoDialog(this, temp_info);
+        } else {
+            m_sync_dlg->set_info(temp_info);
+        }
+        int dlg_res{(int) wxID_CANCEL};
+        if (m_sync_dlg->is_need_show()) {
+            m_sync_dlg->deal_only_exist_ext_spool(obj);
+            if (m_sync_dlg->is_dirty_filament()) {
+                wxGetApp().get_tab(Preset::TYPE_FILAMENT)->select_preset(wxGetApp().preset_bundle->filament_presets[0], false, "", false, true);
+                wxGetApp().preset_bundle->export_selections(*wxGetApp().app_config);
+                update_dynamic_filament_list();
+            }
+            m_sync_dlg->set_check_dirty_fialment(false);
+            dlg_res = m_sync_dlg->ShowModal();
+        } else {
+            dlg_res =(int) wxID_YES;
+        }
+        if (dlg_res == wxID_CANCEL)
+            return std::nullopt;
+        auto sync_result = m_sync_dlg->get_result();
+        if (!sync_result.is_same_printer) {
+            BOOST_LOG_TRIVIAL(info) << __FUNCTION__ << "check error: sync_result.is_same_printer value is false";
+            return std::nullopt;
+        }
+        choice.direct_sync        = sync_result.direct_sync;
+        choice.sync_maps          = sync_result.sync_maps;
+        choice.every_slot_changed = dlg_res == wxID_YES;
+    }
     choice.unknowns_found     = [this](const wxString &detail) {
         MessageDialog dlg(this,
             _L("There are some unknown or incompatible filaments mapped to generic preset.\nPlease update Orca Slicer or restart "
@@ -7157,11 +7180,16 @@ std::optional<Ops::Refusal> Sidebar::sync_ams_list(bool is_from_big_sync_btn)
         dlg.ShowModal();
     };
     std::optional<Plater::TakeSnapshot> sync_snapshot;
-    if (choice.direct_sync && wxGetApp().app_config->get("sync_ams_filament_mode") != "1") {
+    if (choice.direct_sync && (local_u1 || wxGetApp().app_config->get("sync_ams_filament_mode") != "1")) {
         auto &bundle = *wxGetApp().preset_bundle;
-        PaintedSlotSync plan(bundle, wxGetApp().model());
-        if (!plan.choose(this, bundle.project_config.option<ConfigOptionStrings>("filament_colour")->values))
-            return std::nullopt;
+        PaintedSlotSync plan;
+        if (local_u1) {
+            plan.moves = std::move(u1_moves);
+        } else {
+            plan = PaintedSlotSync(bundle, wxGetApp().model());
+            if (!plan.choose(this, bundle.project_config.option<ConfigOptionStrings>("filament_colour")->values))
+                return std::nullopt;
+        }
         if (!plan.moves.empty()) {
             auto *plater = wxGetApp().plater();
             sync_snapshot.emplace(plater, "Remap painted filaments for sync");
@@ -7173,8 +7201,17 @@ std::optional<Ops::Refusal> Sidebar::sync_ams_list(bool is_from_big_sync_btn)
             plater->set_plater_dirty(true);
         }
     }
+    if (local_u1) {
+        // Commit the fresh list only after the user has accepted any remaps.
+        p->ams_list_device = "local-u1";
+        active_bundle.filament_ams_list.swap(u1);
+    }
     if (const Ops::Outcome<Ops::AmsSynced> synced = Ops::apply_ams_sync(choice); !synced)
         return synced.refusal();
+    if (local_u1) {
+        p->plater->on_config_change(active_bundle.full_config());
+        return std::nullopt;
+    }
     BOOST_LOG_TRIVIAL(info) << __FUNCTION__ << "begin pop_finsish_sync_ams_dialog";
     pop_finsish_sync_ams_dialog();
     BOOST_LOG_TRIVIAL(info) << __FUNCTION__ << "finish pop_finsish_sync_ams_dialog";
@@ -7245,7 +7282,11 @@ Sidebar::AmsSyncApplied Sidebar::apply_ams_sync(bool direct_sync, std::map<int, 
 {
     AmsSyncApplied applied;
     auto & list = wxGetApp().preset_bundle->filament_ams_list;
-    std::string ams_filament_ids = wxGetApp().app_config->get("ams_filament_ids", p->ams_list_device);
+    const bool local_u1 = p->ams_list_device == "local-u1" && direct_sync &&
+        wxGetApp().preset_bundle->printers.get_edited_preset().config.opt_string("printer_model") == "Snapmaker U1" &&
+        !wxGetApp().app_config->get_bool("use_printer_agents");
+    const bool colour_only = wxGetApp().app_config->get("sync_ams_filament_mode") == "1";
+    std::string ams_filament_ids = local_u1 ? std::string{} : wxGetApp().app_config->get("ams_filament_ids", p->ams_list_device);
     std::vector<std::string> list2;
     if (!ams_filament_ids.empty()) {
         boost::algorithm::split(list2, ams_filament_ids, boost::algorithm::is_any_of(","));
@@ -7255,7 +7296,10 @@ Sidebar::AmsSyncApplied Sidebar::apply_ams_sync(bool direct_sync, std::map<int, 
     for (int i = 0; i < list.size(); ++i, ++iter) {
         auto & ams = iter->second;
         auto filament_id = ams.opt_string("filament_id", 0u);
-        ams.set_key_value("filament_changed", new ConfigOptionBool{every_slot_changed || list2[i] != filament_id});
+        // Preserve existing material profiles in colour-only mode while still
+        // resizing the U1 palette to the number of loaded physical heads.
+        const bool changed = local_u1 ? !colour_only : every_slot_changed || list2[i] != filament_id;
+        ams.set_key_value("filament_changed", new ConfigOptionBool{changed});
         list2[i] = filament_id;
     }
 
@@ -7271,7 +7315,7 @@ Sidebar::AmsSyncApplied Sidebar::apply_ams_sync(bool direct_sync, std::map<int, 
     MergeFilamentInfo merge_info;
     std::vector<std::pair<DynamicPrintConfig *,std::string>> unknowns;
     auto enable_append  = wxGetApp().app_config->get_bool("enable_append_color_by_sync_ams");
-    auto sync_color_only = wxGetApp().app_config->get("sync_ams_filament_mode") == "1";
+    const bool sync_color_only = colour_only && !local_u1;
     // A non-interactive overwrite has no way to ask for a replacement colour.
     if (direct_sync && !sync_color_only && !unknowns_found &&
         !PaintedSlotSync(*wxGetApp().preset_bundle, wxGetApp().model()).missing.empty()) {
@@ -7302,7 +7346,8 @@ Sidebar::AmsSyncApplied Sidebar::apply_ams_sync(bool direct_sync, std::map<int, 
         }
     }
     ams_filament_ids = boost::algorithm::join(list2, ",");
-    wxGetApp().app_config ->set("ams_filament_ids", p->ams_list_device, ams_filament_ids);
+    if (!local_u1)
+        wxGetApp().app_config->set("ams_filament_ids", p->ams_list_device, ams_filament_ids);
     if (!unknowns.empty() && unknowns_found)
         unknowns_found(applied.detail);
     if (!sync_color_only) {
@@ -21859,6 +21904,7 @@ void Plater::send_gcode_legacy(int plate_idx, Export3mfProgressFn proFn)
                 if (!dialog.live) dialog.blocked = from_u8(error);
                 else {
                     PlusU1Target::remember(target, state);
+                    dialog.mapping = u1PaletteMapping(state, colors);
                     if (state.busy) dialog.blocked = _L("The U1 is busy. Check it before printing.");
                     for (int i = 0; i < 4; ++i)
                         dialog.heads[i] = {from_u8(state.types[i]), from_u8(state.colors[i]), state.diameters[i], state.loaded[i]};

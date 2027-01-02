@@ -56,6 +56,7 @@
 #include <wx/string.h>
 #include <wx/toplevel.h>
 #include <wx/tglbtn.h>
+#include <wx/window.h>
 #include <wx/timer.h>
 #include <wx/wxcrt.h>
 #include "Widgets/Label.hpp"
@@ -176,6 +177,14 @@ void SyncAmsInfoDialog::update_select_layout(MachineObject *obj)
     m_checkbox_list["use_ams"]->Hide();
 }
 
+// Keep both bitmaps and their buttons in sync. The smaller previews leave
+// room for two rows of six filaments and the expanded mapping options.
+static wxSize ams_preview_size(const wxWindow &window, int width_dip)
+{
+    const int side = window.FromDIP(width_dip * 4 / 5);
+    return wxSize(side, side);
+}
+
 void SyncAmsInfoDialog::set_default_normal(const ThumbnailData &data)
 {
     if (m_cur_input_thumbnail_data.is_valid() && m_left_image_button) {
@@ -191,7 +200,8 @@ void SyncAmsInfoDialog::set_default_normal(const ThumbnailData &data)
             }
         }
         //image.SaveFile("preview-left.png", wxBITMAP_TYPE_PNG);
-        image = image.Rescale(FromDIP(LEFT_THUMBNAIL_SIZE_WIDTH), FromDIP(LEFT_THUMBNAIL_SIZE_WIDTH), wxIMAGE_QUALITY_BOX_AVERAGE);
+        const wxSize preview = ams_preview_size(*this, LEFT_THUMBNAIL_SIZE_WIDTH);
+        image.Rescale(preview.x, preview.y, wxIMAGE_QUALITY_BOX_AVERAGE);
         m_left_image_button->SetBitmap(image);
     }
     if (data.is_valid() && m_right_image_button) {
@@ -206,7 +216,8 @@ void SyncAmsInfoDialog::set_default_normal(const ThumbnailData &data)
             }
         }
         //image.SaveFile("preview-right.png", wxBITMAP_TYPE_PNG);
-        image = image.Rescale(FromDIP(RIGHT_THUMBNAIL_SIZE_WIDTH), FromDIP(RIGHT_THUMBNAIL_SIZE_WIDTH), wxIMAGE_QUALITY_BOX_AVERAGE);
+        const wxSize preview = ams_preview_size(*this, RIGHT_THUMBNAIL_SIZE_WIDTH);
+        image.Rescale(preview.x, preview.y, wxIMAGE_QUALITY_BOX_AVERAGE);
         m_right_image_button->SetBitmap(image);
         auto extruders = wxGetApp().plater()->get_partplate_list().get_plate(m_specify_plate_idx)->get_extruders();
         if (wxGetApp().plater()->get_extruders_colors().size() == extruders.size()) {
@@ -343,18 +354,14 @@ wxBoxSizer *SyncAmsInfoDialog::create_sizer_thumbnail(wxButton *image_button, bo
 {
     auto sizer_thumbnail = new wxBoxSizer(wxVERTICAL);
     if (left) {
-        wxBoxSizer *text_sizer = new wxBoxSizer(wxHORIZONTAL);
-        auto        sync_text  = new Label(image_button->GetParent(), _L_CONTEXT(L_CONTEXT("Original", "Sync_AMS"), "Sync_AMS"));
+        auto *sync_text = new Label(image_button->GetParent(), _L_CONTEXT(L_CONTEXT("Original", "Sync_AMS"), "Sync_AMS"));
         sync_text->SetForegroundColour(StateColor::darkModeColorFor(wxColour("#363636"))); // ORCA match label colors
-        text_sizer->Add(sync_text, 0, wxALIGN_CENTER | wxALL, 0);
-        sizer_thumbnail->Add(sync_text, FromDIP(0), wxALIGN_CENTER | wxALL, FromDIP(4));
+        sizer_thumbnail->Add(sync_text, 0, wxALIGN_CENTER | wxBOTTOM, FromDIP(4));
     }
     else {
-        wxBoxSizer *text_sizer = new wxBoxSizer(wxHORIZONTAL);
-        m_after_map_text       = new Label(image_button->GetParent(), _L("After mapping"));
+        m_after_map_text = new Label(image_button->GetParent(), _L("After mapping"));
         m_after_map_text->SetForegroundColour(StateColor::darkModeColorFor(wxColour("#363636"))); // ORCA match label colors
-        text_sizer->Add(m_after_map_text, 0, wxALIGN_CENTER | wxALL, 0);
-        sizer_thumbnail->Add(m_after_map_text, FromDIP(0), wxALIGN_CENTER | wxALL, FromDIP(4));
+        sizer_thumbnail->Add(m_after_map_text, 0, wxALIGN_CENTER | wxBOTTOM, FromDIP(4));
     }
     sizer_thumbnail->Add(image_button, 0, wxALIGN_CENTER, 0);
     return sizer_thumbnail;
@@ -546,7 +553,7 @@ void SyncAmsInfoDialog::add_two_image_control()
     m_two_thumbnail_panel_sizer = new wxBoxSizer(wxVERTICAL);
 
     auto view_two_thumbnail_sizer = new wxBoxSizer(wxHORIZONTAL);
-    view_two_thumbnail_sizer->AddSpacer(FromDIP(40));
+    view_two_thumbnail_sizer->AddStretchSpacer();
     auto swipe_left__sizer = new wxBoxSizer(wxVERTICAL);
     swipe_left__sizer->AddStretchSpacer();
     init_bitmaps();
@@ -564,23 +571,23 @@ void SyncAmsInfoDialog::add_two_image_control()
     swipe_left__sizer->Add(m_swipe_left_button, 0, wxEXPAND);
     swipe_left__sizer->AddStretchSpacer();
     view_two_thumbnail_sizer->Add(swipe_left__sizer, 0, wxEXPAND);
-    view_two_thumbnail_sizer->AddSpacer(FromDIP(24));
+    view_two_thumbnail_sizer->AddSpacer(FromDIP(20));
     {
         m_two_image_panel = new StaticBox(m_two_thumbnail_panel);
         m_two_image_panel->SetBorderWidth(0);
         //m_two_image_panel->SetForegroundColour(wxColour(248, 248, 248, 100));
         m_two_image_panel_sizer = new wxBoxSizer(wxHORIZONTAL);
-        m_left_image_button     = new wxButton(m_two_image_panel, wxID_ANY, {}, wxDefaultPosition, wxSize(FromDIP(LEFT_THUMBNAIL_SIZE_WIDTH), FromDIP(LEFT_THUMBNAIL_SIZE_WIDTH)),
+        m_left_image_button     = new wxButton(m_two_image_panel, wxID_ANY, {}, wxDefaultPosition, ams_preview_size(*this, LEFT_THUMBNAIL_SIZE_WIDTH),
                                            wxBORDER_NONE | wxBU_AUTODRAW);
         m_left_sizer_thumbnail = create_sizer_thumbnail(m_left_image_button, true);
-        m_two_image_panel_sizer->Add(m_left_sizer_thumbnail, FromDIP(0), wxEXPAND | wxLEFT | wxTOP | wxBOTTOM, FromDIP(8));
+        m_two_image_panel_sizer->Add(m_left_sizer_thumbnail, 0, wxEXPAND | wxLEFT | wxTOP | wxBOTTOM, FromDIP(5));
         m_two_image_panel_sizer->AddSpacer(FromDIP(5));
 
         m_right_image_button = new wxButton(m_two_image_panel, wxID_ANY, {}, wxDefaultPosition,
-                                            wxSize(FromDIP(RIGHT_THUMBNAIL_SIZE_WIDTH), FromDIP(RIGHT_THUMBNAIL_SIZE_WIDTH)),
+                                            ams_preview_size(*this, RIGHT_THUMBNAIL_SIZE_WIDTH),
                                             wxBORDER_NONE | wxBU_AUTODRAW);
         m_right_sizer_thumbnail = create_sizer_thumbnail(m_right_image_button, false);
-        m_two_image_panel_sizer->Add(m_right_sizer_thumbnail, FromDIP(0), wxEXPAND | wxRIGHT | wxTOP | wxBOTTOM, FromDIP(8));
+        m_two_image_panel_sizer->Add(m_right_sizer_thumbnail, 0, wxEXPAND | wxRIGHT | wxTOP | wxBOTTOM, FromDIP(5));
         m_two_image_panel->SetSizer(m_two_image_panel_sizer);
         m_two_image_panel->Layout();
         m_two_image_panel->Fit();
@@ -624,7 +631,7 @@ void SyncAmsInfoDialog::add_two_image_control()
     });
     m_choose_plate_sizer->Add(m_combobox_plate, 0, wxALIGN_LEFT | wxALIGN_CENTER_VERTICAL | wxTOP | wxBOTTOM, FromDIP(3));
     m_choose_plate_sizer->AddStretchSpacer();
-    m_two_thumbnail_panel_sizer->Add(m_choose_plate_sizer, 0, wxEXPAND |wxTOP, FromDIP(4));
+    m_two_thumbnail_panel_sizer->Add(m_choose_plate_sizer, 0, wxEXPAND | wxTOP, FromDIP(2));
 
     m_two_thumbnail_panel->SetSizer(m_two_thumbnail_panel_sizer);
     m_two_thumbnail_panel->Layout();
@@ -1019,15 +1026,15 @@ SyncAmsInfoDialog::SyncAmsInfoDialog(wxWindow *parent, SyncInfo &info) :
             e.Skip();
         });
         m_append_color_checkbox->Hide();
-        m_append_color_sizer->Add(m_append_color_checkbox, 0, wxALIGN_LEFT | wxTOP, FromDIP(4));
+        m_append_color_sizer->Add(m_append_color_checkbox, 0, wxALIGN_CENTER_VERTICAL);
         const int gap_between_checebox_and_text = 2;
         m_append_color_text                     = new Label(m_scrolledWindow, _L("Add unused AMS filaments to filaments list."));
         m_append_color_text->SetForegroundColour(StateColor::darkModeColorFor(wxColour("#363636"))); // ORCA match label colors
         m_append_color_text->Hide();
         m_append_color_sizer->AddSpacer(FromDIP(gap_between_checebox_and_text));
-        m_append_color_sizer->Add(m_append_color_text, 0, wxALIGN_LEFT | wxTOP, FromDIP(4));
+        m_append_color_sizer->Add(m_append_color_text, 0, wxALIGN_CENTER_VERTICAL);
 
-        more_setting_sizer->Add(m_append_color_sizer, 0, wxALIGN_LEFT | wxTOP, FromDIP(4));
+        more_setting_sizer->Add(m_append_color_sizer, 0, wxALIGN_LEFT | wxTOP, FromDIP(2));
 
         m_merge_color_sizer    = new wxBoxSizer(wxHORIZONTAL);
         m_merge_color_sizer->AddSpacer(FromDIP(10));
@@ -1041,14 +1048,14 @@ SyncAmsInfoDialog::SyncAmsInfoDialog(wxWindow *parent, SyncInfo &info) :
             e.Skip();
         });
         m_merge_color_checkbox->Hide();
-        m_merge_color_sizer->Add(m_merge_color_checkbox, 0, wxALIGN_LEFT | wxTOP, FromDIP(2));
+        m_merge_color_sizer->Add(m_merge_color_checkbox, 0, wxALIGN_CENTER_VERTICAL);
 
 
         m_merge_color_text = new Label(m_scrolledWindow, _L("Automatically merge the same colors in the model after mapping."));
         m_merge_color_text->SetForegroundColour(StateColor::darkModeColorFor(wxColour("#363636"))); // ORCA match label colors
         m_merge_color_text->Hide();
         m_merge_color_sizer->AddSpacer(FromDIP(gap_between_checebox_and_text));
-        m_merge_color_sizer->Add(m_merge_color_text, 0, wxALIGN_LEFT | wxTOP, FromDIP(2));
+        m_merge_color_sizer->Add(m_merge_color_text, 0, wxALIGN_CENTER_VERTICAL);
 
         more_setting_sizer->Add(m_merge_color_sizer, 0, wxALIGN_LEFT | wxTOP, FromDIP(2));
 
@@ -1062,7 +1069,7 @@ SyncAmsInfoDialog::SyncAmsInfoDialog(wxWindow *parent, SyncInfo &info) :
         m_confirm_title->SetForegroundColour(StateColor::darkModeColorFor(wxColour("#363636"))); // ORCA match label colors
         m_confirm_title->SetMinSize(wxSize(SyncLabelWidth, -1));
         m_confirm_title->SetMaxSize(wxSize(SyncLabelWidth, -1));
-        confirm_boxsizer->Add(m_confirm_title, 0, wxALIGN_LEFT | wxALIGN_CENTER_VERTICAL | wxTOP | wxRIGHT | wxBOTTOM, FromDIP(10));
+        confirm_boxsizer->Add(m_confirm_title, 0, wxALIGN_LEFT | wxTOP | wxBOTTOM, FromDIP(4));
         m_are_you_sure_title = new wxStaticText(m_scrolledWindow, wxID_ANY, _L("Are you sure to synchronize the filaments?"));
         m_are_you_sure_title->SetForegroundColour(StateColor::darkModeColorFor(wxColour("#363636"))); // ORCA match label colors
         //m_are_you_sure_title->SetFont(Label::Head_14);

@@ -1,4 +1,5 @@
 #include "../PlusToolFooter.hpp"
+#include "PlusStrokeSmoothing.hpp"
 #include "GLGizmoSeam.hpp"
 
 #include "libslic3r/Model.hpp"
@@ -239,6 +240,8 @@ void GLGizmoSeam::on_render_input_window(float x, float y, float bottom_limit)
     ImGui::BBLDragFloat("##cursor_radius_input", &m_cursor_radius, 0.05f, 0.0f, 0.0f, "%.2f");
 
 
+    if (m_tool_type == ToolType::BRUSH && PlusStroke::round_brush(m_cursor_type))
+        PlusStroke::panel(*m_imgui, scale);
     ImGui::Separator();
 
     GLGizmoUtils::render_tooltip_button(m_imgui, m_parent, m_shortcuts, x, y);

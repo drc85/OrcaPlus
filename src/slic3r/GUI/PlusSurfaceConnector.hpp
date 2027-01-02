@@ -66,7 +66,7 @@ struct Skin{
     double distance(const Vec3d& p)const{
         double d=1.e30;nearest(0,p,d);return std::sqrt(d);
     }
-    Skin(const indexed_triangle_set& m,double band){
+    Skin(const indexed_triangle_set& m,double band,double max_step=2.){
         const auto adjacent=its_face_neighbors(m);
         for(auto& p:m.vertices)vertices.push_back({p.cast<double>(),Vec3d::Zero(),0.});
         for(size_t i=0;i<m.indices.size();++i){
@@ -101,7 +101,7 @@ struct Skin{
                 for(int j=0;j<3;++j){
                     int a=f[j],b=f[(j+1)%3];if(a>b)std::swap(a,b);
                     const auto& u=vertices[a];const auto& v=vertices[b];double len=(u.p-v.p).norm();
-                    if(len<=std::clamp(band*.6,.5,2.)||std::min(u.d,v.d)>band+len)continue;
+                    if(len<=std::min(max_step,std::clamp(band*.6,.5,2.))||std::min(u.d,v.d)>band+len)continue;
                     auto it=mids.emplace(std::make_pair(a,b),int(vertices.size()));
                     if(it.second){
                         if(vertices.size()>180000)throw std::runtime_error("Complex interface");
@@ -192,8 +192,8 @@ struct Skin{
 struct SplitSurface {
     float depth=2.f, taper=8.f, offset=0.f, clearance=.1f, gap=.1f;
 
-    std::pair<TriangleMesh,TriangleMesh> tools(const indexed_triangle_set& surface, const Transform3d& world) const {
-        Skin field(surface, offset + depth);
+    std::pair<TriangleMesh,TriangleMesh> tools(const indexed_triangle_set& surface, const Transform3d& world, double max_step=2.) const {
+        Skin field(surface, offset + depth, max_step);
         double radius=0.;
         for (const auto& v : field.vertices) radius=std::max(radius,v.d);
         const double plugOffset=double(offset)+clearance;
@@ -209,10 +209,19 @@ struct SplitSurface {
     }
 
     TriangleMesh extract(TriangleMesh& body, indexed_triangle_set patch, const Transform3d& world) const {
-        for(auto& p:patch.vertices)p=(world*p.cast<double>()).cast<float>().eval();
+        // Work near the painted region. Plate coordinates lose precision on
+        // narrow triangles and the insertion depth must not set the XY resolution.
+        if (patch.indices.empty()) return {};
+        Transform3d local = world;
+        local.translation() = -(world.linear() * patch.vertices[patch.indices.front()[0]].cast<double>());
+        double span = 0.;
+        for (auto& p : patch.vertices) {
+            p = (local * p.cast<double>()).cast<float>().eval();
+            span = std::max(span, double(p.norm()));
+        }
         // Painted faces point out of the model. Extrude into it, also on mirrored instances.
         if(world.linear().determinant()>0)its_flip_triangles(patch);
-        auto pair=tools(patch,world);
+        auto pair=tools(patch,local,std::clamp(span / 12., .05, .4));
         TriangleMesh insert=body;
         MeshBoolean::cgal::intersect(insert,pair.first);
         MeshBoolean::cgal::minus(body,pair.second);

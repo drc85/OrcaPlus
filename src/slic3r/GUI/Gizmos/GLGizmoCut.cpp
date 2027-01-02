@@ -1,4 +1,5 @@
 #include "../PlusStampScroll.hpp"
+#include "PlusStrokeSmoothing.hpp"
 #include "../OrcaPlusToolPanel.hpp"
 #include "GLGizmoCut.hpp"
 #include "PlusColorSplit.hpp"
@@ -11,6 +12,8 @@
 #include "nanosvg/nanosvgrast.h"
 #include "libslic3r/MeshBoolean.hpp"
 #include "libslic3r/Emboss.hpp"
+#include "libslic3r/CutSurface.hpp"
+#include "libslic3r/Tesselate.hpp"
 #include "libslic3r/IntersectionPoints.hpp"
 #include "libslic3r/PlusSurfaceSplit.hpp"
 #include <atomic>
@@ -1215,9 +1218,16 @@ struct PlusShapeCut {
     float planeTolerance=.1f;
     bool planeConnected=true;
     Vec2d startPaint=Vec2d::Zero();
+    std::optional<Vec2d> stroke_tip;
+    bool smooth_brush() const
+    {
+        return mode == 8 && (paintTool == 0 || paintTool == 3) &&
+               PlusStroke::settings.enabled && !PlusStamp::active(this);
+    }
     float fillAngle=25.f;
     bool splitConnectors=false;
     PlusArea::SplitSurface splitSurface;
+    PlusArea::SplitSurface colorFit{.6f, 0.f, 0.f, 0.f, 0.f};
 
     // Close the selected skin directly along its border, without recess or clearance.
     static TriangleMesh separateSkin(TriangleMesh& body,indexed_triangle_set skin){
@@ -1311,7 +1321,10 @@ struct PlusShapeCut {
         if(!pathRay)return;
         auto& cam=wxGetApp().plater()->get_camera();
         Vec3f hit,n;size_t id=0;
-        if(!pathRay->closest_hit(p,pathMatrix,cam,hit,n,nullptr,&id))return;
+        if (!pathRay->closest_hit(p,pathMatrix,cam,hit,n,nullptr,&id)) {
+            stroke_tip.reset();
+            return;
+        }
         auto* pl=wxGetApp().plater();int idObj=pl->get_selection().get_object_idx();if(idObj<0 || size_t(idObj)>=pl->model().objects.size())return;auto* obj=pl->model().objects[idObj];
         auto* vol=obj->volumes.front();
         if(mode==8 && (PlusStamp::active(this)||!(paintTool==1&&fillStyle==3))){
@@ -1378,12 +1391,12 @@ struct PlusShapeCut {
     // A flat stroke may contain thousands of tiny, partly collinear triangles
     // after mask expansion and border repair. Only its perimeter is needed for
     // the cutter. Rebuild both caps from the same rings, including any holes.
-    static indexed_triangle_set planarPaintCutter(const indexed_triangle_set& face,
+    static ExPolygons paintOutline(const indexed_triangle_set& face,
                                                    const std::vector<Vec3i32>& adjacent,
                                                    const PlusColorSplit::Profile& profile,
-                                                   const Transform3d& world, double depth)
+                                                   const Transform3d& world, Transform3d& frame, bool flat)
     {
-        if (face.indices.size() < 8 || profile.projected < profile.area * (1. - 1.e-9)) return {};
+        if (face.indices.empty() || profile.projected <= 1.e-8) return {};
         const Vec3d origin = face.vertices[face.indices.front()[0]].cast<double>();
         const Vec3d normal = profile.axis;
         const Vec3d x = normal.unitOrthogonal();
@@ -1403,7 +1416,7 @@ struct PlusShapeCut {
                 auto it = rim.find(current);
                 if (it == rim.end()) return {};
                 const Vec3d p = world.linear() * (face.vertices[current].cast<double>() - origin);
-                if (std::abs(p.dot(normal)) > .0001 || p.norm() > 2000.) return {};
+                if ((flat && std::abs(p.dot(normal)) > .0001) || p.norm() > 2000.) return {};
                 loop.points.emplace_back(Point::new_scale(x.dot(p), y.dot(p)));
                 current = it->second;
                 rim.erase(it);
@@ -1416,26 +1429,70 @@ struct PlusShapeCut {
         if (outline.empty()) return {};
 
         const Matrix3d inv = world.linear().inverse();
-        Transform3d frame = Transform3d::Identity();
+        frame = Transform3d::Identity();
         frame.linear().col(0) = inv * x * SCALING_FACTOR;
         frame.linear().col(1) = inv * y * SCALING_FACTOR;
         frame.linear().col(2) = inv * normal;
+        frame.translation() = origin;
+        return outline;
+    }
+
+    static indexed_triangle_set planarPaintCutter(const indexed_triangle_set& face,
+                                                   const std::vector<Vec3i32>& adjacent,
+                                                   const PlusColorSplit::Profile& profile,
+                                                   const Transform3d& world, double depth, double inset = 0.,
+                                                   double taper = 0., double taper_depth = 0.)
+    {
+        if (profile.projected < profile.area * (1. - 1.e-9)) return {};
+        Transform3d frame;
+        auto outline = paintOutline(face, adjacent, profile, world, frame, true);
+        if (outline.empty()) return {};
+        const Point center = outline.front().contour.centroid();
+        if (inset != 0.) {
+            outline = expolygons_simplify(offset_ex(outline, float(scale_(-inset)), jtRound, scale_(.005)), scale_(.001));
+            if (outline.empty()) return {};
+        }
         // ProjectZ winds its first cap downwards and extrudes towards positive Z.
-        frame.translation() = origin - depth * frame.linear().col(2);
-        Slic3r::Emboss::ProjectTransform projection(std::make_unique<Slic3r::Emboss::ProjectZ>(depth + .01), frame);
+        frame.translation() -= depth * frame.linear().col(2);
+        // Taper both tools about the same center, at the same rate. The extra
+        // depth of the socket must not change the slope or shift its opening.
+        struct Draft : Slic3r::Emboss::ProjectZ {
+            Vec2d center;
+            double slope;
+            Draft(double height, const Point& pivot, double rate)
+                : ProjectZ(height), center(pivot.cast<double>()), slope(rate) {}
+            std::pair<Vec3d, Vec3d> create_front_back(const Point& p) const override {
+                auto ends = ProjectZ::create_front_back(p);
+                const Vec2d delta = (p.cast<double>() - center) * slope;
+                ends.first.head<2>() -= delta * (m_depth - .01);
+                ends.second.head<2>() += delta * .01;
+                return ends;
+            }
+        };
+        const double slope = taper_depth > 0. ? taper * .01 / taper_depth : 0.;
+        if (slope * depth >= 1.) return {};
+        Slic3r::Emboss::ProjectTransform projection(std::make_unique<Draft>(depth + .01, center, slope), frame);
         auto extrude = [&](const ExPolygons& rings) -> indexed_triangle_set {
             // Emboss triangulation requires unique vertices and no crossing or
             // touching constraints (including a hole touching a contour edge).
             if (rings.size() != 1 || !get_intersections(rings).empty() ||
                 !collect_duplicates(to_points(rings)).empty()) return {};
             const double area = rings.front().area() * SCALING_FACTOR * SCALING_FACTOR;
-            if (std::abs(area - profile.area) > .001 * profile.area) return {};
+            if (inset == 0. && std::abs(area - profile.area) > .001 * profile.area) return {};
+            if (slope > 0.) {
+                // Refuse to turn a concavity or a hole into a retaining undercut.
+                auto inner = rings;
+                if (!inner.front().holes.empty()) return {};
+                for (auto& p : inner.front().contour.points)
+                    p = (p.cast<double>() - (p.cast<double>() - center.cast<double>()) * (slope * depth)).cast<coord_t>();
+                if (!diff_ex(inner, rings).empty()) return {};
+            }
             auto tool = Slic3r::Emboss::polygons2model(rings, projection);
             if (tool.indices.empty() || its_num_open_edges(tool) || its_volume(tool) <= 1.e-6) return {};
             return tool;
         };
         auto exact = extrude(outline);
-        if (!exact.indices.empty()) return exact;
+        if (!exact.indices.empty() || inset != 0.) return exact;
         // A repaired brush stroke can leave one-triangle pinholes touching the
         // rim. Only retry a failed cap, and limit the change to 0.1% of its area.
         return extrude(expolygons_simplify(closing_ex(outline, float(scale_(.015))), scale_(.001)));
@@ -1484,6 +1541,79 @@ struct PlusShapeCut {
         return MeshBoolean::cgal::split_surface(body, cutter);
     }
 
+    // A flat marking has no volume to cap at the rim. Project it through the
+    // body for a full cut, or to the requested pocket depth for an insert.
+    static TriangleMesh fittedInsert(TriangleMesh& body, indexed_triangle_set& face,
+                                     const std::vector<Vec3i32>& adjacent, const PlusColorSplit::Profile& profile,
+                                     const Transform3d& world, PlusArea::SplitSurface fit, bool through)
+    {
+        const bool flat = profile.projected >= profile.area * (1. - 1.e-9);
+        if (through) {
+            double back = 0.;
+            const Vec3d origin = face.vertices[face.indices.front()[0]].cast<double>();
+            for (const Vec3f& v : body.its.vertices)
+                back = std::max(back, profile.axis.dot(world.linear() * (origin - v.cast<double>())));
+            fit.depth = float(back + .05);
+            fit.gap = 0.f;
+        }
+
+        if (flat) {
+            auto cutter = [&](double depth, double inset) {
+                return planarPaintCutter(face, adjacent, profile, world, depth, inset, fit.taper, fit.depth + fit.gap);
+            };
+            auto part = cutter(fit.depth, double(fit.offset) + fit.clearance);
+            if (!part.indices.empty()) {
+                TriangleMesh plug(std::move(part));
+                if (fit.clearance == 0.f && fit.gap == 0.f)
+                    return MeshBoolean::cgal::split_surface(body, plug);
+                auto recess = cutter(fit.depth + fit.gap, fit.offset);
+                if (!recess.indices.empty()) {
+                    TriangleMesh insert = body;
+                    MeshBoolean::cgal::intersect(insert, plug);
+                    if (insert.empty()) return {};
+                    TriangleMesh tool(std::move(recess));
+                    MeshBoolean::cgal::minus(body, tool);
+                    return insert;
+                }
+            }
+            if (fit.taper == 0.f) return {};
+        }
+
+        if (flat || fit.offset < 0.f) {
+            // Build a new rim in the plane perpendicular to the insertion axis.
+            // Reproject curved markings onto the original surface, preserving holes.
+            Transform3d frame;
+            auto outline = paintOutline(face, adjacent, profile, world, frame, flat);
+            if (outline.empty()) return {};
+            if (fit.offset != 0.f)
+                outline = expolygons_simplify(offset_ex(outline, float(scale_(-fit.offset)), jtRound, scale_(.005)), scale_(.001));
+            if (outline.size() != 1 || !get_intersections(outline).empty() ||
+                !collect_duplicates(to_points(outline)).empty()) return {};
+            indexed_triangle_set rebuilt;
+            if (flat) {
+                its_merge(rebuilt, triangulate_expolygons_3d(outline, 0., NORMALS_UP));
+                its_merge_vertices(rebuilt);
+                frame.linear().leftCols<2>() /= SCALING_FACTOR;
+                for (Vec3f& v : rebuilt.vertices)
+                    v = (frame * v.cast<double>()).cast<float>().eval();
+            } else {
+                if (profile.projected < .25 * profile.area) return {};
+                double extent = 1. - fit.offset;
+                for (const Vec3f& v : face.vertices)
+                    extent = std::max(extent, std::abs(profile.axis.dot(world.linear() *
+                        (v.cast<double>() - frame.translation()))) + 1. - fit.offset);
+                const Vec3d reach = frame.linear().col(2) * extent;
+                frame.translation() += reach;
+                Slic3r::Emboss::OrthoProject projection(frame, -2. * reach);
+                rebuilt = Slic3r::cut_surface(outline, {body.its}, projection, .5f);
+            }
+            if (rebuilt.indices.empty()) return {};
+            fit.offset = 0.f;
+            return fit.extract(body, std::move(rebuilt), world);
+        }
+        return fit.extract(body, std::move(face), world);
+    }
+
     struct SplitPiece {
         TriangleMesh insert;
         Vec3d axis = Vec3d::Zero();
@@ -1510,12 +1640,30 @@ struct PlusShapeCut {
             if (profile.area > largest_area) { largest_area = profile.area; out.axis = profile.axis; }
             const bool surface = rules && rules->resolve(color, island, profile) == PlusColorSplit::Method::Surface;
             TriangleMesh cut;
-            if (connector) cut = connector->extract(base, std::move(piece), world);
-            else if (surface) cut = splitSurfacePaint(base, piece, adjacent, profile, world, rules->depth);
-            else cut = separateSkin(base, std::move(piece));
+            const bool through = rules && !surface && !profile.closed && profile.projected >= profile.area * (1. - 1.e-9);
+            const bool fit_surface = connector && (surface || through || !rules);
+            try {
+                if (fit_surface) {
+                    if (surface && connector->taper == 0.f && connector->offset == 0.f &&
+                        connector->clearance == 0.f && connector->gap == 0.f)
+                        cut = splitSurfacePaint(base, piece, adjacent, profile, world, connector->depth);
+                    else
+                        cut = fittedInsert(base, piece, adjacent, profile, world, *connector, through);
+                } else {
+                    cut = separateSkin(base, std::move(piece));
+                }
+            } catch (const std::exception&) {
+                return region_name + (fit_surface ? "Cannot form this insert. Reduce edge offset, taper or tolerance." :
+                                                   "Cannot close this rim. Try Surface.");
+            }
             if (base.empty() || cut.empty()) {
-                if (connector) return "No valid split. Reduce inset depth or clearance.";
-                if (surface) return region_name + "Cannot make the insert. Reduce surface depth or try Full cut.";
+                if (fit_surface && connector->offset + connector->clearance > 0.f) {
+                    const long hundredths = std::lround(200. * (connector->offset + connector->clearance));
+                    return region_name + "No usable outline. This fit needs a width greater than " +
+                        std::to_string(hundredths / 100) + "." + (hundredths % 100 < 10 ? "0" : "") +
+                        std::to_string(hundredths % 100) + " mm. Reduce Edge offset or Tolerance.";
+                }
+                if (fit_surface) return region_name + "Cannot form this insert. Check the outline, taper and depth.";
                 if (rules) return region_name + "Full cut needs a protruding part with a closed rim. Try Surface.";
                 return "Select a protrusion with one closed border or enable Connectors.";
             }
@@ -1553,11 +1701,12 @@ struct PlusShapeCut {
             const auto stamp = vol->mmu_segmentation_facets.timestamp();
             const auto session = pathRay;
             const auto transform = pathMatrix;
-            const auto connector = splitSurface;
-            const bool useConnectors = splitConnectors;
+            const bool by_color = mode == 7;
+            const auto connector = by_color ? colorFit : splitSurface;
+            const bool useConnectors = by_color || splitConnectors;
             // Capture the settings before the modal progress dialog starts processing events.
             const auto splitRules = colorSplit;
-            const bool adaptive = !useConnectors && mode == 7;
+            const bool adaptive = by_color;
             const int picked = all ? -1 : selectedIsland;
             auto current = [&] {
                 return !all || (wxGetApp().plater() == pl && pl->canvas3D() == &canvas &&
@@ -1570,7 +1719,12 @@ struct PlusShapeCut {
             };
             std::vector<int> targets = all ? slots : std::vector<int>{slot};
             int bodyColor = 0;
-            if (all && !paint.empty() && paint.front().indices.empty() && !targets.empty()) {
+            if (all && !paint.empty() && !paint.front().indices.empty()) {
+                // A stroke in the object's own filament belongs to the same body as
+                // the unpainted triangles. It must not be extracted as a second part.
+                const int base_slot = std::max(1, vol->extruder_id());
+                targets.erase(std::remove(targets.begin(), targets.end(), base_slot), targets.end());
+            } else if (all && !paint.empty() && !targets.empty()) {
                 auto largest = targets.begin();
                 double maxArea = -1.;
                 for (auto it = targets.begin(); it != targets.end(); ++it) {
@@ -1583,7 +1737,7 @@ struct PlusShapeCut {
                 bodyColor = *largest;
                 targets.erase(largest);
             }
-            if (targets.empty()) { warning = "Paint at least two colors."; return false; }
+            if (targets.empty()) { warning = "Paint at least one region with a different filament from the body."; return false; }
             std::atomic<bool> cancel{false};
             std::unique_ptr<ProgressDialog> progress;
             if (all)
@@ -1677,6 +1831,8 @@ struct PlusShapeCut {
         return inspecting()?transferHandle(raw,wxGetApp().plater()->get_camera(),cutCamera()):raw;
     }
     bool mouse(const wxMouseEvent& e,const Vec2d& raw) {
+        if (e.LeftDown() || !e.LeftIsDown() || !smooth_brush())
+            stroke_tip.reset();
         if(transformMouse(e,raw))return true;
         const Vec2d p=addPin?raw:editPoint(raw);
         if(!p.allFinite()){
@@ -1688,6 +1844,13 @@ struct PlusShapeCut {
             if(e.LeftDown()||(mode==8 && !PlusStamp::active(this)&&paintTool!=1 && e.Dragging() && e.LeftIsDown())){
                 Vec2d cursor=p;
                 if(!PlusStamp::active(this)&&mode==8&&paintTool!=1){if(ortho==1)cursor.x()=startPaint.x();if(ortho==2)cursor.y()=startPaint.y();}
+                if (smooth_brush()) {
+                    if (stroke_tip) {
+                        cursor = PlusStroke::settings.advance(*stroke_tip, cursor);
+                        if (cursor == *stroke_tip) return true;
+                    }
+                    stroke_tip = cursor;
+                }
                 regionPick(cursor,e.ShiftDown());
             }
             return e.LeftDown() || e.LeftIsDown() || e.LeftUp();
@@ -1748,6 +1911,10 @@ struct PlusShapeCut {
         if(mode==8&&edit.grip<0&&pathRay&&(paintTool==0||paintTool==3)&&!ImGui::GetIO().WantCaptureMouse){
             auto& cam=wxGetApp().plater()->get_camera();
             ImVec2 m=ImGui::GetIO().MousePos;
+            if (smooth_brush() && stroke_tip && ImGui::IsMouseDown(ImGuiMouseButton_Left)) {
+                PlusStroke::draw_rope(*stroke_tip, Vec2d(m.x, m.y));
+                m = ImVec2(float(stroke_tip->x()), float(stroke_tip->y()));
+            }
             Vec3f hit,n;
             if(pathRay->closest_hit(Vec2d(m.x,m.y),pathMatrix,cam,hit,n)){
                 Vec3d p=pathMatrix*hit.cast<double>();
@@ -6034,21 +6201,26 @@ void GLGizmoCut3D::on_render_input_window(float x, float y, float bottom_limit)
         auto check=[&](const char* label,bool& state){return m_imgui->bbl_checkbox(wxString::FromUTF8(label),state);};
         auto split_surface_settings = [&] {
             ImGui::Separator();
-            if(check("Connectors",shape.splitConnectors)){
+            const bool by_color = shape.mode == 7;
+            if(!by_color && check("Connectors",shape.splitConnectors)){
                 shape.warning.clear();
                 if(!shape.splitConnectors){
                     shape.asParts=shape.showCuts=false;
                     for(int i=0;i<2;++i){shape.keep[i]=true;shape.flip[i]=shape.place[i]=false;}
                 }
             }
-            if(!shape.splitConnectors)return;
-            auto& p=shape.splitSurface;
-            plusToolSlider("Inset depth",&p.depth,.3f,15.f,"%.2f mm",ImGuiSliderFlags_AlwaysClamp);
-            plusToolSlider("Inward taper",&p.taper,0.f,50.f,"%.0f %%",ImGuiSliderFlags_AlwaysClamp);
-            plusToolSlider("Edge offset",&p.offset,0.f,20.f,"%.2f mm",ImGuiSliderFlags_AlwaysClamp);
-            plusToolSlider("Tolerance",&p.clearance,0.f,.8f,"%.2f mm",ImGuiSliderFlags_AlwaysClamp);
+            if(!by_color && !shape.splitConnectors)return;
+            auto& p = by_color ? shape.colorFit : shape.splitSurface;
+            const bool painted = shape.mode >= 7;
+            if (!painted) p.offset = std::max(0.f, p.offset);
+            bool changed = plusToolSlider("Inset depth",&p.depth,by_color ? .1f : .3f,15.f,"%.2f mm",ImGuiSliderFlags_AlwaysClamp);
+            changed |= plusToolSlider("Inward taper",&p.taper,0.f,50.f,"%.0f %%",ImGuiSliderFlags_AlwaysClamp);
+            changed |= plusToolSlider("Edge offset",&p.offset,painted ? -20.f : 0.f,20.f,"%.2f mm",ImGuiSliderFlags_AlwaysClamp);
+            if (painted && ImGui::IsItemHovered()) ImGui::SetTooltip("Negative values expand the outline. Positive values shrink it.");
+            changed |= plusToolSlider("Tolerance",&p.clearance,0.f,.8f,"%.2f mm",ImGuiSliderFlags_AlwaysClamp);
             if(ImGui::IsItemHovered())ImGui::SetTooltip("Side clearance per side. The plug shrinks by twice this amount.");
-            plusToolSlider("Depth gap",&p.gap,0.f,.8f,"%.2f mm",ImGuiSliderFlags_AlwaysClamp);
+            changed |= plusToolSlider("Depth gap",&p.gap,0.f,.8f,"%.2f mm",ImGuiSliderFlags_AlwaysClamp);
+            if (changed) shape.warning.clear();
 
         };
         auto render_after_cut = [&](bool valid) {
@@ -6124,6 +6296,7 @@ void GLGizmoCut3D::on_render_input_window(float x, float y, float bottom_limit)
                 if(shape.mode==7){
                     ImGui::TextUnformatted("Click a region. Shift-click to add or remove a color.");
                     ImGui::Checkbox("All islands on click",&shape.allIslands);
+                    ImGui::SameLine();
                     if(ImGui::Checkbox("Invert",&shape.invert))shape.applyColors();
                     auto colors=wxGetApp().plater()->get_extruder_colors_from_plater_config();
                     int base=std::max(1,vol->extruder_id());
@@ -6238,19 +6411,22 @@ void GLGizmoCut3D::on_render_input_window(float x, float y, float bottom_limit)
                         if(shape.paintTool==1&&shape.fillStyle==3)shape.applyColors();
                         else if(shape.brush)shape.showPatch(shape.brush->get_facets_strict(EnforcerBlockerType(shape.invert?0:1)),-1);
                     }
+                    if ((shape.paintTool == 0 || shape.paintTool == 3) && !PlusStamp::active(&shape))
+                        PlusStroke::panel(*m_imgui, sc);
                 }
                 PlusStamp::endScroll();
                 if(!shape.patch.indices.empty()){
                     ImGui::Checkbox("Transform selection",&shape.transformPatch);
                     if(ImGui::IsItemHovered())ImGui::SetTooltip("Move, rotate or scale the visible selection before cutting. Auto Split uses the original colors.");
                 }
-                split_surface_settings();
-                if(shape.splitConnectors)render_after_cut(!shape.patch.indices.empty());
+                if (shape.mode != 7) split_surface_settings();
+                if (shape.mode == 7 || shape.splitConnectors) render_after_cut(!shape.patch.indices.empty());
                 bool ready=!shape.patch.indices.empty() && (shape.asParts || shape.keep[0] || shape.keep[1]);
                 if(!shape.warning.empty())ImGui::TextWrapped("%s",shape.warning.c_str());
                 shape.draw();
                 if(shape.mode==7){
-                    if (!shape.splitConnectors) {
+                    {
+                        ImGui::Separator();
                         auto& rules = shape.colorSplit;
                         if (check("Detect protrusions",rules.detect)) shape.warning.clear();
                         if (ImGui::IsItemHovered()) ImGui::SetTooltip("Cut protruding parts at their rim and make shallow inserts for surface details.");
@@ -6260,8 +6436,8 @@ void GLGizmoCut3D::on_render_input_window(float x, float y, float bottom_limit)
                         } else {
                             if (check("Full cut by default",rules.full_by_default)) shape.warning.clear();
                         }
-                        if (plusToolSlider("Surface depth",&rules.depth,.1f,5.f,"%.2f mm")) shape.warning.clear();
-                        if (ImGui::IsItemHovered()) ImGui::SetTooltip("Depth of surface inserts. Keep it below the wall thickness.");
+                        if (!rules.detect && rules.full_by_default && ImGui::IsItemHovered())
+                            ImGui::SetTooltip("Flat markings cut through the body. Protrusions separate at their rim.");
                         if (shape.selectedIsland >= 0 && !shape.patch.indices.empty()) {
                             const int color = shape.slot, island = shape.selectedIsland;
                             int choice = int(rules.choice(color,island));
@@ -6286,15 +6462,18 @@ void GLGizmoCut3D::on_render_input_window(float x, float y, float bottom_limit)
                                 shape.warning.clear();
                             }
                         }
-                    } else ImGui::TextDisabled("Connectors use inset depth for all regions.");
+                    }
+                    split_surface_settings();
+                    if (ImGui::IsItemHovered()) ImGui::SetTooltip("Extra space at the bottom of a surface insert. Full cuts have no bottom.");
                     const bool blocked = shape.slots.empty() || shape.asParts || !shape.keep[0] || !shape.keep[1];
-                    ImGui::TextWrapped("%s", blocked ? (shape.slots.empty() ? "Paint the model before Auto Split." :
-                        "Choose Objects and keep both pieces to use Auto Split.") :
-                        "Auto Split can take a while on detailed or heavily painted models.");
+                    if (blocked)
+                        ImGui::TextWrapped("%s", shape.slots.empty() ? "Paint the model before Auto Split." :
+                            "Choose Objects and keep both pieces to use Auto Split.");
                     m_imgui->disabled_begin(blocked);
                     GLGizmoUtils::push_orca_button_style();
                     ImGui::PushStyleVar(ImGuiStyleVar_FrameRounding,7.f*m_parent.get_scale());
                     bool autoCut=ImGui::Button("Auto Split",ImVec2(-1,0));
+                    if (ImGui::IsItemHovered()) ImGui::SetTooltip("Auto Split can take a while on detailed or heavily painted models.");
                     ImGui::PopStyleVar();GLGizmoUtils::pop_orca_button_style();
                     m_imgui->disabled_end();
                     if(autoCut && !blocked){
@@ -6328,6 +6507,7 @@ void GLGizmoCut3D::on_render_input_window(float x, float y, float bottom_limit)
                 auto action=render_actions(ready,[&]{
                     shape.colors.clear();shape.brush.reset();shape.patch={};shape.patchModel.reset();shape.warning.clear();
                     shape.selectedIsland=-1;shape.colorSplit=PlusColorSplit::Settings{};
+                    shape.colorFit=PlusArea::SplitSurface{.6f,0.f,0.f,0.f,0.f};
                 });
                 if(action==2){GizmoImguiEnd();ImGuiWrapper::pop_toolbar_style();m_parent.reset_all_gizmos();return;}
                 bool run=action==1;
