@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **GitHub guide** — Screenshots expand above their descriptions. Starred tools without printable G-code are marked **Coming soon**.
+
 ## [1.0.6 ALPHA](https://github.com/drc85/OrcaPlus/releases/tag/v1.0.6) — 2027-01-02
 
 - **Manual update** — Already running 1.0.6 ALPHA? Download and extract this ZIP manually. The version number is unchanged.

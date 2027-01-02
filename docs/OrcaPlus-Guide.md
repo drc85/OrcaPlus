@@ -367,7 +367,7 @@ In **Fuzzy Skin**, choose **Contour** to change the whole perimeter or **Painted
 Open **Process → Global → Toolpath** to find **Vase** and **Extras**.
 
 - **Spiral Vase** — For Z modulation, use relative extrusion with one object and one print region. Painting or loading a surface mask switches off the spiral Z effect. XY patterns can still follow the selected area.
-- **Columns, Mesh and Lace** — Explore the shape on a selected object. These three studies are preview-only and currently produce no printable lattice paths.
+- **Columns \*, Mesh \* and Lace \* — Coming soon**. Open a study to preview the geometry on the selected object. G-code generation is still in development. The starred **Coil \*** option under **Structure** also has no printable path yet.
 
 <p align="center">
   <a href="images/orca-plus/toolpath-studies.png"><img src="images/orca-plus/toolpath-studies.png" width="790" alt="Columns, Mesh and Lace. The three windows preview the geometry. They do not export G-code."></a><br>
@@ -388,12 +388,12 @@ Print a detailed outer skin while retaining thicker interior layers. On a **0.20
 
 <table>
 <tr><td width="796">
-  <table align="right"><tr><td width="328" height="246"><strong><a href="#fine-layers">Fine Layers painting</a></strong><br>Green marks the selected area of the sphere in Prepare. Set Fine layer height to 0.05 mm for four outer-wall passes per 0.20 mm layer.</td></tr></table>
   <table align="left"><tr><td align="center" width="426"><details><summary><picture><img src="images/orca-plus/fine-layers-paint.png" width="92%" alt="Green marks the selected area of the sphere in Prepare. Set Fine layer height to 0.05 mm for four outer-wall passes per 0.20 mm layer."></picture></summary><hr width="710"></details></td></tr></table>
+  <table align="right"><tr><td width="328" height="246"><strong><a href="#fine-layers">Fine Layers painting</a></strong><br>Green marks the selected area of the sphere in Prepare. Set Fine layer height to 0.05 mm for four outer-wall passes per 0.20 mm layer.</td></tr></table>
 </td></tr>
 <tr><td width="796">
-  <table align="right"><tr><td width="328" height="246"><strong><a href="#fine-layers">Fine layer height in View</a></strong><br>Slice the plate and choose Line Type in View. The cyan Fine layer paths follow the dome. The orange outer wall below keeps the regular layer height.</td></tr></table>
   <table align="left"><tr><td align="center" width="426"><details><summary><picture><img src="images/orca-plus/fine-layers-preview.png" width="100%" alt="Slice the plate and choose Line Type in View. The cyan Fine layer paths follow the dome. The orange outer wall below keeps the regular layer height."></picture></summary><hr width="710"></details></td></tr></table>
+  <table align="right"><tr><td width="328" height="246"><strong><a href="#fine-layers">Fine layer height in View</a></strong><br>Slice the plate and choose Line Type in View. The cyan Fine layer paths follow the dome. The orange outer wall below keeps the regular layer height.</td></tr></table>
 </td></tr>
 </table>
 

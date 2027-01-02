@@ -58,7 +58,7 @@ Under **Process**, open **Surface** for the three mask slots, **Fuzzy Skin** and
 | Fine layer height | Process, object, part, modifier volume or painted modifier |
 | Fuzzy Skin and its PLUS styles | Process and supported region overrides, with painted areas or a saved mask for outer-wall coverage |
 | Fuzzy top, Wave Overhangs, Conformal Infill, SVG Infill and Brick Layers | Project switches in the global Process view |
-| Columns, Mesh and Lace | Selected-object geometry studies, opened individually with **Open** |
+| Columns \*, Mesh \* and Lace \* | **Coming soon** · G-code generation. Click **Open** for a geometry preview. |
 
 ### Fine Layers
 
@@ -97,7 +97,7 @@ Choose **G-code manipulation** under **Fuzzy Skin**. Use **Contour** to test a c
 
 Click the orange lines to open **Live Slice 3D**. Rotate, pan and zoom to inspect perimeter geometry. The preview runs on a copy with slicing pipeline plugins disabled. Use the final sliced preview and exported G-code to check infill, extrusion and post-processing.
 
-**Columns, Mesh and Lace** are marked with an asterisk. They only generate geometry previews. They do not export printable lattice paths. Coil has no implemented toolpath.
+**Coming soon** — The asterisk marks features without printable toolpaths. **Columns**, **Mesh** and **Lace** have geometry previews. **Coil** is also marked with an asterisk and has no G-code output yet.
 
 ## Windows notifications
 
