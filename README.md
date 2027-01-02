@@ -12,7 +12,7 @@ Orca+ is an independent [OrcaSlicer](https://github.com/OrcaSlicer/OrcaSlicer) f
 <a name="plugin-tips"></a><a name="bambu-cloud-printing-requires-a-separate-plugin"></a><a name="recommended-texture-plugins"></a>
 
 > [!TIP]
-> <table><tr><td width="610"><details><summary><picture><img src="docs/images/orca-plus/plugin-tips.svg" width="100%" alt="Bambu Cloud. Subscribe to Persano’s Bamboo Network Plugin on OrcaCloud. Select Plugins → Refresh, enable the plugin and restart Orca+. Sign in under Bamboo Network. Local U1 printing works without it. Texture Displacement. The tool is built in. Four optional libraries add up to 199 textures. Gridfinity. Enable Gridfinity in Plugins. Open Prepare → Plugin to choose from five bin and baseplate presets."></picture></summary><hr width="690"></details></td></tr></table>
+> <picture><img src="docs/images/orca-plus/plugin-tips.svg" width="610" alt="Bambu Cloud. Subscribe to Persano’s Bamboo Network Plugin on OrcaCloud. Select Plugins → Refresh, enable the plugin and restart Orca+. Sign in under Bamboo Network. Local U1 printing works without it. Texture Displacement. The tool is built in. Four optional libraries add up to 199 textures. Gridfinity. Enable Gridfinity in Plugins. Open Prepare → Plugin to choose from five bin and baseplate presets."></picture>
 >
 > [Persano’s Bamboo Network Plugin](https://cloud.orcaslicer.com/app/plugins/shared-plugins/5d35283e-0378-474d-8d3a-6d8f718fddeb) · [Texture libraries](docs/OrcaPlus-Guide.md#recommended-texture-plugins) · [Gridfinity presets](docs/OrcaPlus-Guide.md#gridfinity-as-a-plugin-example)
 >
@@ -28,7 +28,7 @@ Orca+ is an independent [OrcaSlicer](https://github.com/OrcaSlicer/OrcaSlicer) f
 >
 > I plan to move to BETA with Orca+ 2.0 and ship the first stable version with Orca+ 3.0.
 >
-> <table><tr><td width="544"><details><summary><picture><img src="docs/images/orca-plus/process-caution.svg" width="100%" alt="Use the new Process settings with caution. They are implemented and expected to work, but some have yet to be tested on a physical printer. Check the final toolpaths and supervise a small test print."></picture></summary><hr width="690"></details></td></tr></table>
+> <picture><img src="docs/images/orca-plus/process-caution.svg" width="544" alt="Use the new Process settings with caution. They are implemented and expected to work, but some have yet to be tested on a physical printer. Check the final toolpaths and supervise a small test print."></picture>
 >
 > In **1.0.6**, open **Process → Global → Toolpath** and scroll down to **Extras**. Click the screenshot to enlarge it. Click again to shrink it.
 >
@@ -375,17 +375,6 @@ Click a screenshot to enlarge it above the description. Click it again to collap
 - [ClaySlicer](https://gcodetools.com/clay-slicer) and [GCodeTools](https://gcodetools.com/freebies) — references for the SVG Infill workflow.
 - [aiden0rchad’s rack UI](https://github.com/OrcaSlicer/OrcaSlicer/pull/18242) and [Bambu Studio’s editor](https://github.com/bambulab/BambuStudio/blob/613ba466542f049150998e17ebfb76cb03311863/src/slic3r/GUI/Widgets/NozzleSettingsCardDialog.cpp) — references for nozzle selection. Bambu Studio also supplied [nozzle artwork](https://github.com/bambulab/BambuStudio/tree/23a33758933e712c6041e1f8f135f7d6b50004aa/resources/images) and [toolhead images](https://github.com/bambulab/BambuStudio/tree/613ba466542f049150998e17ebfb76cb03311863/resources/images).
 - [Snapmaker Orca](https://github.com/Snapmaker/OrcaSlicer/blob/main/src/slic3r/GUI/WebPreprintDialog.cpp) — reference for the U1 print dialog. [Set & Send by Marty at LayerLab](https://layerlab.store/pages/set-and-send) informed tool mapping, status checks and print options.
-
-<table>
-<tr><td width="796">
-  <table align="left"><tr><td align="center" width="426"><details><summary><picture><img src="https://github.com/user-attachments/assets/4b2a60b1-bd03-449a-84e3-1f4dd88c31b0" width="100%" alt="Earlier U1 interface with the four toolheads in Prepare"></picture></summary><hr width="710"></details></td></tr></table>
-  <table align="right"><tr><td width="328" height="246"><strong>Earlier U1 design · Printer setup</strong><br>The original Prepare panel shows all four toolheads.</td></tr></table>
-</td></tr>
-<tr><td width="796">
-  <table align="left"><tr><td align="center" width="426"><details><summary><picture><img src="https://github.com/user-attachments/assets/e182c981-0f90-4f18-a843-a9ce4a8a15ba" width="100%" alt="Earlier U1 Print Preprocessing dialog with tool mapping"></picture></summary><hr width="710"></details></td></tr></table>
-  <table align="right"><tr><td width="328" height="246"><strong>Earlier U1 design · Print Preprocessing</strong><br>The earlier print dialog maps project colors to the loaded tools.</td></tr></table>
-</td></tr>
-</table>
 
 **Plugins and libraries**
 

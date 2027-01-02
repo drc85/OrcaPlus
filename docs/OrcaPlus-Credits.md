@@ -26,14 +26,6 @@ I built Orca+ on the work of many other developers. Thank you to everyone who sh
 - [Bambu Studio’s camera control](https://github.com/bambulab/BambuStudio/blob/master/src/slic3r/GUI/MediaPlayCtrl.cpp) and [file transfer API](https://github.com/bambulab/BambuStudio/blob/master/src/slic3r/Utils/FileTransferObject.cpp) informed the still-image workflow.
 - [Snapmaker Orca’s print window](https://github.com/Snapmaker/OrcaSlicer/blob/main/src/slic3r/GUI/WebPreprintDialog.cpp) inspired the U1 dialog. Special thanks to **Marty at LayerLab** for [Set & Send](https://layerlab.store/pages/set-and-send) on [OrcaCloud](https://cloud.orcaslicer.com/app/plugins/plugin-hub/5ff7e03e-bb1e-4bba-9c19-43ab523801e7), the reference for tool mapping, status queries and print options.
 
-<p align="center">
-  <a href="https://github.com/user-attachments/assets/4b2a60b1-bd03-449a-84e3-1f4dd88c31b0"><img src="https://github.com/user-attachments/assets/4b2a60b1-bd03-449a-84e3-1f4dd88c31b0" width="640" alt="Printer interface reference"></a>
-</p>
-
-<p align="center">
-  <a href="https://github.com/user-attachments/assets/e182c981-0f90-4f18-a843-a9ce4a8a15ba"><img src="https://github.com/user-attachments/assets/e182c981-0f90-4f18-a843-a9ce4a8a15ba" width="640" alt="Printer controls reference"></a>
-</p>
-
 ### Ideas behind the surface and toolpath experiments
 
 - [Tenger Technologies’ Bricklayers](https://github.com/TengerTechnologies/Bricklayers) inspired the staggered wall heights. [Fuzzyficator](https://github.com/TengerTechnologies/Fuzzyficator) inspired Fuzzy top.
