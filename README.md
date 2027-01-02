@@ -1,5 +1,5 @@
 
-# Orca+
+# OrcaPlus
 
 **[Download 1.0.4 BETA for Windows x64](https://github.com/drc85/OrcaPlus/releases/download/v1.0.4/OrcaPlus-1.0.4-Windows-x64-Portable-Core.zip)** · [Features](#feature-overview) · [Guide](docs/OrcaPlus-Guide.md) · [Changelog](CHANGELOG.md) · [Credits](#credits-and-license) · [Report a bug](https://github.com/drc85/OrcaPlus/issues)
 
