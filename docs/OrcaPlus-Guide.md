@@ -359,6 +359,11 @@ Enable **SVG Infill** and choose a drawing with line paths inside the SVG page. 
   <em>I deliberately left the U1 disconnected so you can see the red <strong>Connect U1 through IP first</strong> message at the top right. Click <strong>IP settings</strong> beside it to enter the printer’s IP address.</em>
 </p>
 
+<p align="center">
+  <a href="images/orca-plus/snapmaker-u1-print.png"><img src="images/orca-plus/snapmaker-u1-print.png" width="540" alt="U1 Print Preprocessing with the first PLA color assigned to toolhead 1 and Start Print disabled while offline"></a><br>
+  <em>This single-color job uses T1. The U1 is offline, so <strong>Start Print</strong> stays disabled.</em>
+</p>
+
 ### Windows notifications
 
 Choose sounds for completion and errors. A green check marks a finished job. A red X marks a failure or cancellation, with the printer’s explanation when available. The monitor tracks active jobs to avoid repeating an old alert when you switch tabs or restart.

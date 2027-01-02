@@ -142,7 +142,10 @@ Select a tool name for instructions. Click a screenshot to expand it below its d
   <table align="left"><tr><td width="445"><details><summary><picture><img src="docs/images/orca-plus/snapmaker-u1-device.png" width="100%" alt="SnOrca dashboard with the U1 offline, motion controls, camera panel and four toolheads"></picture></summary><hr width="762"></details></td></tr></table>
 </td></tr>
 <tr><td colspan="2"><strong><a href="docs/OrcaPlus-Guide.md#snapmaker-u1">U1 filament sync</a></strong> · Filament → Sync<br>Mapping and Overwriting previews · Empty heads skipped, tool numbers preserved</td></tr>
-<tr><td colspan="2"><strong><a href="docs/OrcaPlus-Guide.md#snapmaker-u1">U1 print setup</a></strong> · Print Preprocessing<br>Color assignment, flow calibration, time-lapse, leveling and automatic switch to Device</td></tr>
+<tr><td colspan="2">
+  <table align="right"><tr><td width="330" height="410"><strong><a href="docs/OrcaPlus-Guide.md#snapmaker-u1">U1 print setup</a></strong> · Print Preprocessing<br>Assign each color to a toolhead and choose calibration, time-lapse and leveling options. <strong>Start Print</strong> is disabled here because the U1 is offline.</td></tr></table>
+  <table align="left"><tr><td width="445"><details><summary><picture><img src="docs/images/orca-plus/snapmaker-u1-print.png" width="100%" alt="U1 Print Preprocessing with the first PLA color assigned to toolhead 1 and Start Print disabled while offline"></picture></summary><hr width="762"></details></td></tr></table>
+</td></tr>
 <tr><td colspan="2">
   <table align="right"><tr><td width="330" height="262"><strong><a href="docs/OrcaPlus-Guide.md#bambu-lab-h3c-and-p3c">Bambu nozzle editor</a></strong> · Printer → Nozzle Settings<br>Set diameter and flow type, mark empty slots or sync the rack. The H3C has nine slots and the P3C has seven.</td></tr></table>
   <table align="left"><tr><td width="445"><details><summary><picture><img src="docs/images/orca-plus/h3c-nozzle-settings.png" width="100%" alt="Bambu Lab H3C Nozzle Settings with slot 6 selected in the nine-slot hotend rack"></picture></summary><hr width="762"></details></td></tr></table>
