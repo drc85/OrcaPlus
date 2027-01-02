@@ -13,9 +13,8 @@ Orca+ is an independent [OrcaSlicer](https://github.com/OrcaSlicer/OrcaSlicer) f
 >
 > [BumpMesh](https://cloud.orcaslicer.com/app/plugins/shared-plugins/3688fd9b-34ad-4446-bc55-7abaa7389dca) · [Hard Surface](https://cloud.orcaslicer.com/app/plugins/shared-plugins/39e01610-37b6-43e5-a950-bf5b40f1348b) · [Nature & Organics](https://cloud.orcaslicer.com/app/plugins/shared-plugins/36c49e1e-b7f5-46ce-9f43-16b4e72fb55c) · [Textiles & Materials](https://cloud.orcaslicer.com/app/plugins/shared-plugins/3d6d63b7-bee0-4b14-bbd1-4f977e4dbaa5)
 
-## Feature overview
 
-[New Tools](#new-tools) · [New Features](#new-features) · [New Process Settings](#new-process-settings) · [New UI](#new-ui)
+
 
 > [!WARNING]
 > <a href="docs/images/orca-plus/slicing-extras.png"><img src="docs/images/orca-plus/slicing-extras.png" width="97" align="right" alt="Process Extras showing Fine Layers, Wave overhangs, Conformal infill, SVG infill, Brick Layers and three previews"></a>
@@ -27,6 +26,13 @@ Orca+ is an independent [OrcaSlicer](https://github.com/OrcaSlicer/OrcaSlicer) f
 > In **1.0.4**, open **Process → Global → Surface & Toolpath** and scroll down to **Extras**. Select the screenshot to enlarge it.
 >
 > <br clear="right">
+
+
+
+## Feature overview
+
+[New Tools](#new-tools) · [New Features](#new-features) · [New Process Settings](#new-process-settings) · [New UI](#new-ui)
+
 
 Select a tool name for instructions or a thumbnail for the full screenshot.
 
