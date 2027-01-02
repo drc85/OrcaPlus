@@ -35,71 +35,171 @@ Orca+ is an independent [OrcaSlicer](https://github.com/OrcaSlicer/OrcaSlicer) f
 [New Tools](#new-tools) · [New Features](#new-features) · [New Process Settings](#new-process-settings) · [New UI](#new-ui)
 
 
-Select a tool name for instructions. Click a screenshot to enlarge it here, then click it again to shrink it.
+Select a tool name for instructions. Click a screenshot to expand it below its description. Click it again to shrink it.
 
-| Tools and features | Screenshots |
-| --- | --- |
-| <a name="new-tools"></a>**🛠️ New Tools** &nbsp;·&nbsp; **Prepare**<br>[Modeling](docs/OrcaPlus-Guide.md#modeling-on-the-plate) · [Painting](docs/OrcaPlus-Guide.md#painting-stamps-and-masks) |  |
-| **[Creator](docs/OrcaPlus-Guide.md#creator)**<br>Custom lofts, editable profiles, twist, hollow walls, rims and Voronoi openings | <table><tr><td width="181"><details><summary><picture><img src="docs/images/orca-plus/creator-vase.png" width="100%" alt="Creator vase with an editable profile and three width handles"></picture></summary><hr width="464"></details></td></tr></table> |
-| **[Transform](docs/OrcaPlus-Guide.md#workspace-controls)**<br>Move, rotate and scale together · Alt-drag for an independent copy | <table><tr><td width="181"><details><summary><picture><img src="docs/images/orca-plus/transform.png" width="100%" alt="Transform gizmo on a painted cube with Move, Rotate and Scale controls"></picture></summary><hr width="464"></details></td></tr></table> |
-| **[Array](docs/OrcaPlus-Guide.md#more-modeling-tools)**<br>2–400 linked instances · Grid, linear, radial, helix and Z stacks | <table><tr><td width="181"><details><summary><picture><img src="docs/images/orca-plus/array.png" width="100%" alt="Array of 100 cubes on the Snapmaker U1 plate"></picture></summary><hr width="464"></details></td></tr></table> |
-| **[Shell](docs/OrcaPlus-Guide.md#more-modeling-tools)**<br>Hollow bodies, mating rims, Voronoi shells and internal lattices | <table><tr><td width="181"><details><summary><picture><img src="docs/images/orca-plus/shell.png" width="100%" alt="Shell settings, a hollow cube, a Voronoi shell and two halves with a mating rim"></picture></summary><hr width="464"></details></td></tr></table> |
-| **[Fins](docs/OrcaPlus-Guide.md#more-modeling-tools)**<br>Continuous or segmented supports · Adjustable gap, thickness and spacing | <table><tr><td width="181"><details><summary><picture><img src="docs/images/orca-plus/fins.png" width="100%" alt="Four yellow support fins beneath a tilted cube, with thickness, spacing and breakaway gap controls"></picture></summary><hr width="464"></details></td></tr></table> |
-| **[Edge](docs/OrcaPlus-Guide.md#more-modeling-tools)**<br>Fillets and chamfers on compatible right-angle edges | <table><tr><td width="181"><details><summary><picture><img src="docs/images/orca-plus/edge.png" width="100%" alt="Preview of three selected edges with a 1 mm chamfer"></picture></summary><hr width="464"></details></td></tr></table> |
-| **[Thread](docs/OrcaPlus-Guide.md#more-modeling-tools)**<br>Internal and external threads · Matched shaft and hole pairs | <table><tr><td width="181"><details><summary><picture><img src="docs/images/orca-plus/thread.png" width="100%" alt="External thread preview on a 27 mm shaft with controls for pitch, depth and radial tolerance"></picture></summary><hr width="464"></details></td></tr></table> |
-| **[Cut](docs/OrcaPlus-Guide.md#cut-split-and-connectors)**<br>Plane, dovetail, rectangle, ellipse, hexagon, lasso and SVG · Limited depth or through cuts | <table><tr><td width="181"><details><summary><picture><img src="docs/images/orca-plus/cut.png" width="100%" alt="Cut modes and an elliptical outline through a painted cube"></picture></summary><hr width="464"></details></td></tr></table> |
-| **[Split](docs/OrcaPlus-Guide.md#cut-split-and-connectors)**<br>Separate parts by surface path, color or painted selection | <table><tr><td width="181"><details><summary><picture><img src="docs/images/orca-plus/split-connectors.png" width="100%" alt="Freehand path, connector settings and the two matching halves"></picture></summary><hr width="464"></details></td></tr></table> |
-| **[Connectors](docs/OrcaPlus-Guide.md#cut-split-and-connectors)** · Cut / Split<br>Plugs, flat-cut threads, custom STLs and shared-surface connectors |  |
-| **[Stamp](docs/OrcaPlus-Guide.md#stamps-and-texture)** · Painting → Stamp<br>SVGs, images, text, patterns, arrays, two-color stamps and relief | <table><tr><td width="181"><details><summary><picture><img src="docs/images/orca-plus/stamp-preview.png" width="100%" alt="SVG stamp preview next to the stamped design on the cube"></picture></summary><hr width="464"></details></td></tr></table><table><tr><td width="181"><details><summary><picture><img src="docs/images/orca-plus/stamp-modes.png" width="100%" alt="Stamp menu with SVG, images, text, surface structures and multicolor stamps"></picture></summary><hr width="464"></details></td></tr></table> |
-| **[Texture Displacement](docs/OrcaPlus-Guide.md#stamps-and-texture)** · Texture<br>Height maps, tiling, mirroring, masks and texture baking | <table><tr><td width="181"><details><summary><picture><img src="docs/images/orca-plus/texture-mask.png" width="100%" alt="Bark displacement applied to the same three regions"></picture></summary><hr width="464"></details></td></tr></table> |
-| **[Painted Modifier](docs/OrcaPlus-Guide.md#color-repair-and-masks)** · Modifier<br>Local process changes on painted or masked areas |  |
-| **[Gridfinity](docs/OrcaPlus-Guide.md#gridfinity-as-a-plugin-example)** · Plugin → Gridfinity<br>Bin, Divided, Pockets, Solid and Plate presets with live dimensions | <table><tr><td width="181"><details><summary><picture><img src="docs/images/orca-plus/gridfinity.png" width="100%" alt="Gridfinity panel in the upper right with Bin, Divided, Pockets, Solid and Plate presets and an open bin preview"></picture></summary><hr width="464"></details></td></tr></table> |
-| <a name="new-features"></a>**✨ New Features** &nbsp;·&nbsp; **Projects and devices**<br>[Printers](docs/OrcaPlus-Guide.md#printers-and-monitoring) · [Plugins and AI](docs/OrcaPlus-Guide.md#plugins-and-ai) |  |
-| **[Breakaway](docs/OrcaPlus-Guide.md#breakaway)** · Planar Cut / Z Array<br>Sliced contact dots between stacked parts · Height, count, diameter and placement | <table><tr><td width="181"><details><summary><picture><img src="docs/images/orca-plus/breakaway-cut.png" width="100%" alt="Planar Cut with 20 pink contact points along the edge of a square face"></picture></summary><hr width="464"></details></td></tr></table> |
-| **[Auto Split by Color](docs/OrcaPlus-Guide.md#split-by-color)** · Split → By Color<br>Protrusion detection, surface inserts and full cuts · Signed offset, taper, depth and clearance |  |
-| **[Stabilizer](docs/OrcaPlus-Guide.md#freehand-brushes)** · Circle / Sphere<br>Adjustable jitter filtering across freehand tools |  |
-| **[Stroke Smoothing](docs/OrcaPlus-Guide.md#freehand-brushes)** · Circle / Sphere<br>Adjustable rope length · Works alone or with Stabilizer |  |
-| **[Repair borders](docs/OrcaPlus-Guide.md#color-repair-and-masks)** · Color Painting<br>Smooth or edit borders, remove islands, fill gaps, merge colors and snap to geometry |  |
-| **[Shared masks](docs/OrcaPlus-Guide.md#color-repair-and-masks)** · Set / Load<br>Three named selections saved in the 3MF and reusable across tools | <table><tr><td width="181"><details><summary><picture><img src="docs/images/orca-plus/paint-mask.png" width="100%" alt="Three turquoise regions painted on a cube and saved in one mask slot"></picture></summary><hr width="464"></details></td></tr></table> |
-| **[Paint and texture bleed](docs/OrcaPlus-Guide.md#color-repair-and-masks)** · Color / Texture<br>Independent edge extensions that preserve the stored mask |  |
-| **[Snapmaker U1](docs/OrcaPlus-Guide.md#snapmaker-u1)** · Device → IP settings<br>SnOrca dashboard, Mainsail switch, live camera, job preview and four toolheads | <table><tr><td width="181"><details><summary><picture><img src="docs/images/orca-plus/snapmaker-u1.png" width="100%" alt="Snapmaker U1 printer tab with four 0.4 mm toolhead cards"></picture></summary><hr width="464"></details></td></tr></table> |
-| **[U1 filament sync](docs/OrcaPlus-Guide.md#snapmaker-u1)** · Filament → Sync<br>Mapping and Overwriting previews · Empty heads skipped, tool numbers preserved |  |
-| **[U1 print setup](docs/OrcaPlus-Guide.md#snapmaker-u1)** · Print Preprocessing<br>Color assignment, flow calibration, time-lapse, leveling and automatic switch to Device |  |
-| **[Bambu nozzle editor](docs/OrcaPlus-Guide.md#bambu-lab-h3c-and-p3c)** · Printer → Nozzle Settings<br>H3C nine-slot and P3C seven-slot racks · Diameter, flow type, empty slots and rack sync |  |
-| **[Bambu Device](docs/OrcaPlus-Guide.md#bambu-lab-h3c-and-p3c)** · Device<br>Rack movement, hotend status, external AMS setup and camera stills where supported | <table><tr><td width="181"><details><summary><picture><img src="https://github.com/user-attachments/assets/a905caef-2f2b-4d9f-879f-432628022fd2" width="100%" alt="Bambu Lab printer controls in Orca+"></picture></summary><hr width="464"></details></td></tr></table> |
-| **[AMS sync](docs/OrcaPlus-Guide.md#bambu-lab-h3c-and-p3c)** · Filament → Sync<br>Before-and-after color previews, unused spools and identical-color merging |  |
-| **[Windows notifications](docs/OrcaPlus-Guide.md#windows-notifications)** · Orca PLUS → Workspace<br>Taskbar progress, completion sounds, cancellation and error details |  |
-| **[Plugin manager](docs/OrcaPlus-Guide.md#other-extensions)** · Home → Plugins<br>OrcaCloud and local Python plugins · Toolbar tools, settings pages and theme colors | <table><tr><td width="181"><details><summary><picture><img src="docs/images/orca-plus/home-menu.png" width="100%" alt="Home menu with project commands, calibration, plugins and Orca PLUS preferences"></picture></summary><hr width="464"></details></td></tr></table> |
-| **[Assistant and MCP](docs/OrcaPlus-Guide.md#other-extensions)** · Assistant sidebar<br>Gemini or Ollama chat · MCP tools for Codex, Claude Code and OpenCode | <table><tr><td width="181"><details><summary><picture><img src="docs/images/orca-plus/assistant-sidebar.png" width="100%" alt="Orca+ assistant sidebar with Gemini Login, Open MCP Settings and example prompts beside a Snapmaker U1 plate"></picture></summary><hr width="464"></details></td></tr></table> |
-| **[Report Bug](docs/OrcaPlus-Guide.md#other-extensions)** · Title bar<br>Duplicate search, Markdown export and GitHub issue drafts |  |
-| **[Portable updates](docs/OrcaPlus-Guide.md#portable-updates)** · Orca PLUS → Workspace<br>Startup checks, automatic or confirmed updates and manual checks |  |
-| <a name="new-process-settings"></a>**⚙️ New Process Settings** &nbsp;·&nbsp; **Process → Surface & Toolpath**<br>[Toolpath Generator](docs/OrcaPlus-Guide.md#toolpath-generator) · [Vase and Extras](docs/OrcaPlus-Guide.md#vase-and-extras) |  |
-| **[Toolpath Generator](docs/OrcaPlus-Guide.md#toolpath-generator)** · Fuzzy Skin → G-code manipulation<br>Shape the whole contour or just painted areas with Non-Planar patterns and Blobs | <table><tr><td width="181"><details><summary><picture><img src="docs/images/orca-plus/fuzzy-skin-mode.png" width="100%" alt="Fuzzy skin noise type menu with G-code manipulation highlighted below Ripple"></picture></summary><hr width="464"></details></td></tr></table> |
-| **[Stitches](docs/OrcaPlus-Guide.md#toolpath-generator)** · Non-Planar → Structure<br>Repeating stitches with adjustable depth, spacing and optional spiral Z-tilt | <table><tr><td width="181"><details><summary><picture><img src="docs/images/orca-plus/stitches-preview.png" width="100%" alt="Live 3D preview of the repeating Stitches pattern with depth, spacing and Z-tilt controls"></picture></summary><hr width="464"></details></td></tr></table> |
-| **[Distortion](docs/OrcaPlus-Guide.md#toolpath-generator)** · Non-Planar → Structure<br>Sideways XY displacement at the original layer height |  |
-| **[Swell](docs/OrcaPlus-Guide.md#toolpath-generator)** · Non-Planar → Structure<br>Alternating wide and narrow sections with optional spiral Z variation |  |
-| **[Blobs](docs/OrcaPlus-Guide.md#toolpath-generator)** · G-code manipulation → Blobs<br>Regular, staggered or varied rows with optional extrusion pulses |  |
-| **[Live Slice 3D](docs/OrcaPlus-Guide.md#toolpath-generator)** · Orange preview lines<br>Interactive wall preview while adjusting the pattern |  |
-| **[Fuzzy top](docs/OrcaPlus-Guide.md#toolpath-generator)** · Fuzzy Skin<br>Small Z variations on exposed solid top fill |  |
-| **[Spiral Vase](docs/OrcaPlus-Guide.md#vase-and-extras)** · Vase<br>Z modulation for eligible single-region Stitches and Swell paths |  |
-| **[Fine Layers](docs/OrcaPlus-Guide.md#fine-layers)** · Extras → Fine layer height<br>Extra outer-wall passes while inner walls and infill keep the normal layer height | <table><tr><td width="97"><details><summary><picture><img src="docs/images/orca-plus/slicing-extras.png" width="100%" alt="Process Extras showing Fine Layers, Wave overhangs, Conformal infill, SVG infill, Brick Layers and three previews"></picture></summary><hr width="293"></details></td></tr></table> |
-| **[Fine Layers painting](docs/OrcaPlus-Guide.md#fine-layers)** · Prepare → Fine Layers<br>Local detail by brush, slope suggestions or painted modifier |  |
-| **[Wave Overhangs](docs/OrcaPlus-Guide.md#wave-overhangs)** · Extras<br>Wave paths across external bridges using support from the layer below |  |
-| **[Brick Layers](docs/OrcaPlus-Guide.md#brick-layers)** · Extras<br>Eligible inner walls staggered vertically by half a layer |  |
-| **[Conformal Infill](docs/OrcaPlus-Guide.md#conformal-infill)** · Extras<br>Radial zigzags fitted to the XY cross-section of each layer |  |
-| **[SVG Infill](docs/OrcaPlus-Guide.md#svg-infill)** · Extras<br>Custom repeating SVG paths clipped to sparse infill and saved with the 3MF |  |
-| **[Columns, Mesh and Lace](docs/OrcaPlus-Guide.md#vase-and-extras)** · Extras → Open<br>**Preview only** · Three geometry studies without printable G-code |  |
-| <a name="new-ui"></a>**🎨 New UI** &nbsp;·&nbsp; **Workspace**<br>[Workspace guide](docs/OrcaPlus-Guide.md#a-redesigned-interface) |  |
-| **[Printer tabs](docs/OrcaPlus-Guide.md#printer-tabs-and-split-view)** · + → Printer<br>Up to four independent projects with separate printer settings | <table><tr><td width="181"><details><summary><picture><img src="docs/images/orca-plus/split-view-four.png" width="100%" alt="Two printer dashboards on the left and their build plates on the right"></picture></summary><hr width="464"></details></td></tr></table> |
-| **[Split View](docs/OrcaPlus-Guide.md#printer-tabs-and-split-view)** · Tab bar<br>Two to four panes · Drag tabs to swap printers and projects | <table><tr><td width="181"><details><summary><picture><img src="docs/images/orca-plus/split-view-two.png" width="100%" alt="Bambu Lab H3C Device view beside the Snapmaker U1 dashboard"></picture></summary><hr width="464"></details></td></tr></table> |
-| **[Camera View](docs/OrcaPlus-Guide.md#printer-tabs-and-split-view)** · Tab bar<br>Available printer cameras together in one view |  |
-| **[App launcher](docs/OrcaPlus-Guide.md#web-shortcuts)** · + → Edit List<br>Up to eleven web and desktop shortcuts, including MakerWorld and iDither | <table><tr><td width="181"><details><summary><picture><img src="docs/images/orca-plus/new-tab.png" width="100%" alt="New tab menu with printer profiles, eight web shortcuts and Edit List"></picture></summary><hr width="464"></details></td></tr></table><table><tr><td width="181"><details><summary><picture><img src="docs/images/orca-plus/makerworld-tab.png" width="100%" alt="MakerWorld open beside the Bambu Lab H3C project tab"></picture></summary><hr width="464"></details></td></tr></table> |
-| **[Home and toolbar](docs/OrcaPlus-Guide.md#home-and-themes)** · Home / Prepare<br>Recent projects, customizable tools, pinned menus and Slice / Reslice status | <table><tr><td width="181"><details><summary><picture><img src="https://github.com/user-attachments/assets/0fcde65c-d11b-4632-81bf-298d529d0183" width="100%" alt="Orca+ workspace"></picture></summary><hr width="464"></details></td></tr></table> |
-| **[Process panel](docs/OrcaPlus-Guide.md#workspace-controls)** · Global / Objects<br>Shared settings panel, compact menus and hover scrolling |  |
-| **[Model and SVG library](docs/OrcaPlus-Guide.md#extras-and-the-model-library)** · Extras → Library<br>Asset folders, thumbnails and adjustable grid size | <table><tr><td width="181"><details><summary><picture><img src="docs/images/orca-plus/svg-library.png" width="100%" alt="Floating library showing folders and a grid of SVG thumbnails beside the build plate"></picture></summary><hr width="464"></details></td></tr></table><table><tr><td width="181"><details><summary><picture><img src="docs/images/orca-plus/extras-menu.png" width="100%" alt="Extras menu with Library, Project, Bambu printer tools and an optional plugin"></picture></summary><hr width="464"></details></td></tr></table> |
-| **[Filament menu](docs/OrcaPlus-Guide.md#workspace-controls)** · Filament<br>Two columns, per-slot actions, mixed filaments and hover arrows from 11 slots | <table><tr><td width="181"><details><summary><picture><img src="docs/images/orca-plus/filament-menu.png" width="100%" alt="H3C filament dropdown with two columns of color swatches, material presets and flushing controls"></picture></summary><hr width="464"></details></td></tr></table> |
-| **[Theme Editor](docs/OrcaPlus-Guide.md#home-and-themes)** · Orca PLUS → Theme Editor<br>Per-printer palettes, live previews, splash glows and .orcatheme sharing | <table><tr><td width="181"><details><summary><picture><img src="docs/images/orca-plus/theme-editor.png" width="100%" alt="H3C theme settings for toolbar colors, button gradients, the viewport and the assistant"></picture></summary><hr width="464"></details></td></tr></table> |
-| **[Workspace preferences](docs/OrcaPlus-Guide.md#workspace-controls)** · Preferences → Orca PLUS<br>Startup behavior, camera sources, movement steps, rotation snapping and sound |  |
+<table>
+<thead><tr><th width="459">Screenshots</th><th width="361">Tools and features</th></tr></thead>
+<tbody>
+<tr><th colspan="2" align="left"><a name="new-tools"></a><strong>🛠️ New Tools</strong> &nbsp;·&nbsp; <strong>Prepare</strong> &nbsp; · &nbsp; <a href="docs/OrcaPlus-Guide.md#modeling-on-the-plate">Modeling</a> · <a href="docs/OrcaPlus-Guide.md#painting-stamps-and-masks">Painting</a></th></tr>
+<tr><td colspan="2">
+  <table align="right"><tr><td width="330" height="262"><strong><a href="docs/OrcaPlus-Guide.md#creator">Creator</a></strong><br>Custom lofts, editable profiles, twist, hollow walls, rims and Voronoi openings</td></tr></table>
+  <table align="left"><tr><td width="445"><details><summary><picture><img src="docs/images/orca-plus/creator-vase.png" width="100%" alt="Creator vase with an editable profile and three width handles"></picture></summary><hr width="762"></details></td></tr></table>
+</td></tr>
+<tr><td colspan="2">
+  <table align="right"><tr><td width="330" height="262"><strong><a href="docs/OrcaPlus-Guide.md#workspace-controls">Transform</a></strong><br>Move, rotate and scale together · Alt-drag for an independent copy</td></tr></table>
+  <table align="left"><tr><td width="445"><details><summary><picture><img src="docs/images/orca-plus/transform.png" width="100%" alt="Transform gizmo on a painted cube with Move, Rotate and Scale controls"></picture></summary><hr width="762"></details></td></tr></table>
+</td></tr>
+<tr><td colspan="2">
+  <table align="right"><tr><td width="330" height="262"><strong><a href="docs/OrcaPlus-Guide.md#more-modeling-tools">Array</a></strong><br>2–400 linked instances · Grid, linear, radial, helix and Z stacks</td></tr></table>
+  <table align="left"><tr><td width="445"><details><summary><picture><img src="docs/images/orca-plus/array.png" width="100%" alt="Array of 100 cubes on the Snapmaker U1 plate"></picture></summary><hr width="762"></details></td></tr></table>
+</td></tr>
+<tr><td colspan="2">
+  <table align="right"><tr><td width="330" height="262"><strong><a href="docs/OrcaPlus-Guide.md#more-modeling-tools">Shell</a></strong><br>Hollow bodies, mating rims, Voronoi shells and internal lattices</td></tr></table>
+  <table align="left"><tr><td width="445"><details><summary><picture><img src="docs/images/orca-plus/shell.png" width="100%" alt="Shell settings, a hollow cube, a Voronoi shell and two halves with a mating rim"></picture></summary><hr width="762"></details></td></tr></table>
+</td></tr>
+<tr><td colspan="2">
+  <table align="right"><tr><td width="330" height="262"><strong><a href="docs/OrcaPlus-Guide.md#more-modeling-tools">Fins</a></strong><br>Continuous or segmented supports · Adjustable gap, thickness and spacing</td></tr></table>
+  <table align="left"><tr><td width="445"><details><summary><picture><img src="docs/images/orca-plus/fins.png" width="100%" alt="Four yellow support fins beneath a tilted cube, with thickness, spacing and breakaway gap controls"></picture></summary><hr width="762"></details></td></tr></table>
+</td></tr>
+<tr><td colspan="2">
+  <table align="right"><tr><td width="330" height="262"><strong><a href="docs/OrcaPlus-Guide.md#more-modeling-tools">Edge</a></strong><br>Fillets and chamfers on compatible right-angle edges</td></tr></table>
+  <table align="left"><tr><td width="445"><details><summary><picture><img src="docs/images/orca-plus/edge.png" width="100%" alt="Preview of three selected edges with a 1 mm chamfer"></picture></summary><hr width="762"></details></td></tr></table>
+</td></tr>
+<tr><td colspan="2">
+  <table align="right"><tr><td width="330" height="262"><strong><a href="docs/OrcaPlus-Guide.md#more-modeling-tools">Thread</a></strong><br>Internal and external threads · Matched shaft and hole pairs</td></tr></table>
+  <table align="left"><tr><td width="445"><details><summary><picture><img src="docs/images/orca-plus/thread.png" width="100%" alt="External thread preview on a 27 mm shaft with controls for pitch, depth and radial tolerance"></picture></summary><hr width="762"></details></td></tr></table>
+</td></tr>
+<tr><td colspan="2">
+  <table align="right"><tr><td width="330" height="262"><strong><a href="docs/OrcaPlus-Guide.md#cut-split-and-connectors">Cut</a></strong><br>Plane, dovetail, rectangle, ellipse, hexagon, lasso and SVG · Limited depth or through cuts</td></tr></table>
+  <table align="left"><tr><td width="445"><details><summary><picture><img src="docs/images/orca-plus/cut.png" width="100%" alt="Cut modes and an elliptical outline through a painted cube"></picture></summary><hr width="762"></details></td></tr></table>
+</td></tr>
+<tr><td colspan="2">
+  <table align="right"><tr><td width="330" height="262"><strong><a href="docs/OrcaPlus-Guide.md#cut-split-and-connectors">Split</a></strong><br>Separate parts by surface path, color or painted selection</td></tr></table>
+  <table align="left"><tr><td width="445"><details><summary><picture><img src="docs/images/orca-plus/split-connectors.png" width="100%" alt="Freehand path, connector settings and the two matching halves"></picture></summary><hr width="762"></details></td></tr></table>
+</td></tr>
+<tr><td colspan="2"><strong><a href="docs/OrcaPlus-Guide.md#cut-split-and-connectors">Connectors</a></strong> · Cut / Split<br>Plugs, flat-cut threads, custom STLs and shared-surface connectors</td></tr>
+<tr><td colspan="2">
+  <table align="right"><tr><td width="330" height="262"><strong><a href="docs/OrcaPlus-Guide.md#stamps-and-texture">Stamp</a></strong> · Painting → Stamp<br>Place an SVG, image, text or pattern on the model. Preview the design and repeat it in an array.</td></tr></table>
+  <table align="left"><tr><td width="445"><details><summary><picture><img src="docs/images/orca-plus/stamp-preview.png" width="100%" alt="SVG stamp preview next to the stamped design on the cube"></picture></summary><hr width="762"></details></td></tr></table>
+</td></tr>
+<tr><td colspan="2">
+  <table align="right"><tr><td width="330" height="262"><strong><a href="docs/OrcaPlus-Guide.md#stamps-and-texture">Stamp modes</a></strong> · Color / Texture → Stamp<br>Assign two filaments to light and dark areas or use the stamp to create surface relief.</td></tr></table>
+  <table align="left"><tr><td width="445"><details><summary><picture><img src="docs/images/orca-plus/stamp-modes.png" width="100%" alt="Stamp menu with SVG, images, text, surface structures and multicolor stamps"></picture></summary><hr width="762"></details></td></tr></table>
+</td></tr>
+<tr><td colspan="2">
+  <table align="right"><tr><td width="330" height="262"><strong><a href="docs/OrcaPlus-Guide.md#stamps-and-texture">Texture Displacement</a></strong> · Texture<br>Height maps, tiling, mirroring, masks and texture baking</td></tr></table>
+  <table align="left"><tr><td width="445"><details><summary><picture><img src="docs/images/orca-plus/texture-mask.png" width="100%" alt="Bark displacement applied to the same three regions"></picture></summary><hr width="762"></details></td></tr></table>
+</td></tr>
+<tr><td colspan="2"><strong><a href="docs/OrcaPlus-Guide.md#color-repair-and-masks">Painted Modifier</a></strong> · Modifier<br>Local process changes on painted or masked areas</td></tr>
+<tr><td colspan="2">
+  <table align="right"><tr><td width="330" height="262"><strong><a href="docs/OrcaPlus-Guide.md#gridfinity-as-a-plugin-example">Gridfinity</a></strong> · Plugin → Gridfinity<br>Bin, Divided, Pockets, Solid and Plate presets with live dimensions</td></tr></table>
+  <table align="left"><tr><td width="445"><details><summary><picture><img src="docs/images/orca-plus/gridfinity.png" width="100%" alt="Gridfinity panel in the upper right with Bin, Divided, Pockets, Solid and Plate presets and an open bin preview"></picture></summary><hr width="762"></details></td></tr></table>
+</td></tr>
+<tr><td colspan="2">
+  <table align="right"><tr><td width="330" height="262"><strong><a href="docs/OrcaPlus-Guide.md#plugins-and-ai">AI Assistant &amp; MCP</a></strong> · Orca PLUS AI → Open MCP Settings<br>Chat with Gemini or Ollama. Connect Codex, Claude Code or OpenCode through MCP to work on the plate.</td></tr></table>
+  <table align="left"><tr><td width="445"><details><summary><picture><img src="docs/images/orca-plus/assistant-sidebar.png" width="100%" alt="Orca+ assistant sidebar with Gemini Login, Open MCP Settings and example prompts beside a Snapmaker U1 plate"></picture></summary><hr width="762"></details></td></tr></table>
+</td></tr>
+<tr><th colspan="2" align="left"><a name="new-features"></a><strong>✨ New Features</strong> &nbsp;·&nbsp; <strong>Projects and devices</strong> &nbsp; · &nbsp; <a href="docs/OrcaPlus-Guide.md#printers-and-monitoring">Printers</a> · <a href="docs/OrcaPlus-Guide.md#plugins-and-ai">Plugins and AI</a></th></tr>
+<tr><td colspan="2">
+  <table align="right"><tr><td width="330" height="262"><strong><a href="docs/OrcaPlus-Guide.md#breakaway">Breakaway</a></strong> · Planar Cut / Z Array<br>Sliced contact dots between stacked parts · Height, count, diameter and placement</td></tr></table>
+  <table align="left"><tr><td width="445"><details><summary><picture><img src="docs/images/orca-plus/breakaway-cut.png" width="100%" alt="Planar Cut with 20 pink contact points along the edge of a square face"></picture></summary><hr width="762"></details></td></tr></table>
+</td></tr>
+<tr><td colspan="2"><strong><a href="docs/OrcaPlus-Guide.md#split-by-color">Auto Split by Color</a></strong> · Split → By Color<br>Protrusion detection, surface inserts and full cuts · Signed offset, taper, depth and clearance</td></tr>
+<tr><td colspan="2"><strong><a href="docs/OrcaPlus-Guide.md#freehand-brushes">Stabilizer</a></strong> · Circle / Sphere<br>Adjustable jitter filtering across freehand tools</td></tr>
+<tr><td colspan="2"><strong><a href="docs/OrcaPlus-Guide.md#freehand-brushes">Stroke Smoothing</a></strong> · Circle / Sphere<br>Adjustable rope length · Works alone or with Stabilizer</td></tr>
+<tr><td colspan="2"><strong><a href="docs/OrcaPlus-Guide.md#color-repair-and-masks">Repair borders</a></strong> · Color Painting<br>Smooth or edit borders, remove islands, fill gaps, merge colors and snap to geometry</td></tr>
+<tr><td colspan="2">
+  <table align="right"><tr><td width="330" height="262"><strong><a href="docs/OrcaPlus-Guide.md#color-repair-and-masks">Shared masks</a></strong> · Set / Load<br>Three named selections saved in the 3MF and reusable across tools</td></tr></table>
+  <table align="left"><tr><td width="445"><details><summary><picture><img src="docs/images/orca-plus/paint-mask.png" width="100%" alt="Three turquoise regions painted on a cube and saved in one mask slot"></picture></summary><hr width="762"></details></td></tr></table>
+</td></tr>
+<tr><td colspan="2"><strong><a href="docs/OrcaPlus-Guide.md#color-repair-and-masks">Paint and texture bleed</a></strong> · Color / Texture<br>Independent edge extensions that preserve the stored mask</td></tr>
+<tr><td colspan="2">
+  <table align="right"><tr><td width="330" height="262"><strong><a href="docs/OrcaPlus-Guide.md#snapmaker-u1">Snapmaker U1</a></strong> · Device → IP settings<br>SnOrca dashboard, Mainsail switch, live camera, job preview and four toolheads</td></tr></table>
+  <table align="left"><tr><td width="445"><details><summary><picture><img src="docs/images/orca-plus/snapmaker-u1.png" width="100%" alt="Snapmaker U1 printer tab with four 0.4 mm toolhead cards"></picture></summary><hr width="762"></details></td></tr></table>
+</td></tr>
+<tr><td colspan="2"><strong><a href="docs/OrcaPlus-Guide.md#snapmaker-u1">U1 filament sync</a></strong> · Filament → Sync<br>Mapping and Overwriting previews · Empty heads skipped, tool numbers preserved</td></tr>
+<tr><td colspan="2"><strong><a href="docs/OrcaPlus-Guide.md#snapmaker-u1">U1 print setup</a></strong> · Print Preprocessing<br>Color assignment, flow calibration, time-lapse, leveling and automatic switch to Device</td></tr>
+<tr><td colspan="2"><strong><a href="docs/OrcaPlus-Guide.md#bambu-lab-h3c-and-p3c">Bambu nozzle editor</a></strong> · Printer → Nozzle Settings<br>H3C nine-slot and P3C seven-slot racks · Diameter, flow type, empty slots and rack sync</td></tr>
+<tr><td colspan="2">
+  <table align="right"><tr><td width="330" height="262"><strong><a href="docs/OrcaPlus-Guide.md#bambu-lab-h3c-and-p3c">Bambu Device</a></strong> · Device<br>Rack movement, hotend status, external AMS setup and camera stills where supported</td></tr></table>
+  <table align="left"><tr><td width="445"><details><summary><picture><img src="https://github.com/user-attachments/assets/a905caef-2f2b-4d9f-879f-432628022fd2" width="100%" alt="Bambu Lab printer controls in Orca+"></picture></summary><hr width="762"></details></td></tr></table>
+</td></tr>
+<tr><td colspan="2"><strong><a href="docs/OrcaPlus-Guide.md#bambu-lab-h3c-and-p3c">AMS sync</a></strong> · Filament → Sync<br>Before-and-after color previews, unused spools and identical-color merging</td></tr>
+<tr><td colspan="2"><strong><a href="docs/OrcaPlus-Guide.md#windows-notifications">Windows notifications</a></strong> · Orca PLUS → Workspace<br>Taskbar progress, completion sounds, cancellation and error details</td></tr>
+<tr><td colspan="2"><strong><a href="docs/OrcaPlus-Guide.md#other-extensions">Plugin manager</a></strong> · Home → Plugins<br>OrcaCloud and local Python plugins · Toolbar tools, settings pages and theme colors</td></tr>
+<tr><td colspan="2"><strong><a href="docs/OrcaPlus-Guide.md#other-extensions">Report Bug</a></strong> · Title bar<br>Duplicate search, Markdown export and GitHub issue drafts</td></tr>
+<tr><td colspan="2"><strong><a href="docs/OrcaPlus-Guide.md#portable-updates">Portable updates</a></strong> · Orca PLUS → Workspace<br>Startup checks, automatic or confirmed updates and manual checks</td></tr>
+<tr><th colspan="2" align="left"><a name="new-process-settings"></a><strong>⚙️ New Process Settings</strong> &nbsp;·&nbsp; <strong>Process → Surface &amp; Toolpath</strong> &nbsp; · &nbsp; <a href="docs/OrcaPlus-Guide.md#toolpath-generator">Toolpath Generator</a> · <a href="docs/OrcaPlus-Guide.md#vase-and-extras">Vase and Extras</a></th></tr>
+<tr><td colspan="2">
+  <table align="right"><tr><td width="330" height="262"><strong><a href="docs/OrcaPlus-Guide.md#toolpath-generator">Toolpath Generator</a></strong> · Fuzzy Skin → G-code manipulation<br>Shape the whole contour or just painted areas with Non-Planar patterns and Blobs</td></tr></table>
+  <table align="left"><tr><td width="445"><details><summary><picture><img src="docs/images/orca-plus/fuzzy-skin-mode.png" width="100%" alt="Fuzzy skin noise type menu with G-code manipulation highlighted below Ripple"></picture></summary><hr width="762"></details></td></tr></table>
+</td></tr>
+<tr><td colspan="2">
+  <table align="right"><tr><td width="330" height="262"><strong><a href="docs/OrcaPlus-Guide.md#toolpath-generator">Stitches</a></strong> · Non-Planar → Structure<br>Repeating stitches with adjustable depth, spacing and optional spiral Z-tilt</td></tr></table>
+  <table align="left"><tr><td width="445"><details><summary><picture><img src="docs/images/orca-plus/stitches-preview.png" width="100%" alt="Live 3D preview of the repeating Stitches pattern with depth, spacing and Z-tilt controls"></picture></summary><hr width="762"></details></td></tr></table>
+</td></tr>
+<tr><td colspan="2"><strong><a href="docs/OrcaPlus-Guide.md#toolpath-generator">Distortion</a></strong> · Non-Planar → Structure<br>Sideways XY displacement at the original layer height</td></tr>
+<tr><td colspan="2"><strong><a href="docs/OrcaPlus-Guide.md#toolpath-generator">Swell</a></strong> · Non-Planar → Structure<br>Alternating wide and narrow sections with optional spiral Z variation</td></tr>
+<tr><td colspan="2"><strong><a href="docs/OrcaPlus-Guide.md#toolpath-generator">Blobs</a></strong> · G-code manipulation → Blobs<br>Regular, staggered or varied rows with optional extrusion pulses</td></tr>
+<tr><td colspan="2"><strong><a href="docs/OrcaPlus-Guide.md#toolpath-generator">Live Slice 3D</a></strong> · Orange preview lines<br>Interactive wall preview while adjusting the pattern</td></tr>
+<tr><td colspan="2"><strong><a href="docs/OrcaPlus-Guide.md#toolpath-generator">Fuzzy top</a></strong> · Fuzzy Skin<br>Small Z variations on exposed solid top fill</td></tr>
+<tr><td colspan="2"><strong><a href="docs/OrcaPlus-Guide.md#vase-and-extras">Spiral Vase</a></strong> · Vase<br>Z modulation for eligible single-region Stitches and Swell paths</td></tr>
+<tr><td colspan="2">
+  <table align="right"><tr><td width="330" height="262"><strong><a href="docs/OrcaPlus-Guide.md#fine-layers">Fine Layers</a></strong> · Extras → Fine layer height<br>Extra outer-wall passes while inner walls and infill keep the normal layer height</td></tr></table>
+  <table align="left"><tr><td width="176"><details><summary><picture><img src="docs/images/orca-plus/slicing-extras.png" width="100%" alt="Process Extras showing Fine Layers, Wave overhangs, Conformal infill, SVG infill, Brick Layers and three previews"></picture></summary><hr width="293"></details></td></tr></table>
+</td></tr>
+<tr><td colspan="2"><strong><a href="docs/OrcaPlus-Guide.md#fine-layers">Fine Layers painting</a></strong> · Prepare → Fine Layers<br>Local detail by brush, slope suggestions or painted modifier</td></tr>
+<tr><td colspan="2"><strong><a href="docs/OrcaPlus-Guide.md#wave-overhangs">Wave Overhangs</a></strong> · Extras<br>Wave paths across external bridges using support from the layer below</td></tr>
+<tr><td colspan="2"><strong><a href="docs/OrcaPlus-Guide.md#brick-layers">Brick Layers</a></strong> · Extras<br>Eligible inner walls staggered vertically by half a layer</td></tr>
+<tr><td colspan="2"><strong><a href="docs/OrcaPlus-Guide.md#conformal-infill">Conformal Infill</a></strong> · Extras<br>Radial zigzags fitted to the XY cross-section of each layer</td></tr>
+<tr><td colspan="2"><strong><a href="docs/OrcaPlus-Guide.md#svg-infill">SVG Infill</a></strong> · Extras<br>Custom repeating SVG paths clipped to sparse infill and saved with the 3MF</td></tr>
+<tr><td colspan="2"><strong><a href="docs/OrcaPlus-Guide.md#vase-and-extras">Columns, Mesh and Lace</a></strong> · Extras → Open<br><strong>Preview only</strong> · Three geometry studies without printable G-code</td></tr>
+<tr><th colspan="2" align="left"><a name="new-ui"></a><strong>🎨 New UI</strong> &nbsp;·&nbsp; <strong>Workspace</strong> &nbsp; · &nbsp; <a href="docs/OrcaPlus-Guide.md#a-redesigned-interface">Workspace guide</a></th></tr>
+<tr><td colspan="2">
+  <table align="right"><tr><td width="330" height="262"><strong><a href="docs/OrcaPlus-Guide.md#home-and-themes">Theme Editor</a></strong> · Home → Theme Editor<br>Customize colors, gradients and splash glows for each printer. Preview changes and share .orcatheme files.</td></tr></table>
+  <table align="left"><tr><td width="445"><details><summary><picture><img src="docs/images/orca-plus/theme-editor.png" width="100%" alt="H3C theme settings for toolbar colors, button gradients, the viewport and the assistant"></picture></summary><hr width="762"></details></td></tr></table>
+</td></tr>
+<tr><td colspan="2">
+  <table align="right"><tr><td width="330" height="262"><strong><a href="docs/OrcaPlus-Guide.md#workspace-controls">Orca PLUS settings</a></strong> · Home → Orca PLUS Preferences<br>Set up printer cameras, startup options, movement steps, rotation snapping, sounds and library folders.</td></tr></table>
+  <table align="left"><tr><td width="445"><details><summary><picture><img src="docs/images/orca-plus/home-menu.png" width="100%" alt="Home menu with project commands, calibration, plugins and Orca PLUS preferences"></picture></summary><hr width="762"></details></td></tr></table>
+</td></tr>
+<tr><td colspan="2"><strong><a href="docs/OrcaPlus-Guide.md#workspace-controls">Context menus</a></strong> · Prepare → Right-click<br>Right-click a model, the plate or empty space for the relevant commands. Hover over the arrows to scroll through long menus.</td></tr>
+<tr><td colspan="2">
+  <table align="right"><tr><td width="330" height="262"><strong><a href="docs/OrcaPlus-Guide.md#printer-tabs-and-split-view">Printer tabs</a></strong> · + → Printer<br>Up to four independent projects with separate printer settings</td></tr></table>
+  <table align="left"><tr><td width="445"><details><summary><picture><img src="docs/images/orca-plus/split-view-four.png" width="100%" alt="Two printer dashboards on the left and their build plates on the right"></picture></summary><hr width="762"></details></td></tr></table>
+</td></tr>
+<tr><td colspan="2">
+  <table align="right"><tr><td width="330" height="262"><strong><a href="docs/OrcaPlus-Guide.md#printer-tabs-and-split-view">Split View</a></strong> · Tab bar<br>Two to four panes · Drag tabs to swap printers and projects</td></tr></table>
+  <table align="left"><tr><td width="445"><details><summary><picture><img src="docs/images/orca-plus/split-view-two.png" width="100%" alt="Bambu Lab H3C Device view beside the Snapmaker U1 dashboard"></picture></summary><hr width="762"></details></td></tr></table>
+</td></tr>
+<tr><td colspan="2"><strong><a href="docs/OrcaPlus-Guide.md#printer-tabs-and-split-view">Camera View</a></strong> · Tab bar<br>Available printer cameras together in one view</td></tr>
+<tr><td colspan="2">
+  <table align="right"><tr><td width="330" height="262"><strong><a href="docs/OrcaPlus-Guide.md#web-shortcuts">App launcher</a></strong> · + → Edit List<br>Add and reorder up to eleven shortcuts to websites and desktop apps.</td></tr></table>
+  <table align="left"><tr><td width="445"><details><summary><picture><img src="docs/images/orca-plus/new-tab.png" width="100%" alt="New tab menu with printer profiles, eight web shortcuts and Edit List"></picture></summary><hr width="762"></details></td></tr></table>
+</td></tr>
+<tr><td colspan="2">
+  <table align="right"><tr><td width="330" height="262"><strong><a href="docs/OrcaPlus-Guide.md#web-shortcuts">Web tabs</a></strong> · + → MakerWorld<br>Browse MakerWorld, Printables or iDither in a tab alongside your printer projects.</td></tr></table>
+  <table align="left"><tr><td width="445"><details><summary><picture><img src="docs/images/orca-plus/makerworld-tab.png" width="100%" alt="MakerWorld open beside the Bambu Lab H3C project tab"></picture></summary><hr width="762"></details></td></tr></table>
+</td></tr>
+<tr><td colspan="2">
+  <table align="right"><tr><td width="330" height="262"><strong><a href="docs/OrcaPlus-Guide.md#home-and-themes">Home and toolbar</a></strong> · Home / Prepare<br>Recent projects, customizable tools, pinned menus and Slice / Reslice status</td></tr></table>
+  <table align="left"><tr><td width="445"><details><summary><picture><img src="https://github.com/user-attachments/assets/0fcde65c-d11b-4632-81bf-298d529d0183" width="100%" alt="Orca+ workspace"></picture></summary><hr width="762"></details></td></tr></table>
+</td></tr>
+<tr><td colspan="2"><strong><a href="docs/OrcaPlus-Guide.md#workspace-controls">Process panel</a></strong> · Global / Objects<br>Shared settings panel, compact menus and hover scrolling</td></tr>
+<tr><td colspan="2">
+  <table align="right"><tr><td width="330" height="262"><strong><a href="docs/OrcaPlus-Guide.md#extras-and-the-model-library">Extras menu</a></strong> · Top bar → Extras<br>Open the model library, project information and tools for the current printer.</td></tr></table>
+  <table align="left"><tr><td width="445"><details><summary><picture><img src="docs/images/orca-plus/extras-menu.png" width="100%" alt="Extras menu with Library, Project, Bambu printer tools and an optional plugin"></picture></summary><hr width="762"></details></td></tr></table>
+</td></tr>
+<tr><td colspan="2">
+  <table align="right"><tr><td width="330" height="262"><strong><a href="docs/OrcaPlus-Guide.md#extras-and-the-model-library">Model and SVG library</a></strong> · Extras → Library<br>Asset folders, thumbnails and adjustable grid size</td></tr></table>
+  <table align="left"><tr><td width="445"><details><summary><picture><img src="docs/images/orca-plus/svg-library.png" width="100%" alt="Floating library showing folders and a grid of SVG thumbnails beside the build plate"></picture></summary><hr width="762"></details></td></tr></table>
+</td></tr>
+<tr><td colspan="2">
+  <table align="right"><tr><td width="330" height="262"><strong><a href="docs/OrcaPlus-Guide.md#workspace-controls">Filament menu</a></strong> · Filament<br>Two columns, per-slot actions, mixed filaments and hover arrows from 11 slots</td></tr></table>
+  <table align="left"><tr><td width="445"><details><summary><picture><img src="docs/images/orca-plus/filament-menu.png" width="100%" alt="H3C filament dropdown with two columns of color swatches, material presets and flushing controls"></picture></summary><hr width="762"></details></td></tr></table>
+</td></tr>
+</tbody>
+</table>
 
 ## Documentation
 
