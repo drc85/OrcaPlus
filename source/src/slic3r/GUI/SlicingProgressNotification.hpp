@@ -35,6 +35,7 @@ public:
     void                set_percentage(float percent) { m_percentage = percent; }
     DailyTipsPanel*     get_dailytips_panel() { return m_dailytips_panel; }
     SlicingProgressState get_progress_state() { return m_sp_state; }
+    float               get_right() const { return m_window_pos.x + m_window_width; }
     // sets text of notification - call after setting progress state
     void				set_status_text(const std::string& text);
     // sets cancel button callback

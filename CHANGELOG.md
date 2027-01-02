@@ -2,11 +2,19 @@
 
 ## Unreleased
 
-### 1.0.5
+## [1.0.5](https://github.com/drc85/OrcaPlus/releases/tag/v1.0.5) — 2027-01-02
 
-- **Process** has separate **Surface** and **Toolpath** tabs in the 1.0.5 development build. Surface groups masks, Fuzzy Skin and Live Slice 3D. Toolpath contains Vase and Extras. The 1.0.4 release uses a single tab.
-- **Prepare and Preview** now center notifications horizontally at their previous height. Warnings and slicing progress stack upward from the same bottom edge, above the Preview slider.
+- **Snapmaker U1** opens Print Preprocessing for the current plate when you click **Print** after a reslice. A preset without a connection opens the dialog offline with **Start Print** disabled.
+- **Report Bug** is now a blue bug icon beside Minimize.
+- **Theme Editor** links the toolbar and active tab to one color. Accent, Print, Canvas and AI each have one swatch with a solid/gradient picker. Canvas shows its gradient vertically. Older theme files still import, with the toolbar color used for the active tab.
+- Fixed button slider behavior and theme integration.
+- **Theme preview** shows a miniature menu beside the buttons. Right-click a swatch and choose **Reset** to restore only that field, including both stops of a gradient.
+- **Process** now has separate **Surface** and **Toolpath** tabs. Surface groups masks, Fuzzy Skin and Live Slice 3D. Toolpath contains Vase and Extras.
+- **Process** now shows changed values, tab markers and reset controls for project overrides, active masks and Structure settings. Reset preserves saved masks.
+- **Cut preview** clears the previous view when you orbit a locked shape cut. The cyan and magenta overlay no longer leaves dark silhouettes behind.
+- **Prepare and Preview** show **Slice complete** beside the viewport controls. Other notifications stack from the bottom center, above the slider in Preview.
 - **Screenshots** show shape and SVG cuts, a surface path and a painted insert before and after splitting. The [feature table](README.md#feature-overview) and [guide](docs/OrcaPlus-Guide.md) also show the Home and context menus, a Gridfinity divided bin, the H3C nozzle editor and Device view, and the Snapmaker U1 toolheads, IP setup prompt and print dialog.
+- **Toolbar** defaults use the updated tool order on a fresh install.
 - **Documentation** combines the [plugin tips](README.md#plugin-tips) in one green panel and gives each screenshot its own row in the [feature table](README.md#feature-overview). Click a larger preview on the left to expand it below the description, then click again to collapse it. The table highlights AI Assistant & MCP, Theme Editor, Orca PLUS settings and context menus. The README also notes the limits of physical testing for Process settings and lists [project credits](README.md#credits-and-license). The [illustrated guide](docs/OrcaPlus-Guide.md#toolpath-generator) covers the Toolpath Generator, Wave Overhangs, Brick Layers and custom infill.
 - **Repository layout** groups the slicer, dependencies and build scripts under `source/`. The [Windows build instructions](docs/OrcaPlus-Build.md#windows-development-build) and development links follow the new layout.
 

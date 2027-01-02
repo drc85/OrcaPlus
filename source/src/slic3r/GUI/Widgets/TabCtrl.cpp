@@ -134,12 +134,21 @@ wxBitmap plusModifiedIcon(const wxBitmap& bitmap)
 }
 void applyPlusCategory(Button* button,const wxString& title,bool mark=false)
 {
-    static const char* names[]={"Quality","Strength","Speed","Support","Multimaterial","Others","Frequent","Surface & Toolpath"};
-    static const char* icons[]={"quality","strength","speed","support","multi_material","other","frequent","fuzzy_skin"};
-    for(size_t i=0;i<sizeof(names)/sizeof(names[0]);++i) {
-        if(title!=wxGetTranslation(wxString::FromUTF8(names[i]))) continue;
-        const bool surface=std::string(icons[i])=="fuzzy_skin";
-        auto bitmap=create_scaled_bitmap(surface?std::string("fuzzy_skin"):std::string("custom-gcode_")+icons[i],button,18);
+    static constexpr struct { const char *name; const char *icon; } categories[] = {
+        { "Quality",       "custom-gcode_quality" },
+        { "Strength",      "custom-gcode_strength" },
+        { "Speed",         "custom-gcode_speed" },
+        { "Support",       "custom-gcode_support" },
+        { "Multimaterial", "custom-gcode_multi_material" },
+        { "Surface",       "fuzzy_skin" },
+        { "Toolpath",      "param_spiralinset" },
+        { "Others",        "custom-gcode_other" },
+        { "Frequent",      "custom-gcode_frequent" }
+    };
+    for (const auto& category : categories) {
+        if (title != wxGetTranslation(wxString::FromUTF8(category.name)))
+            continue;
+        auto bitmap = create_scaled_bitmap(category.icon, button, 18);
         if(bitmap.IsOk()){
             if(mark)bitmap=plusModifiedIcon(bitmap);
             button->SetLabel("");

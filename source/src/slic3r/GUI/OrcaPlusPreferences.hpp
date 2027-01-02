@@ -32,7 +32,7 @@ inline Json load(const wxString& path){
 }
 inline wxString text(const std::string& str){return wxString::FromUTF8(str);}
 class ActionButton final : public wxControl {
-    bool hover=false,pressed=false;
+    bool hover=false,pressed=false,vertical=false;
     wxColour fill{"#39393F"},end;
     void activate(){
         wxCommandEvent click(wxEVT_BUTTON,GetId());
@@ -50,11 +50,13 @@ class ActionButton final : public wxControl {
         if(gc){
             gc->SetPen(hover||HasFocus()?wxPen(wxColour("#FF965C"),FromDIP(2)):*wxTRANSPARENT_PEN);
             gc->SetBrush(wxBrush(bg));
-            if(end.IsOk()&&!pressed)gc->SetBrush(gc->CreateLinearGradientBrush(0,0,rect.width,0,bg,end));
+            if(end.IsOk()&&!pressed)
+                gc->SetBrush(gc->CreateLinearGradientBrush(0,0,vertical?0:rect.width,vertical?rect.height:0,bg,end));
             gc->DrawRoundedRectangle(rect.x,rect.y,rect.width,rect.height,FromDIP(6));
             gc.reset();
         }else{
-            dc.SetBrush(wxBrush(bg));dc.SetPen(*wxTRANSPARENT_PEN);dc.DrawRoundedRectangle(rect,FromDIP(6));
+            if(end.IsOk()&&!pressed)dc.GradientFillLinear(rect,bg,end,vertical?wxSOUTH:wxEAST);
+            else{dc.SetBrush(wxBrush(bg));dc.SetPen(*wxTRANSPARENT_PEN);dc.DrawRoundedRectangle(rect,FromDIP(6));}
         }
         auto channel=[](double n){n/=255.;return n<=.04045?n/12.92:std::pow((n+.055)/1.055,2.4);};
         auto mid=[&](int a,int b){return channel(end.IsOk()&&!pressed?(a+b)*.5:a);};
@@ -84,7 +86,9 @@ public:
         Bind(wxEVT_SET_FOCUS,[this](wxFocusEvent& e){Refresh();e.Skip();});
         Bind(wxEVT_KILL_FOCUS,[this](wxFocusEvent& e){Refresh();e.Skip();});
     }
-    void colors(wxColour c,wxColour second=wxNullColour){fill=c;end=second;Refresh();}
+    void colors(wxColour c,wxColour second=wxNullColour,bool topToBottom=false){
+        fill=c;end=second;vertical=topToBottom;Refresh();
+    }
 };
 inline ActionButton* button(wxWindow* p,const wxString& name,int width=72,int height=30){
     return new ActionButton(p,name,width,height);

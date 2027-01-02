@@ -4901,6 +4901,106 @@ void GLGizmoCut3D::PartSelection::turn_over_selection()
         part.selected = !part.selected;
 }
 
+namespace {
+// The core profile has no attribute stack. In particular, glClear respects
+// write masks, so leaving depth writes off preserves old views across frames.
+void restore_cut_capability(GLenum cap, GLboolean enabled)
+{
+    if (enabled) glEnable(cap);
+    else         glDisable(cap);
+}
+
+struct ScopedCutDepth
+{
+    const GLboolean enabled = glIsEnabled(GL_DEPTH_TEST);
+    GLboolean write_mask;
+    GLint func;
+
+    ScopedCutDepth()
+    {
+        glGetBooleanv(GL_DEPTH_WRITEMASK, &write_mask);
+        glGetIntegerv(GL_DEPTH_FUNC, &func);
+    }
+
+    ~ScopedCutDepth()
+    {
+        glDepthMask(write_mask);
+        glDepthFunc(func);
+        restore_cut_capability(GL_DEPTH_TEST, enabled);
+    }
+};
+
+struct ScopedCutTint
+{
+    ScopedCutDepth depth;
+    const GLboolean blend = glIsEnabled(GL_BLEND);
+    const GLboolean stencil = glIsEnabled(GL_STENCIL_TEST);
+    const GLboolean offset = glIsEnabled(GL_POLYGON_OFFSET_FILL);
+    GLfloat factor, units;
+
+    ScopedCutTint()
+    {
+        glGetFloatv(GL_POLYGON_OFFSET_FACTOR, &factor);
+        glGetFloatv(GL_POLYGON_OFFSET_UNITS, &units);
+    }
+
+    ~ScopedCutTint()
+    {
+        glPolygonOffset(factor, units);
+        restore_cut_capability(GL_POLYGON_OFFSET_FILL, offset);
+        restore_cut_capability(GL_STENCIL_TEST, stencil);
+        restore_cut_capability(GL_BLEND, blend);
+    }
+};
+
+// Only the stencil path changes color writes, culling and both stencil faces.
+struct ScopedCutStencil
+{
+    struct Face
+    {
+        GLint func, ref, value_mask, write_mask, fail, depth_fail, pass;
+
+        explicit Face(bool back)
+        {
+            glGetIntegerv(back ? GL_STENCIL_BACK_FUNC : GL_STENCIL_FUNC, &func);
+            glGetIntegerv(back ? GL_STENCIL_BACK_REF : GL_STENCIL_REF, &ref);
+            glGetIntegerv(back ? GL_STENCIL_BACK_VALUE_MASK : GL_STENCIL_VALUE_MASK, &value_mask);
+            glGetIntegerv(back ? GL_STENCIL_BACK_WRITEMASK : GL_STENCIL_WRITEMASK, &write_mask);
+            glGetIntegerv(back ? GL_STENCIL_BACK_FAIL : GL_STENCIL_FAIL, &fail);
+            glGetIntegerv(back ? GL_STENCIL_BACK_PASS_DEPTH_FAIL : GL_STENCIL_PASS_DEPTH_FAIL, &depth_fail);
+            glGetIntegerv(back ? GL_STENCIL_BACK_PASS_DEPTH_PASS : GL_STENCIL_PASS_DEPTH_PASS, &pass);
+        }
+
+        void restore(GLenum face) const
+        {
+            glStencilMaskSeparate(face, write_mask);
+            glStencilFuncSeparate(face, func, ref, value_mask);
+            glStencilOpSeparate(face, fail, depth_fail, pass);
+        }
+    };
+
+    const Face front{false}, back{true};
+    const GLboolean cull = glIsEnabled(GL_CULL_FACE);
+    GLboolean color_mask[4];
+    GLint clear_value;
+
+    ScopedCutStencil()
+    {
+        glGetBooleanv(GL_COLOR_WRITEMASK, color_mask);
+        glGetIntegerv(GL_STENCIL_CLEAR_VALUE, &clear_value);
+    }
+
+    ~ScopedCutStencil()
+    {
+        front.restore(GL_FRONT);
+        back.restore(GL_BACK);
+        glClearStencil(clear_value);
+        glColorMask(color_mask[0], color_mask[1], color_mask[2], color_mask[3]);
+        restore_cut_capability(GL_CULL_FACE, cull);
+    }
+};
+} // namespace
+
 void GLGizmoCut3D::on_render()
 {
     if(plusShape.mode){
@@ -4911,8 +5011,7 @@ void GLGizmoCut3D::on_render()
             static thread_local PlusShapeCut::TintPreview tint;
             if (sh.updateTint(m_parent,tint)) {
                 const auto view = wxGetApp().plater()->get_camera().get_view_matrix();
-                glPushAttrib(GL_ENABLE_BIT | GL_POLYGON_BIT | GL_DEPTH_BUFFER_BIT |
-                             GL_COLOR_BUFFER_BIT | GL_STENCIL_BUFFER_BIT);
+                const ScopedCutTint tint_state;
                 glEnable(GL_DEPTH_TEST);
                 glDepthFunc(GL_LEQUAL);
                 glDepthMask(GL_TRUE);
@@ -4921,6 +5020,7 @@ void GLGizmoCut3D::on_render()
                 glEnable(GL_POLYGON_OFFSET_FILL);
                 glPolygonOffset(tint.stencil ? -.02f : -2.f, tint.stencil ? -8.f : -2.f);
                 if (tint.stencil) {
+                    const ScopedCutStencil stencil_state;
                     const Transform3d pose = view * tint.pose;
                     glDisable(GL_CULL_FACE);
                     render_model(*tint.source,upper_part_color(),pose);
@@ -4949,7 +5049,6 @@ void GLGizmoCut3D::on_render()
                     render_model(*tint.parts[0],upper_part_color(),view);
                     render_model(*tint.parts[1],lower_part_color(),view);
                 }
-                glPopAttrib();
                 sh.tintShown = true;
             }
         }
@@ -5034,11 +5133,10 @@ void GLGizmoCut3D::on_render()
         if (plusShape.accepts_breakaway(object, m_rotation_m) && instance >= 0 && size_t(instance) < object->instances.size()) {
             // The plane runs through the uncut model. Like the contour overlay,
             // draw the contacts through the upper half without touching depth.
-            glPushAttrib(GL_ENABLE_BIT | GL_DEPTH_BUFFER_BIT);
+            const ScopedCutDepth depth_state;
             glDisable(GL_DEPTH_TEST);
             glDepthMask(GL_FALSE);
             plusShape.breakaway_ready = PlusBreakawayUI::preview(*object, instance, m_plane_center.z(), plusShape.breakaway);
-            glPopAttrib();
         }
     }
 

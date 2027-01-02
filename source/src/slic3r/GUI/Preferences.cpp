@@ -128,6 +128,8 @@ namespace ImGui { extern float PlusWheelStep; }
 #include "OrcaPlusPreferences.hpp"
 #include "PlusThemePreview.hpp"
 #include <wx/colordlg.h>
+#include <wx/menu.h>
+#include "SyntheticInput.hpp"
 #include <wx/filedlg.h>
 #endif
 namespace Slic3r { namespace GUI {
@@ -2285,82 +2287,133 @@ void PreferencesDialog::create_items()
             themeTitle+=" - "+wxString::FromUTF8(wxGetApp().preset_bundle->printers.get_selected_preset().name);
         layout->Add(PlusPrefs::label(workspace,themeTitle,true),0,wxEXPAND|wxALL,FromDIP(8));
         wxGridSizer* swatches=nullptr;
-        std::vector<PlusPrefs::ActionButton*> choices;
-        static const char* details[]={
-            "Toolbar background","Inactive buttons","Button under the mouse","Accent gradient start","Accent gradient end","Menu background",
-            "Ready to print","Modified settings","Top tab strip","Selected printer tab","Prepare gradient start","Prepare gradient end",
-            "Preview gradient start","Preview gradient end","Print gradient start","Print gradient end","Active button outline",
-            "Viewport upper background","Viewport lower background","Hovered input field","Tool window title bar","Main color of available toolbar icons","Colored details on hovered and active tools","Glow around hovered and active tools","Start of the assistant reply gradient","End of the assistant reply gradient","Assistant reply text","Your messages and examples","Your message text","Splash logo gradient (all printers, next launch)","Window border and dialog accent","3D toolpath preview background","3D preview extrusion lines","3D preview blob highlights","Outer splash window glow (all printers, next launch)"};
-        static_assert(std::size(details)==PlusTheme::count+1);
+        std::vector<std::function<void()>> refreshFields;
         auto* strip=new PlusPrefs::ThemePreview(workspace);
-        auto style=[](PlusPrefs::ActionButton* b,int i){
-            const auto c=i==PlusSplashGlow::Outer?PlusSplashGlow::outerLeft():PlusTheme::color(i);
-            const auto end=i==PlusSplashGlow::Outer?PlusSplashGlow::outerRight():i==PlusTheme::SplashGlow?PlusSplashGlow::right():wxNullColour;
-            auto tip=wxString::FromUTF8(details[i])+"  "+c.GetAsString(wxC2S_HTML_SYNTAX);
-            if(end.IsOk())tip+=" -> "+end.GetAsString(wxC2S_HTML_SYNTAX);
-            b->SetToolTip(tip);
-            b->colors(c,end);
+        // One write path for OK and single-field Reset. A solid selection on
+        // a gradient field stores the same colour at both stops.
+        auto saveField=[this,strip](int i,const wxColour& first,const wxColour& last,bool reset=false){
+            auto write=[this](const std::string& key,const wxColour& c){
+                app_config->set("toolbar",key,c.GetAsString(wxC2S_HTML_SYNTAX).ToStdString());
+            };
+            if(i==PlusTheme::SplashGlow){
+                // Freeze the old fallback before changing the logo on a legacy theme.
+                write(PlusSplashGlow::outerKey,PlusSplashGlow::outerLeft());
+                write(PlusSplashGlow::outerRightKey,PlusSplashGlow::outerRight());
+                write(PlusSplashGlow::rightKey,last);
+            }else if(i==PlusSplashGlow::Outer){
+                write(PlusSplashGlow::outerRightKey,last);
+            }else if(i==PlusTheme::Toolbar){
+                write(PlusTheme::key(PlusTheme::ActiveTab),first);
+            }else if(const int end=PlusTheme::gradientEnd(i);end>=0){
+                write(PlusTheme::key(end),last);
+            }
+            if(i==PlusTheme::SliderOff && reset)
+                app_config->erase("toolbar",PlusTheme::key(i));
+            else
+                write(i==PlusSplashGlow::Outer?std::string(PlusSplashGlow::outerKey):PlusTheme::key(i),first);
+            app_config->save();
+            ++PlusTheme::generation;
+            strip->flash(i);
         };
-        choices.resize(PlusTheme::count+1);
-        for(int i:{0,1,2,3,4,5,8,9,20,30,10,11,12,13,16,14,15,6,7,19,17,18,21,22,23,29,PlusSplashGlow::Outer,31,32,33,24,25,26,27,28}){
-            if(i==0||i==10||i==17||i==24){
-                auto* heading=PlusPrefs::label(workspace,i==0?"Workspace and windows":i==10?"Button gradients and highlights":i==17?"Viewport, tools, splash and live preview":"AI chat",true);
+        const std::pair<int,wxString> fields[]={
+            {PlusTheme::Toolbar,_L("Toolbar and selected printer tab")},{1,_L("Inactive buttons")},
+            {2,_L("Button under the mouse")},{PlusTheme::Accent,_L("Accent gradient")},{PlusTheme::Menu,_L("Menu background")},
+            {PlusTheme::TabBar,_L("Top tab strip")},{20,_L("Tool window title bar")},{30,_L("Window border and dialog accent")},
+            {PlusTheme::SliderOff,_L("Slider background in every position. Reset to follow the inactive Device button.")},
+            {PlusTheme::Slider,_L("Shared gradient for the active side of Prepare and View")},
+            {PlusTheme::Print,_L("Print gradient")},{PlusStepSlider::glowIndex,_L("Glow for the active Device button and the Prepare / Slice / View slider")},
+            {6,_L("Glow around Print when ready")},
+            {7,_L("Modified settings")},{19,_L("Hovered input field")},
+            {PlusTheme::Canvas,_L("Viewport background from top to bottom")},{21,_L("Main color of available toolbar icons")},
+            {22,_L("Colored details on hovered and active tools")},{23,_L("Glow around hovered and active tools")},
+            {PlusTheme::SplashGlow,_L("Splash logo gradient (all printers, next launch)")},
+            {PlusSplashGlow::Outer,_L("Outer splash window glow (all printers, next launch)")},
+            {31,_L("3D toolpath preview background")},{32,_L("3D preview extrusion lines")},{33,_L("3D preview blob highlights")},
+            {PlusTheme::Assistant,_L("Assistant reply gradient")},{26,_L("Assistant reply text")},
+            {27,_L("Your messages and examples")},{28,_L("Your message text")}
+        };
+        auto refreshOff=std::make_shared<std::function<void()>>();
+        for(const auto& field:fields){
+            const int i=field.first;
+            if(i==0||i==PlusTheme::SliderOff||i==17||i==24){
+                auto* heading=PlusPrefs::label(workspace,i==0?"Workspace and windows":i==PlusTheme::SliderOff?"Button gradients and highlights":i==17?"Viewport, tools, splash and live preview":"AI chat",true);
                 heading->SetForegroundColour(wxColour("#FFA579"));
                 heading->SetMinSize(FromDIP(wxSize(75,19)));
                 layout->Add(heading,0,wxEXPAND|wxLEFT|wxTOP,FromDIP(4));
-                swatches=new wxGridSizer(5,FromDIP(2),FromDIP(3));
+                swatches=new wxGridSizer(i==PlusTheme::Canvas?5:4,FromDIP(2),FromDIP(3));
                 layout->Add(swatches,0,wxEXPAND|wxALL,FromDIP(3));
             }
-            auto* b=PlusPrefs::button(workspace,i==PlusSplashGlow::Outer?"Outer splash glow":PlusTheme::names[i],80,26);
-            style(b,i);swatches->Add(b,1,wxEXPAND);choices[i]=b;
-            b->Bind(wxEVT_BUTTON,[this,b,i,style,strip](wxCommandEvent&){
-                const bool outer=i==PlusSplashGlow::Outer;
-                const bool splash=i==PlusTheme::SplashGlow || outer;
+            auto* b=PlusPrefs::button(workspace,PlusPrefs::themeLabel(i),80,26);
+            auto refreshSwatch=[b,i,description=field.second]{
+                const auto [c,end]=PlusPrefs::themeColors(i);
+                auto tip=description+"  "+c.GetAsString(wxC2S_HTML_SYNTAX);
+                if(end.IsOk())tip+=" -> "+end.GetAsString(wxC2S_HTML_SYNTAX);
+                b->SetToolTip(tip+"\n"+_L("Right-click to reset this field."));
+                b->colors(c,end,i==PlusTheme::Canvas);
+            };
+            if(i==PlusTheme::SliderOff)*refreshOff=refreshSwatch;
+            auto refresh=[refreshSwatch,refreshOff,i]{
+                refreshSwatch();
+                if(i==PlusTheme::InactiveButton && *refreshOff)(*refreshOff)();
+            };
+            refresh();
+            swatches->Add(b,1,wxEXPAND);
+            refreshFields.push_back(refresh);
+            b->Bind(wxEVT_CONTEXT_MENU,[b,i,saveField,refresh](wxContextMenuEvent& e){
+                wxMenu menu;
+                const int reset=menu.Append(wxID_ANY,_L("Reset"))->GetId();
+                menu.Bind(wxEVT_MENU,[i,saveField,refresh](wxCommandEvent&){
+                    const auto [first,last]=PlusPrefs::themeColors(i,true);
+                    saveField(i,first,last,true);
+                    refresh();
+                },reset);
+                const auto pos=e.GetPosition()==wxDefaultPosition?wxPoint(0,b->GetSize().y):b->ScreenToClient(e.GetPosition());
+                popup_menu(*b,menu,pos);
+            });
+            b->Bind(wxEVT_BUTTON,[this,b,i,refresh,strip,saveField](wxCommandEvent&){
                 auto rgba=[](wxColour c){return ColorRGBA(c.Red()/255.f,c.Green()/255.f,c.Blue()/255.f,1.f);};
-                const auto left=outer?PlusSplashGlow::outerLeft():PlusTheme::color(i);
-                const auto right=outer?PlusSplashGlow::outerRight():PlusSplashGlow::right();
-                ColorSelection initial=rgba(left);
-                if(splash && left!=right)initial=ColorMulti{{rgba(left),rgba(right)},true};
-                ColorPickerDialog pick(this,initial,{splash,false,2},false,b);
+                const auto [first,last]=PlusPrefs::themeColors(i);
+                const bool gradient=last.IsOk();
+                ColorSelection initial=rgba(first);
+                if(gradient && first!=last)initial=ColorMulti{{rgba(first),rgba(last)},true};
+                ColorPickerDialog pick(this,initial,{gradient,false,2},false,b);
                 pick.SetName(plusThemePickerName);
-                pick.Bind(EVT_PLUS_THEME_PREVIEW,[b,i,strip](wxCommandEvent& e){
+                pick.Bind(EVT_PLUS_THEME_PREVIEW,[b,i,strip,gradient](wxCommandEvent& e){
                     const auto hex=e.GetString();
                     if(hex.size()!=14)return;
-                    const wxColour first(hex.Left(7)),last(hex.Mid(7));
-                    if(!first.IsOk() || !last.IsOk())return;
-                    PlusTheme::preview={i,first,last};
-                    b->colors(first,i==PlusTheme::SplashGlow || i==PlusSplashGlow::Outer?last:wxNullColour);
+                    const wxColour start(hex.Left(7)),end(hex.Mid(7));
+                    if(!start.IsOk() || !end.IsOk())return;
+                    PlusTheme::preview={i,start,end};
+                    b->colors(start,gradient?end:wxNullColour,i==PlusTheme::Canvas);
                     strip->flash(i);
                 });
                 strip->flash(i);
                 const bool commit=pick.ShowModal()==wxID_OK && pick.selection();
                 PlusTheme::preview={};
-                if(!commit){style(b,i);strip->stop();return;}
-                const auto result=filament_color_picker_result(*pick.selection());
-                if(result.colors.empty()){style(b,i);strip->stop();return;}
-                if(i==PlusTheme::SplashGlow){
-                    // Preserve the old halo on the first independent edit of a legacy theme.
-                    app_config->set("toolbar",PlusSplashGlow::outerKey,PlusSplashGlow::outerLeft().GetAsString(wxC2S_HTML_SYNTAX).ToStdString());
-                    app_config->set("toolbar",PlusSplashGlow::outerRightKey,PlusSplashGlow::outerRight().GetAsString(wxC2S_HTML_SYNTAX).ToStdString());
+                if(commit){
+                    const auto result=filament_color_picker_result(*pick.selection());
+                    if(!result.colors.empty()){
+                        saveField(i,wxColour(wxString::FromUTF8(result.colors.front().substr(0,7))),
+                                    wxColour(wxString::FromUTF8(result.colors.back().substr(0,7))));
+                        refresh();
+                        return;
+                    }
                 }
-                if(splash)app_config->set("toolbar",outer?PlusSplashGlow::outerRightKey:PlusSplashGlow::rightKey,result.colors.back().substr(0,7));
-                app_config->set("toolbar",outer?std::string(PlusSplashGlow::outerKey):PlusTheme::key(i),result.colors.front().substr(0,7));
-                app_config->save();
-                ++PlusTheme::generation;
-                style(b,i);
-                strip->flash(i);
+                refresh();
+                strip->stop();
             });
         }
-        auto applyColors=[this,style,choices,strip](std::vector<wxString> palette){
+        auto applyColors=[this,refreshFields,strip](std::vector<wxString> palette){
+            const bool inheritTrack=palette.size()<PlusTheme::count;
             if(palette.size()==6)palette.push_back(PlusTheme::defaults[6]);
             if(palette.size()==7){
                 palette.insert(palette.end(),PlusTheme::defaults+7,PlusTheme::defaults+PlusTheme::count);
-                palette[9]=palette[0];palette[10]=palette[12]=palette[3];palette[11]=palette[13]=palette[4];
+                palette[10]=palette[12]=palette[3];palette[11]=palette[13]=palette[4];
                 if(palette[4]!="#FF788C" || palette[6]!="#39E2BF"){palette[14]=palette[4];palette[15]=palette[6];}
                 palette[19]=palette[2];
             }
             if(palette.size()==21||palette.size()==24||palette.size()==29)palette.insert(palette.end(),PlusTheme::defaults+palette.size(),PlusTheme::defaults+PlusTheme::count);
-            // The first 34 channels plus the logo's right stop keep their file positions.
+            // Legacy themes and built-in presets inherit the inactive button background.
             if(palette.size()==PlusTheme::count)palette.emplace_back(PlusSplashGlow::defaultRight);
             if(palette.size()==PlusTheme::count+1){
                 const wxString left=palette[PlusTheme::SplashGlow],right=palette.back();
@@ -2369,12 +2422,19 @@ void PreferencesDialog::create_items()
             }
             if(palette.size()!=PlusTheme::count+3)return;
             for(const auto& hex:palette)if(hex.size()!=7||hex[0]!='#'||hex.find_first_not_of("0123456789ABCDEFabcdef",1)!=wxString::npos)return;
+            // Older exports have separate entries. Toolbar is the shared colour on import.
+            palette[PlusTheme::ActiveTab]=palette[PlusTheme::Toolbar];
             app_config->set("toolbar",PlusSplashGlow::rightKey,palette[PlusTheme::count].ToStdString());
             app_config->set("toolbar",PlusSplashGlow::outerKey,palette[PlusTheme::count+1].ToStdString());
             app_config->set("toolbar",PlusSplashGlow::outerRightKey,palette[PlusTheme::count+2].ToStdString());
-            for(int i=0;i<PlusTheme::count;++i)app_config->set("toolbar",PlusTheme::key(i),palette[i].ToStdString());
+            for(int i=0;i<PlusTheme::count;++i){
+                if(i==PlusTheme::SliderOff && (inheritTrack || palette[i]==palette[PlusTheme::InactiveButton]))
+                    app_config->erase("toolbar",PlusTheme::key(i));
+                else
+                    app_config->set("toolbar",PlusTheme::key(i),palette[i].ToStdString());
+            }
             app_config->save();++PlusTheme::generation;
-            for(int i=0;i<=PlusTheme::count;++i)style(choices[i],i);
+            for(const auto& refresh:refreshFields)refresh();
             strip->stop();
             strip->flash(3);
         };
@@ -2417,7 +2477,16 @@ void PreferencesDialog::create_items()
                         colors.push_back(line);
                     }
                 }
-                if(colors.size()==6||colors.size()==7||colors.size()==21||colors.size()==24||colors.size()==29||colors.size()==PlusTheme::count||colors.size()==PlusTheme::count+1||colors.size()==PlusTheme::count+3)applyColors(colors);else Slic3r::GUI::plusNotice("Expected an Orca PLUS theme with one #RRGGBB color per line.");
+                // Older files end with 34 printer colours and 0, 1 or 3 global splash stops.
+                // Insert the inherited slider track before any splash colors.
+                constexpr size_t legacy=PlusTheme::LiveBlobs+1;
+                if(colors.size()==legacy || colors.size()==legacy+1 || colors.size()==legacy+3)
+                    colors.insert(colors.begin()+legacy,wxString(colors[PlusTheme::InactiveButton]));
+                if(colors.size()==6 || colors.size()==7 || colors.size()==21 || colors.size()==24 ||
+                   colors.size()==29 || colors.size()==PlusTheme::count || colors.size()==PlusTheme::count+1 ||
+                   colors.size()==PlusTheme::count+3)
+                    applyColors(colors);
+                else Slic3r::GUI::plusNotice("Expected an Orca PLUS theme with one #RRGGBB color per line.");
             });
         }
         auto* resetTheme=PlusPrefs::button(workspace,"Restore default theme",144,26);

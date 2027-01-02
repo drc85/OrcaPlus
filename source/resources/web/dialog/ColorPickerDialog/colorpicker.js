@@ -128,7 +128,7 @@
     const selection = model.exportSelection(state);
     // Kept in the layout (visibility only) so the grid doesn't shift between Solid and Gradient. Solid
     // shows its color blocks only where multi-color selections are allowed.
-    const showBar = state.options.allow_gradient;
+    const showBar = state.options.allow_gradient && (!themePreview || state.mode === "gradient");
     gradientBar.classList.toggle("invisible", !showBar);
     if (showBar) renderGradient(selection);
     setSwatch(preview, selection);
@@ -236,7 +236,8 @@
   function drawFavorites() {
     const grid = byId("userColors"); grid.replaceChildren();
     // Favorites keep every color, but only those this page can select are shown.
-    const visible = favorites.filter((favorite) => model.normalizeSelection(favorite, {...state.options, allow_alpha: true}, maxGradientColors));
+    const visible = favorites.filter((favorite) => (!themePreview || favorite.type !== "coextruded") &&
+      model.normalizeSelection(favorite, {...state.options, allow_alpha: true}, maxGradientColors));
     for (let index = 0; index < FAVORITE_SLOTS; ++index) {
       const swatch = document.createElement("button"); swatch.type = "button"; swatch.className = "saved-swatch";
       const favorite = visible[index];
@@ -254,7 +255,8 @@
     // A gradient the host allows but this page does not (switch off) opens as its first color, like
     // other multi-color selections the picker cannot edit; OK then replaces it, Cancel keeps it.
     let selection = payload.selection, preserve = payload.preserve_multi_color === true;
-    if (model.MULTI_COLOR_MODES.includes(selection?.type) && selection.colors?.length > maxGradientColors) {
+    if ((payload.theme_preview === true && selection?.type === "coextruded") ||
+        (model.MULTI_COLOR_MODES.includes(selection?.type) && selection.colors?.length > maxGradientColors)) {
       selection = {type: "solid", colors: [selection.colors[0]]};
       preserve = true;
     }
@@ -440,6 +442,8 @@
   hexInput.addEventListener("blur", () => { if (hexInput.checkValidity()) render(); });
   modeSwitch.addEventListener("change", () => {
     setOpacitySliderOpen(false); // Close the opacity slider before the row changes, so it doesn't linger over the gradient bar.
+    // A solid theme color starts with the selected stop. Keep the two gradient stops for switching back.
+    if (themePreview && !modeSwitch.checked && !state.solid) state.solid = [[...model.activeColor(state)]];
     model.setMode(state, modeSwitch.checked ? "gradient" : "solid");
     render(true);
   });
@@ -454,7 +458,7 @@
     const index = thumb ? Number(thumb.dataset.index) : state.mode === "solid" ? segment : Math.round(fraction * last);
     if (index !== state.active) { state.active = index; render(true); }
   });
-  gradientAdd.addEventListener("click", () => { if (gradientAdd.getAttribute("aria-disabled") !== "true" && model.addGradientColor(state)) render(true); });
+  gradientAdd.addEventListener("click", () => { if (!themePreview && gradientAdd.getAttribute("aria-disabled") !== "true" && model.addGradientColor(state)) render(true); });
   gradientRemove.addEventListener("click", () => { if (model.removeGradientColor(state)) render(true); });
   originalPreview.addEventListener("click", () => { if (model.applySelection(state, originalSelection)) render(true); });
   paletteToggle.addEventListener("click", () => {

@@ -129,13 +129,8 @@ bool showPlusObjectMenu(wxWindow& host,wxMenu& menu,const wxPoint& pos)
 class BBLTopbarArt : public wxAuiDefaultToolBarArt
 {
 public:
-    wxSize GetToolSize(wxReadOnlyDC& dc, wxWindow* wnd, const wxAuiToolBarItem& item) override {
-        wxSize size = wnd->FromDIP(wxSize(40, 40));
-        if (item.GetId() == ID_REPORT_BUG) {
-            dc.SetFont(m_font.Bold());
-            size.x = dc.GetTextExtent(item.GetLabel()).x + wnd->FromDIP(24);
-        }
-        return size;
+    wxSize GetToolSize(wxReadOnlyDC&, wxWindow* wnd, const wxAuiToolBarItem&) override {
+        return wnd->FromDIP(wxSize(40, 40));
     }
     virtual void DrawBackground(wxDC& dc, wxWindow* wnd, const wxRect& rect) wxOVERRIDE;
     virtual void DrawButton(wxDC& dc, wxWindow* wnd, const wxAuiToolBarItem& item, const wxRect& rect) wxOVERRIDE;
@@ -207,6 +202,7 @@ void BBLTopbarArt::DrawButton(wxDC& dc, wxWindow* wnd, const wxAuiToolBarItem& i
         ((state & (wxAUI_BUTTON_STATE_HOVER | wxAUI_BUTTON_STATE_PRESSED | wxAUI_BUTTON_STATE_CHECKED)) || item.IsSticky());
     wxColour bg(hot?"#50505A":"#38383D");
     if (hot && id==wxID_CLOSE_FRAME) bg=wxColour(state & wxAUI_BUTTON_STATE_PRESSED?"#BB2434":"#E63B49");
+    if (hot && id==ID_REPORT_BUG) bg=wxColour(state & wxAUI_BUTTON_STATE_PRESSED?"#1555A8":"#1972CF");
 #ifdef __WXMSW__
     if (id==ID_TOP_FILE_MENU && PlusAssistant::opened(wnd->GetParent())) bg=wxColour("#FF9B42");
 #endif
@@ -223,9 +219,23 @@ void BBLTopbarArt::DrawButton(wxDC& dc, wxWindow* wnd, const wxAuiToolBarItem& i
     }else dc.DrawRoundedRectangle(rect,wnd->FromDIP(5));
 #ifdef __WXMSW__
     if (id == ID_REPORT_BUG) {
-        dc.SetFont(m_font.Bold());
-        dc.SetTextForeground(hot ? PlusTheme::color(22) : *wxWHITE);
-        dc.DrawLabel(item.GetLabel(), rect, wxALIGN_CENTER);
+        const wxColour ink = hot ? *wxWHITE : wxColour("#76C6FF");
+        if (auto gc = std::unique_ptr<wxGraphicsContext>(wxGraphicsContext::CreateFromUnknownDC(dc))) {
+            gc->Translate(rect.x + rect.width * 0.5, rect.y + rect.height * 0.5);
+            const double scale = wnd->FromDIP(20) / 20.0;
+            gc->Scale(scale, scale);
+            gc->SetPen(wxPen(ink, 2));
+            gc->SetBrush(wxBrush(bg));
+            for (int side : {-1, 1}) {
+                gc->StrokeLine(2 * side, -5, 4 * side, -8);
+                gc->StrokeLine(4 * side, -1, 7 * side, -4);
+                gc->StrokeLine(5 * side,  2, 8 * side,  2);
+                gc->StrokeLine(4 * side,  5, 7 * side,  8);
+            }
+            gc->DrawEllipse(-3, -6, 6, 6);
+            gc->DrawRoundedRectangle(-5, -2, 10, 10, 4);
+            gc->StrokeLine(0, 3, 0, 7);
+        }
         return;
     }
 #endif
@@ -386,7 +396,7 @@ void BBLTopbar::Init(wxFrame* parent)
 #ifdef __WXMSW__
     // Keep this outside the flexible tab strip, alongside the window buttons.
     if (wxGetApp().is_editor()) {
-        AddTool(ID_REPORT_BUG, _L("Report Bug"), wxBitmapBundle(), _L("Troubleshoot Center"));
+        AddTool(ID_REPORT_BUG, _L("Report Bug"), wxBitmapBundle(), _L("Report Bug"));
         AddSpacer(FromDIP(5));
         Bind(wxEVT_AUITOOLBAR_TOOL_DROPDOWN, [this](wxAuiToolBarEvent&) {
             CallAfter([] { wxGetApp().troubleshoot(); });

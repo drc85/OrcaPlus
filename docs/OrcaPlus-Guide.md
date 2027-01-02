@@ -1,6 +1,6 @@
 # Orca+ user guide
 
-[Feature table](../README.md#feature-overview) · [Download 1.0.4](https://github.com/drc85/OrcaPlus/releases/tag/v1.0.4) · [Changelog](../CHANGELOG.md)
+[Feature table](../README.md#feature-overview) · [Download for Windows](https://github.com/drc85/OrcaPlus/releases/latest) · [Changelog](../CHANGELOG.md)
 
 | Guide | What you can do |
 | --- | --- |
@@ -47,7 +47,7 @@ Select any screenshot to open it at full size.
 
 ### Home and themes
 
-- **Live colors** — Open **Theme Editor** and adjust a swatch. Inactive states appear briefly so you can check the new color. Set **Outer splash glow** independently of **Splash glow**. Both use the same pulse.
+- **Live colors** — Open **Theme Editor** and adjust a swatch. The toolbar and active tab share a color. Preview solid colors or gradients for Accent, Print, Canvas and AI. Right-click a swatch and choose **Reset** to restore that field. Inactive states appear briefly so you can check the new color. Set **Outer splash glow** independently of **Splash glow**. Both use the same pulse.
 - **New workspace** — Switch between Prepare, View and Device from the top bar. Printer, nozzle, plate and filament controls stay together. The main action changes from Slice to Reslice as the plate changes.
 - **Home** — Open a recent project, customize the toolbar or go straight to Plugins, Preferences and the Theme Editor.
 - **Per-printer themes** — Start with Sunset, Glacier or Violet. Edit gradients, menus, tool icons, viewport and toolpath colors. Share palettes as `.orcatheme` files and customize the splash glow.
@@ -240,7 +240,7 @@ These controls work with Color Painting, Supports, Seam, Fuzzy Skin, Painted Mod
 
 ## Surface
 
-In **1.0.4**, open **Process → Global → Surface & Toolpath**. The three mask slots and **Fuzzy Skin** appear above **Vase** and **Extras**. The 1.0.5 development build separates these controls into **Surface** and **Toolpath** tabs.
+Open **Process → Global → Surface** for the three mask slots, **Fuzzy Skin** and **Live Slice 3D**. A green dot marks a tab with changes. Use the reset control next to a setting to restore its value. Resetting a mask selection keeps your saved masks.
 
 ### Toolpath Generator
 
@@ -267,7 +267,7 @@ In **Fuzzy Skin**, choose **Contour** to change the whole perimeter or **Painted
 
 ### Vase and Extras
 
-In **1.0.4**, find both groups under **Process → Global → Surface & Toolpath**. In the 1.0.5 development build, open **Process → Toolpath**.
+Open **Process → Global → Toolpath** to find **Vase** and **Extras**.
 
 - **Spiral Vase** — For Z modulation, use relative extrusion with one object and one print region. Painting or loading a surface mask switches off the spiral Z effect. XY patterns can still follow the selected area.
 - **Columns, Mesh and Lace** — Explore the shape on a selected object. These three studies are preview-only and currently produce no printable lattice paths.
@@ -346,6 +346,7 @@ Enable **SVG Infill** and choose a drawing with line paths inside the SVG page. 
 - **Sync** — Open **Filament → Sync** to read the spools from the U1 in the active tab. If T2 is empty, you still see four toolheads, but the filament list contains only T1, T3 and T4. A yellow check in the upper corner marks a synced filament. You can still change individual colors directly.
 - **Mapping** — Choose a loaded toolhead for each project color and compare the original model with the preview. Colors assigned to the same head merge. Leave **Add unused loaded toolheads** checked to include every loaded spool.
 - **Overwriting** — Replace the palette in toolhead order, skipping empty heads. Extra project colors use the first loaded head. Check the preview and click **Synchronize now**, then slice the plate again. **Cancel** leaves the palette and paint unchanged.
+- **Review a slice** — After **Slice** or **Reslice**, click the green **Print** button to open **Print Preprocessing** for the current plate. If the selected preset has no connection, close the dialog and open **Device → IP settings**. You can reopen **Print** without restarting Orca+.
 - **Send** — Choose a color above the four toolheads, then select the head that should print it, even for a single-color job. Check the duration and filament weight. Selecting an occupied head swaps the assignments. Set flow calibration, time-lapse or auto leveling as needed. Only **Start Print** sends the job to a connected, ready printer.
 - **After sending** — **Switch to Device after sending** is on by default. The dashboard opens after a successful transfer if the same printer is still selected.
 
@@ -393,7 +394,7 @@ The [illustrated Gridfinity panel](../source/src/slic3r/GUI/PlusGridfinityPage.i
 - **Plugin manager** — Choose **Install plugin** to browse OrcaCloud or **Install local plugin** to select a Python file or wheel.
 - **Plugin extensions** — Add toolbar tools, settings pages for printers, filaments and processes, and custom theme colors through the existing OrcaSlicer plugin system.
 - **Assistant sidebar** — Connect configured Codex, Claude Code or OpenCode clients. MCP can open supported tools and adjust Creator dimensions, wall thickness and twist. Chat mode supports Gemini or a local Ollama model.
-- **Report Bug** — Prepare a report, search for duplicates, export Markdown or draft a GitHub issue. Review screenshots and logs before sharing. The composer needs Python 3.11+ with Tcl/Tk.
+- **Report Bug** — Click the blue bug icon next to Minimize to prepare a report, search for duplicates, export Markdown or draft a GitHub issue. Review screenshots and logs before sharing. The composer needs Python 3.11+ with Tcl/Tk.
 
 <p align="center">
   <a href="images/orca-plus/assistant-sidebar.png"><img src="images/orca-plus/assistant-sidebar.png" width="640" alt="Orca+ assistant sidebar with Gemini Login, Open MCP Settings and example prompts beside a Snapmaker U1 plate"></a><br>

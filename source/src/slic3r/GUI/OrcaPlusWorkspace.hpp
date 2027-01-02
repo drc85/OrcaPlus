@@ -28,6 +28,7 @@
 #include "BitmapCache.hpp"
 #include "OrcaPlusProcessPanel.hpp"
 #include "OrcaPlusToolbox.hpp"
+#include "PlusStepSlider.hpp"
 
 
 namespace Slic3r::GUI {
@@ -139,6 +140,7 @@ class PlusWorkspace final : public wxPanel {
     }
     bool assemblyShown=false;
     bool sliced=false;
+    PlusStepSlider::Motion slider;
     bool assembly() const {
         auto* p=frame->plater();
         return p && p->get_assmeble_canvas3D() && p->get_current_canvas3D()==p->get_assmeble_canvas3D();
@@ -542,8 +544,9 @@ class PlusWorkspace final : public wxPanel {
     void printU1(){
         auto* pl=frame->plater();
         if (!pl || !localU1() || pl->model().objects.empty() || !pl->get_partplate_list().get_curr_plate())return;
-        pl->apply_background_progress();
-        if (!frame->print_action_enabled(MainFrame::ePrintPlate))return;
+        // send_gcode_legacy switches to the current plate before applying and validating
+        // its slice. A second, unsynchronised apply here can invalidate a fresh reslice.
+        if (!pl->get_preview_canvas3D() || !frame->print_action_enabled(MainFrame::ePrintPlate))return;
         // Never reinterpret Print as the last remembered Export action.
         pl->send_gcode_legacy(PLATE_CURRENT_IDX,nullptr);
     }
@@ -755,17 +758,29 @@ class PlusWorkspace final : public wxPanel {
                 }
                 dc.DrawText(name,r.x+(r.width-dc.GetTextExtent(name).x)/2,r.y+dip(30));
     }
+    wxRect pulseArea() const {
+        wxRect strip;
+        for(const auto& cell:cells){
+            if(cell.action==Print){
+                auto area=cell.rect;
+                area.width+=dip(18);
+                area.Inflate(dip(10));
+                strip.Union(area);
+            }else if(cell.action==Prepare){
+                auto track=cell.rect;
+                track.width*=2;
+                track.Inflate(dip(6));
+                strip.Union(track);
+            }
+        }
+        return strip;
+    }
     void draw(wxPaintEvent&) {
         wxAutoBufferedPaintDC dc(this);
         dc.SetBackground(wxBrush(PlusTheme::color(0)));dc.Clear();
-        // The print pulse invalidates only its own strip. Reuse the last
-        // layout until a full refresh or any wider paint request.
+        // Keep the slider and print animations in the same narrow repaint region.
         const auto dirty=GetUpdateRegion().GetBox();
-        bool pulseOnly=false;
-        if(!dirty.IsEmpty())for(const auto& cell:cells)if(cell.action==Print){
-            auto strip=cell.rect;strip.width+=dip(18);strip.Inflate(dip(10));
-            pulseOnly=strip.Contains(dirty);break;
-        }
+        const bool pulseOnly=!dirty.IsEmpty() && pulseArea().Contains(dirty);
         if(!pulseOnly)layoutCells();
         dc.SetPen(*wxTRANSPARENT_PEN);
         auto font=[&](int size,bool bold=false){wxFont f=GetFont();f.SetFaceName("Arial");f.SetPixelSize(wxSize(0,dip(size)));f.SetWeight(bold?wxFONTWEIGHT_BOLD:wxFONTWEIGHT_NORMAL);dc.SetFont(f);};
@@ -777,34 +792,71 @@ class PlusWorkspace final : public wxPanel {
             auto glyph=dc.GetFont();glyph.SetFaceName("Segoe UI Symbol");dc.SetFont(glyph);
             dc.DrawLabel(wxString(L"\u25BE"),wxRect(cx-dip(7),cy-dip(11),dip(14),dip(22)),wxALIGN_CENTER);
         };
-        int gradient=3;
-        auto box=[&](wxRect r,int radius,const char* color,bool accent=false){
-            dc.SetPen(*wxTRANSPARENT_PEN);dc.SetBrush(wxBrush(std::strcmp(color,"#303034")==0?PlusTheme::color(1):std::strcmp(color,"#46464B")==0?PlusTheme::color(2):wxColour(color)));
+        auto box=[&](wxRect r,int radius,const wxColour& color,bool accent=false){
+            dc.SetPen(*wxTRANSPARENT_PEN);dc.SetBrush(wxBrush(color));
             if(auto gc=std::unique_ptr<wxGraphicsContext>(wxGraphicsContext::CreateFromUnknownDC(dc))){
                 gc->SetAntialiasMode(wxANTIALIAS_DEFAULT);
                 gc->SetPen(*wxTRANSPARENT_PEN);
-                if(accent)gc->SetBrush(gc->CreateLinearGradientBrush(r.x,r.y,r.GetRight(),r.y,PlusTheme::color(gradient),PlusTheme::color(gradient+1)));
+                if(accent)gc->SetBrush(gc->CreateLinearGradientBrush(r.x,r.y,r.GetRight(),r.y,PlusTheme::color(PlusTheme::Accent),PlusTheme::color(PlusTheme::Accent+1)));
                 else gc->SetBrush(dc.GetBrush());
                 gc->DrawRoundedRectangle(r.x,r.y,r.width,r.height,std::min(dip(radius),r.height/2));
             }else dc.DrawRoundedRectangle(r,dip(radius));
         };
-        // An unsliced plate must not select Prepare on behalf of another page.
-        const bool activePrepare=page==TAB_ID_PREPARE && !assemblyShown;
-        const bool activePreview=sliced && page==TAB_ID_PREVIEW;
-        // The editor can briefly paint an inactive control in its active style.
-        // Leave selection, enablement and mouse hit testing untouched.
+        // A single thumb spans the active half, including the dropdown on the right.
+        // Editor previews only affect the paint state, never the active page or hit targets.
         const int flash=PlusTheme::highlight;
         const bool previewPrint=flash==6 || flash==14 || flash==15;
+        const bool previewSlider=flash==PlusTheme::Slider || flash==PlusTheme::SliderOff || flash==PlusStepSlider::glowIndex;
+        const bool showView=sliced;
+        const bool activePreview=sliced && page==TAB_ID_PREVIEW;
+        const bool activePrepare=!activePreview && ((page==TAB_ID_PREPARE && !assemblyShown) || previewSlider);
+        const wxColour sliceBg=PlusTheme::color(PlusTheme::SliderOff);
+        const wxColour buttonHover=PlusTheme::color(2);
+        const bool hotRight=hover==Slice || hover==SliceMore;
+        bool hoverPrepare=false, hoverSlice=false;
+        const wxColour activeInk=PlusTheme::color(PlusTheme::Slider).GetLuminance()>.5 ? wxColour("#151515") : *wxWHITE;
+        const auto now=GetTickCount64();
+        const double phase=(now%2400)*6.283185307/2400.;
+        const double pulse=.5-.5*std::cos(phase);
+        wxRect thumb;
+        wxRegion movingFill;
         for(const auto& cell:cells) if(cell.action==Prepare){
             auto track=cell.rect;track.width*=2;
-            auto shadow=track;shadow.Offset(0,dip(2));box(shadow,20,"#151515");
-            box(track,20,!sliced?"#000000":(activePrepare||activePreview)?"#19191D":"#303034");
+            auto shadow=track;shadow.Offset(0,dip(2));box(shadow,20,wxColour("#151515"));
+            box(track,20,sliceBg);
+            const double position=slider.update(activePrepare?0:activePreview?1:-1,now);
+            if(position>=0){
+                thumb=cell.rect;
+                thumb.Offset(int(position*thumb.width+.5),0);
+            }
+            if(slider.moving){
+                if(motion.GetInterval()!=16)motion.Start(16);
+                // During the slide an icon can straddle the dark track and the gradient.
+                // Match the rounded thumb so each part keeps its own contrasting ink.
+                const double radius=thumb.height*.5;
+                for(int row=0;row<thumb.height;++row){
+                    const double dy=row+.5-radius;
+                    const int inset=int(radius-std::sqrt(radius*radius-dy*dy)+.5);
+                    movingFill.Union(thumb.x+inset,thumb.y+row,thumb.width-2*inset,1);
+                }
+            }
+            hoverPrepare=!slider.moving && hover==Prepare && !activePrepare;
+            hoverSlice=!slider.moving && hotRight && !activePreview;
+            if(hoverPrepare || hoverSlice){
+                auto half=cell.rect;
+                if(hoverSlice)half.Offset(half.width,0);
+                box(half,20,buttonHover);
+            }
+            if(position>=0){
+                if(auto gc=std::unique_ptr<wxGraphicsContext>(wxGraphicsContext::CreateFromUnknownDC(dc)))
+                    PlusStepSlider::drawThumb(*gc,track,position,!slider.moving && activePreview && hotRight);
+            }
+            break;
         }
         for(const auto& cell:cells){
             auto r=cell.rect;auto a=cell.action;
-            if(pulseOnly && a!=Print && a!=PrintMore && a!=Slice && a!=SliceMore &&
+            if(pulseOnly && a!=Device && a!=Print && a!=PrintMore && a!=Prepare && a!=Slice && a!=SliceMore &&
                a!=BackToPrepare && a!=MoreViews)continue;
-            gradient=a==Prepare?10:a==Slice?12:3;
             if(a>=Extension){
                 if(size_t(a-Extension)<PlusExtensions::tools.size())drawExtension(dc,r,PlusExtensions::tools[a-Extension],hover==a);
                 continue;
@@ -820,19 +872,18 @@ class PlusWorkspace final : public wxPanel {
             }
             int group=a==Printer?0:a==Filaments?1:a==Process?2:-1;
             bool open=(a==Overflow&&toolDock&&toolDock->IsShown()) || ((a==MoreViews||a==BackToPrepare) && views && views->IsShown()) || (group>=0 && groups[group] && groups[group]->IsShown()) || (a==Home && home && home->IsShown());
-            bool current=(a==Prepare&&activePrepare)||(a==Slice&&activePreview)||(a==Project&&page==TAB_ID_PROJECT)||
+            // The ink follows the thumb as it passes each glyph, including the arrow.
+            bool current=(((a==Prepare || a==Slice) && !slider.moving) || a==SliceMore) &&
+                thumb.Contains(r.x+r.width/2,r.y+r.height/2);
+            current=current ||
+                (a==Project&&page==TAB_ID_PROJECT)||
                 (a==Device&&(page==TAB_ID_MONITOR||page==TAB_ID_MONITOR_WEB))||(a==MultiDevice&&page==TAB_ID_MULTI_DEVICE)||(a==Calibration&&page==TAB_ID_CALIBRATION);
             bool more=a==SliceMore||a==PrintMore,step=a==Prepare||a==Slice||a==Print||more;
             bool hot=hover==a || (a==Print&&hover==PrintMore) || (a==Home && flash==2);
-            if(more)current=a==SliceMore && activePreview;
-            if ((a==Prepare && (flash==10 || flash==11 || flash==16)) ||
-                ((a==Slice || a==SliceMore) && (flash==12 || flash==13)) ||
-                (a==Device && (flash==3 || flash==4)))current=true;
+            if(a==Device && (flash==3 || flash==4))current=true;
             const bool enabled=cell.enabled || previewPrint;
             if(a==Print){
                 auto bg=r;bg.width+=dip(18);
-                const double phase=(GetTickCount64()%2400)*6.283185307/2400.;
-                const double pulse=.5-.5*std::cos(phase);
                 if(!enabled){
                     font(9,true);
                     if(auto glow=std::unique_ptr<wxGraphicsContext>(wxGraphicsContext::CreateFromUnknownDC(dc))){
@@ -847,8 +898,8 @@ class PlusWorkspace final : public wxPanel {
                     dc.DrawLabel("Waiting\nfor slice",bg,wxALIGN_CENTER);
                     continue;
                 }
-                auto shadow=bg;shadow.Offset(0,dip(2));box(shadow,20,"#151515");
-                box(bg,20,"#303034");
+                auto shadow=bg;shadow.Offset(0,dip(2));box(shadow,20,wxColour("#151515"));
+                box(bg,20,PlusTheme::color(1));
                 if(auto gc=std::unique_ptr<wxGraphicsContext>(wxGraphicsContext::CreateFromUnknownDC(dc))){
                     const double rad=bg.height*.5;
                     if(enabled){
@@ -856,14 +907,15 @@ class PlusWorkspace final : public wxPanel {
                         const auto left = PlusTheme::color(14);
                         const auto right = PlusTheme::color(15);
                         const auto ink = PlusTheme::color(6);
-                        const int spread = dip(hot ? 10 : 3 + int(2 * pulse));
+                        const int spread = dip(hot ? 9 : 5 + int(2 * pulse));
                         for(int i=spread;i>0;--i){
-                            const int alpha = (hot ? 48 : 22 + int(20 * pulse)) * (spread-i+1) / spread;
-                            gc->SetPen(wxPen(wxColour(ink.Red(),ink.Green(),ink.Blue(),alpha),dip(1)));
+                            const double falloff=double(spread-i+1)/spread;
+                            const int alpha=int((hot?170.:72.+36.*pulse)*falloff*falloff);
+                            gc->SetPen(wxPen(wxColour(ink.Red(),ink.Green(),ink.Blue(),alpha),1));
                             gc->DrawRoundedRectangle(bg.x-i,bg.y-i,bg.width+2*i,bg.height+2*i,rad+i);
                         }
                         gc->SetPen(*wxTRANSPARENT_PEN);
-                        gc->SetBrush(gc->CreateLinearGradientBrush(bg.x,0,bg.x+bg.width,0,left,right.ChangeLightness(hot?105:100)));
+                        gc->SetBrush(gc->CreateLinearGradientBrush(bg.x,0,bg.x+bg.width,0,left,right.ChangeLightness(hot?112:100)));
                     }else{gc->SetBrush(wxBrush(wxColour("#303034")));gc->SetPen(*wxTRANSPARENT_PEN);}
                     gc->DrawRoundedRectangle(bg.x,bg.y,bg.width,bg.height,rad);
                     if(enabled && hot){
@@ -899,49 +951,41 @@ class PlusWorkspace final : public wxPanel {
             }
             const bool sectionOpen=open && (a==Printer || a==Filaments || a==Home || a==Overflow || a==MoreViews);
             const bool accent=current || (open && !sectionOpen);
-            if(!more){
-                wxRect bg=r;if(a==Slice||a==Print)bg.width+=dip(18);
-                if(!step||accent||a==Slice||(hot&&cell.enabled)){
-                    const bool pill=step || a==Overflow || a==Device || a==MoreViews || a==BackToPrepare;
-                    const int radius=20;
-                    if(accent && (a==Prepare || a==Slice)){
-                        const wxColour glow=PlusTheme::color(16);
-                        if(auto gc=std::unique_ptr<wxGraphicsContext>(wxGraphicsContext::CreateFromUnknownDC(dc))){
-                            gc->SetBrush(*wxTRANSPARENT_BRUSH);
-                            for(int j=4;j>0;--j){
-                                gc->SetPen(wxPen(wxColour(glow.Red(),glow.Green(),glow.Blue(),10+8*(4-j)),dip(1)));
-                                gc->DrawRoundedRectangle(bg.x-j,bg.y-j,bg.width+2*j,bg.height+2*j,bg.height*.5+j);
-                            }
-                        }
-                    }
-                    if(!step){auto sh=bg;sh.Offset(0,dip(2));box(sh,pill?radius:4,"#151515");}
-                    const char *baseColor=a==Slice?(sliced?"#19191D":"#000000"):(hot?"#46464B":"#303034");
-                    box(bg,pill?radius:5,sectionOpen?plusSectionBarColor:baseColor,accent);
-                    if(a==Slice && (hot || hover==SliceMore)){
-                        // One highlight spans the button and arrow. Their click targets stay separate.
-                        if(auto gc=std::unique_ptr<wxGraphicsContext>(wxGraphicsContext::CreateFromUnknownDC(dc))){
-                            gc->SetPen(*wxTRANSPARENT_PEN);
-                            gc->SetBrush(wxBrush(accent?wxColour(255,255,255,42):wxColour("#606066")));
-                            gc->DrawRoundedRectangle(bg.x,bg.y,bg.width,bg.height,bg.height*.5);
-                        }
-                    }
+            if(!step){
+                const bool pill=a==Overflow || a==Device || a==MoreViews || a==BackToPrepare;
+                auto sh=r;sh.Offset(0,dip(2));box(sh,pill?20:4,wxColour("#151515"));
+                if(a==BackToPrepare || (a==Device && current)){
+                    const auto glow=a==BackToPrepare?wxColour("#FF3046"):PlusTheme::color(PlusStepSlider::glowIndex);
+                    if(auto gc=std::unique_ptr<wxGraphicsContext>(wxGraphicsContext::CreateFromUnknownDC(dc)))
+                        PlusStepSlider::drawGlow(*gc,r.x,r.y,r.width,r.height,glow);
+                }
+                if(a!=BackToPrepare){
+                    const auto fill=hot?buttonHover:PlusTheme::color(PlusTheme::InactiveButton);
+                    box(r,pill?20:5,sectionOpen?wxColour(plusSectionBarColor):fill,accent);
                 }
             }
-            wxColour ink(a==Print&&!cell.enabled?"#929298":(accent)?"#151515":cell.enabled?"#EEEEEE":"#747477");
-            if(!sliced && !accent && (a==Prepare || a==Slice))ink=*wxWHITE;
+            wxColour ink(accent?"#151515":cell.enabled?"#EEEEEE":"#747477");
+            const bool pulsePrepare=a==Prepare && !accent && showView && (activePreview || slider.moving);
+            // The eye stays green whenever the slider leaves View exposed, also on Device.
+            const bool pulseSlice=a==Slice && !accent && (showView || cell.text=="Slice" || cell.text=="Reslice");
+            const auto& stepBg=((a==Prepare && hoverPrepare) || ((a==Slice || a==SliceMore) && hoverSlice)) ? buttonHover : sliceBg;
+            if(pulsePrepare)ink=PlusStepSlider::prepareInk(stepBg,pulse);
+            else if(pulseSlice)ink=PlusTheme::sliceInk(stepBg,pulse);
+            else if(a==Prepare || a==Slice)
+                ink=accent?activeInk:(stepBg.GetLuminance()>.5?*wxBLACK:*wxWHITE);
             dc.SetTextForeground(ink);font(a==Process||step?14:12,a==Process||step);
             if(a==MoreViews || a==BackToPrepare){
                 const bool back=a==BackToPrepare;
                 auto arrow=toolsArrow(r),main=r;
                 if(!webAction)main.width-=arrow.width;
                 if(back){
-                    box(r,20,"#AE3546");
+                    box(r,20,wxColour("#AE3546"));
                     if(hover==BackToPrepare){
-                        dc.SetClippingRegion(main);box(r,20,"#EF4254");dc.DestroyClippingRegion();
+                        dc.SetClippingRegion(main);box(r,20,wxColour("#EF4254"));dc.DestroyClippingRegion();
                     }
                     if(open||hover==MoreViews){
                         dc.SetClippingRegion(arrow);
-                        box(r,20,"#E54B5E");
+                        box(r,20,wxColour("#E54B5E"));
                         dc.DestroyClippingRegion();
                     }
                     dc.SetTextForeground(*wxWHITE);
@@ -1013,62 +1057,99 @@ class PlusWorkspace final : public wxPanel {
                     l.width-=dip(13);
                 }
                 if(a==Prepare || a==Slice || a==Device || a==MultiDevice || a==Calibration || a==Project || a==Overflow){
-                    const bool view = a==Slice && sliced;
+                    const bool view = a==Slice && showView;
                     if(view){
                         // Balance the rounded left end against the arrow without moving either hit target.
                         l.x+=dip(12);
                         l.width-=dip(12);
                     }
-                    int x=l.x+l.width/2,y=r.y+r.height*29/100,u=dip(4);
-                    dc.SetBrush(*wxTRANSPARENT_BRUSH);dc.SetPen(wxPen(ink,std::max(1,dip(2))));
-                    if(a==Prepare||a==Slice||a==Device||a==Overflow){
-                        if(auto gc=std::unique_ptr<wxGraphicsContext>(wxGraphicsContext::CreateFromUnknownDC(dc))){
-                            gc->Translate(x,y+.5);gc->Scale(dip(20)/20.,dip(20)/20.);
-                            gc->SetPen(wxPen(ink,dip(2)));gc->SetBrush(*wxTRANSPARENT_BRUSH);
-                            if(view){
-                                // Use the same 20 DIP canvas and vertical centre as the Prepare cube.
-                                auto eye=gc->CreatePath();
-                                eye.MoveToPoint(-10,.5);
-                                eye.AddCurveToPoint(-4,-7.5,4,-7.5,10,.5);
-                                eye.AddCurveToPoint(4,8.5,-4,8.5,-10,.5);
-                                eye.CloseSubpath();
-                                gc->StrokePath(eye);
-                                gc->SetBrush(wxBrush(ink));
-                                gc->DrawEllipse(-2.8,-2.3,5.6,5.6);
-                            }else if(a==Overflow){
-                                gc->DrawRoundedRectangle(-9,-9,7,7,1.3);
-                                gc->DrawEllipse(2,-9,7,7);
-                                auto triangle=gc->CreatePath();
-                                triangle.MoveToPoint(-5.5,1.5);
-                                triangle.AddLineToPoint(-9.5,8.5);
-                                triangle.AddLineToPoint(-1.5,8.5);
-                                triangle.CloseSubpath();
-                                gc->StrokePath(triangle);
-                                gc->StrokeLine(2,5.5,9,5.5);
-                                gc->StrokeLine(5.5,2,5.5,9);
-                            }else if(a==Device){
-                                gc->DrawRoundedRectangle(-14,-8,28,11,1.5);
-                                gc->StrokeLine(0,3,0,8);gc->StrokeLine(-6,8,6,8);
-                            }else{
-                                auto path=gc->CreatePath();
-                                path.MoveToPoint(0,-8);path.AddLineToPoint(8,-4);
-                                path.AddLineToPoint(8,5);path.AddLineToPoint(0,9);
-                                path.AddLineToPoint(-8,5);path.AddLineToPoint(-8,-4);path.CloseSubpath();
-                                path.MoveToPoint(-8,-4);path.AddLineToPoint(0,0);path.AddLineToPoint(8,-4);
-                                path.MoveToPoint(0,0);path.AddLineToPoint(0,9);
-                                if(a==Slice){path.MoveToPoint(-8,.5);path.AddLineToPoint(0,4.5);path.AddLineToPoint(8,.5);}
-                                gc->StrokePath(path);
+                    auto drawContent=[&](wxRect label,const wxColour& color,bool pulsing,const wxRegion* clip){
+                        int x=label.x+label.width/2,y=r.y+r.height*29/100,u=dip(4);
+                        dc.SetBrush(*wxTRANSPARENT_BRUSH);dc.SetPen(wxPen(color,std::max(1,dip(2))));
+                        if(a==Prepare||a==Slice||a==Device||a==Overflow){
+                            if(auto gc=std::unique_ptr<wxGraphicsContext>(wxGraphicsContext::CreateFromUnknownDC(dc))){
+                                if(clip)gc->Clip(*clip);
+                                gc->Translate(x,y+.5);gc->Scale(dip(20)/20.,dip(20)/20.);
+                                // The graphics transform already scales both the path and its pen.
+                                const wxPen iconPen(color,(a==Prepare || a==Slice)?2:dip(2));
+                                auto strokeIcon=[&](const wxGraphicsPath& path){
+                                    if(pulsing){
+                                        for(int width:{9,5}){
+                                            const int alpha=int((width==9?34:60)*(.35+.65*pulse));
+                                            gc->SetPen(wxPen(wxColour(color.Red(),color.Green(),color.Blue(),alpha),width));
+                                            gc->StrokePath(path);
+                                        }
+                                        gc->SetPen(iconPen);
+                                    }
+                                    gc->StrokePath(path);
+                                };
+                                gc->SetPen(iconPen);gc->SetBrush(*wxTRANSPARENT_BRUSH);
+                                if(view){
+                                    // Use the same 20 DIP canvas and vertical centre as the Prepare cube.
+                                    auto eye=gc->CreatePath();
+                                    eye.MoveToPoint(-10,.5);
+                                    eye.AddCurveToPoint(-4,-7.5,4,-7.5,10,.5);
+                                    eye.AddCurveToPoint(4,8.5,-4,8.5,-10,.5);
+                                    eye.CloseSubpath();
+                                    strokeIcon(eye);
+                                    gc->SetBrush(wxBrush(color));
+                                    gc->DrawEllipse(-2.8,-2.3,5.6,5.6);
+                                }else if(a==Overflow){
+                                    gc->DrawRoundedRectangle(-9,-9,7,7,1.3);
+                                    gc->DrawEllipse(2,-9,7,7);
+                                    auto triangle=gc->CreatePath();
+                                    triangle.MoveToPoint(-5.5,1.5);
+                                    triangle.AddLineToPoint(-9.5,8.5);
+                                    triangle.AddLineToPoint(-1.5,8.5);
+                                    triangle.CloseSubpath();
+                                    gc->StrokePath(triangle);
+                                    gc->StrokeLine(2,5.5,9,5.5);
+                                    gc->StrokeLine(5.5,2,5.5,9);
+                                }else if(a==Device){
+                                    gc->DrawRoundedRectangle(-14,-8,28,11,1.5);
+                                    gc->StrokeLine(0,3,0,8);gc->StrokeLine(-6,8,6,8);
+                                }else{
+                                    auto path=gc->CreatePath();
+                                    path.MoveToPoint(0,-8);path.AddLineToPoint(8,-4);
+                                    path.AddLineToPoint(8,5);path.AddLineToPoint(0,9);
+                                    path.AddLineToPoint(-8,5);path.AddLineToPoint(-8,-4);path.CloseSubpath();
+                                    path.MoveToPoint(-8,-4);path.AddLineToPoint(0,0);path.AddLineToPoint(8,-4);
+                                    path.MoveToPoint(0,0);path.AddLineToPoint(0,9);
+                                    if(a==Slice){path.MoveToPoint(-8,.5);path.AddLineToPoint(0,4.5);path.AddLineToPoint(8,.5);}
+                                    strokeIcon(path);
+                                }
                             }
                         }
-                    }
-                    else if(a==MultiDevice){for(int dx:{-2,0})for(int dy:{-2,0})dc.DrawRectangle(x+dx*u,y+dy*u,2*u-1,2*u-1);}
-                    else if(a==Project){dc.DrawRoundedRectangle(x-2*u,y-u,4*u,3*u,2);dc.DrawLine(x-2*u,y-u,x-2*u,y-2*u);dc.DrawLine(x-2*u,y-2*u,x,y-2*u);dc.DrawLine(x,y-2*u,x+u,y-u);}
-                    else if(a==Calibration){for(int j=-1;j<2;++j){dc.DrawLine(x-2*u,y+j*u,x+2*u,y+j*u);dc.DrawCircle(x-j*u,y+j*u,std::max(1,u/2));}}
-                    else {dc.DrawLine(x-2*u,y+2*u,x+u,y-u);dc.DrawCircle(x+u,y-u,u);dc.DrawLine(x-2*u,y-2*u,x+2*u,y+2*u);}
-                    l.y+=r.height*55/100;l.height-=r.height*55/100;font(10,true);
-                    wxString txt=cell.text;txt.Replace("\n"," ");
-                    if(dc.GetTextExtent(txt).x>l.width)font(8,true);
-                    dc.DrawLabel(txt,l,wxALIGN_CENTER);continue;
+                        else if(a==MultiDevice){for(int dx:{-2,0})for(int dy:{-2,0})dc.DrawRectangle(x+dx*u,y+dy*u,2*u-1,2*u-1);}
+                        else if(a==Project){dc.DrawRoundedRectangle(x-2*u,y-u,4*u,3*u,2);dc.DrawLine(x-2*u,y-u,x-2*u,y-2*u);dc.DrawLine(x-2*u,y-2*u,x,y-2*u);dc.DrawLine(x,y-2*u,x+u,y-u);}
+                        else if(a==Calibration){for(int j=-1;j<2;++j){dc.DrawLine(x-2*u,y+j*u,x+2*u,y+j*u);dc.DrawCircle(x-j*u,y+j*u,std::max(1,u/2));}}
+                        else {dc.DrawLine(x-2*u,y+2*u,x+u,y-u);dc.DrawCircle(x+u,y-u,u);dc.DrawLine(x-2*u,y-2*u,x+2*u,y+2*u);}
+                        label.y+=r.height*55/100;label.height-=r.height*55/100;font(10,true);
+                        wxString txt=cell.text;
+                        txt.Replace("\n"," ");
+                        if(dc.GetTextExtent(txt).x>label.width)font(8,true);
+                        if(pulsing){
+                            if(auto gc=std::unique_ptr<wxGraphicsContext>(wxGraphicsContext::CreateFromUnknownDC(dc))){
+                                if(clip)gc->Clip(*clip);
+                                gc->SetFont(dc.GetFont(),wxColour(color.Red(),color.Green(),color.Blue(),int(12+24*pulse)));
+                                double w=0.,h=0.;
+                                gc->GetTextExtent(txt,&w,&h);
+                                for(int dx:{-1,0,1})for(int dy:{-1,0,1})if(dx || dy)
+                                    gc->DrawText(txt,label.x+(label.width-w)/2+dx*dip(1),label.y+(label.height-h)/2+dy*dip(1));
+                            }
+                        }
+                        if(clip)dc.SetDeviceClippingRegion(*clip);
+                        dc.SetTextForeground(color);
+                        dc.DrawLabel(txt,label,wxALIGN_CENTER);
+                        if(clip)dc.DestroyClippingRegion();
+                    };
+                    if(slider.moving && (a==Prepare || a==Slice)){
+                        wxRegion exposed(r);
+                        exposed.Subtract(movingFill);
+                        if(!exposed.IsEmpty())drawContent(l,ink,pulsePrepare || pulseSlice,&exposed);
+                        if(movingFill.Contains(r)!=wxOutRegion)drawContent(l,activeInk,false,&movingFill);
+                    }else drawContent(l,ink,pulsePrepare || pulseSlice,nullptr);
+                    continue;
                 }
                 dc.DrawLabel(wxControl::Ellipsize(cell.text,dc,wxELLIPSIZE_END,std::max(l.width,1)),l,wxALIGN_CENTER);
             }
@@ -1077,7 +1158,7 @@ class PlusWorkspace final : public wxPanel {
                     dc.SetPen(wxPen(wxColour(accent?"#573934":"#97979E"),dip(1)));
                     dc.DrawLine(r.x,r.y+dip(8),r.x,r.GetBottom()-dip(8));
                     dc.SetPen(*wxTRANSPARENT_PEN);
-                    ink=accent?*wxBLACK:*wxWHITE;
+                    ink=accent?activeInk:(stepBg.GetLuminance()>.5?*wxBLACK:*wxWHITE);
                 }
                 dropdownArrow(r.GetRight()-dip(more?9:8),r.y+r.height/2,ink);
             }
@@ -1564,12 +1645,12 @@ public:
         }
         fit();clock.Start(250);
         Bind(wxEVT_TIMER,[this](wxTimerEvent&){
-            if (!wxGetApp().IsActive() || frame->IsIconized() || !IsShownOnScreen() ||
-                !::IsWindowVisible(frame->GetHandle())) return;
-            for(auto& cell:cells)if(cell.action==Print){
-                auto area=cell.rect;area.width+=dip(18);area.Inflate(dip(10));
-                RefreshRect(area,false);
-            }
+            const bool visible=wxGetApp().IsActive() && !frame->IsIconized() && IsShownOnScreen() &&
+                               ::IsWindowVisible(frame->GetHandle());
+            if(motion.GetInterval()!=80 && (!slider.moving || !visible))motion.Start(80);
+            if(!visible)return;
+            const auto area=pulseArea();
+            if(!area.IsEmpty())RefreshRect(area,false);
         },motion.GetId());
         motion.Start(80);
     }

@@ -318,7 +318,7 @@ void NotificationManager::PopNotification::render(GLCanvas3D& canvas, float init
 	Size          cnv_size = canvas.get_canvas_size();
 	ImGuiWrapper& imgui = *wxGetApp().imgui();
 	ImVec2        mouse_pos = ImGui::GetMousePos();
-    float         right_gap  = right_margin + (move_from_overlay ? overlay_width + m_line_height * 5 : 0);
+    float         right_gap = 0.f;
 	bool          fading_pop = false;
 
 	if (m_line_height != ImGui::CalcTextSize("A").y)
@@ -408,7 +408,7 @@ void NotificationManager::PopNotification::bbl_render_block_notification(GLCanva
 
 	Size          cnv_size = canvas.get_canvas_size();
 	ImGuiWrapper& imgui = *wxGetApp().imgui();
-    float         right_gap  = right_margin + (move_from_overlay ? overlay_width + m_line_height * 5 : 0);
+    float         right_gap = 0.f;
 	bool          fading_pop = false;
 
 	if (m_line_height != ImGui::CalcTextSize("A").y)
@@ -514,16 +514,17 @@ bool NotificationManager::PopNotification::push_background_color()
 }
 float NotificationManager::PopNotification::preview_panel_width(float canvas_width, float& right_gap, float fallback)
 {
+    // Use the full canvas in Prepare and Preview. Both right-anchored notifications
+    // and left-anchored slicing progress use this gap, even when their widths differ.
+    right_gap = (canvas_width - fallback) * 0.5f;
     return fallback;
 }
 
 void NotificationManager::PopNotification::align_preview_warning(float canvas_width, float& right_gap)
 {
-    if (m_data.level != NotificationLevel::SeriousWarningNotificationLevel &&
-        m_data.level != NotificationLevel::WarningNotificationLevel)
-        return;
-
-    const float width = preview_panel_width(canvas_width, right_gap, m_line_height * 25.f);
+    const bool warning = m_data.level == NotificationLevel::SeriousWarningNotificationLevel ||
+                         m_data.level == NotificationLevel::WarningNotificationLevel;
+    const float width = preview_panel_width(canvas_width, right_gap, warning ? m_line_height * 25.f : m_window_width);
     if (m_window_width != width) {
         m_window_width = width;
         m_endlines.clear();
@@ -3258,25 +3259,40 @@ void NotificationManager::render_notifications(GLCanvas3D &canvas, float overlay
 
 	sort_notifications();
 
-	const bool preview=canvas.get_canvas_type()==GLCanvas3D::ECanvasType::CanvasPreview;
-    if(preview){
-        const auto sz=canvas.get_canvas_size();
-        const float width=float(sz.get_width()),height=float(sz.get_height());
-        const float scale=canvas.get_scale();
-        bool populated=canvas.get_gcode_viewer().has_data();
-        float right=populated?plusNoticeRight(width,scale):width-12.f*scale,bottom=(populated?44.f:12.f)*scale;
-        if(canvas.get_gcode_viewer().has_data() && movesContext==ImGui::GetCurrentContext() &&
-           movesFrame>=0 && ImGui::GetFrameCount()>=movesFrame && ImGui::GetFrameCount()-movesFrame<=1){
-            right=movesTopRight.x-64.f*scale;
-            bottom=height-movesTopRight.y+4.f*scale;
-        }
-        right_margin=std::clamp(width-right,0.f,std::max(0.f,width-390.f*scale));
-        bottom_margin=std::max(0.f,bottom);
+    const bool preview = canvas.get_canvas_type() == GLCanvas3D::ECanvasType::CanvasPreview;
+    if (preview) {
+        // Keep the bottom of the stack just above the horizontal slider.
+        const float scale = canvas.get_scale();
+        const bool populated = canvas.get_gcode_viewer().has_data();
+        float bottom = (populated ? 44.f : 12.f) * scale;
+        if (populated && movesContext == ImGui::GetCurrentContext() && movesFrame >= 0 &&
+            ImGui::GetFrameCount() >= movesFrame && ImGui::GetFrameCount() - movesFrame <= 1)
+            bottom = float(canvas.get_canvas_size().get_height()) - movesTopRight.y + 4.f * scale;
+        bottom_margin = std::max(0.f, bottom);
     }
     float bottom_up_last_y = bottom_margin; // ORCA dont scale margins
 
-	int i = 0;
+    // Render the completed slice independently of sort order. On narrow canvases only,
+    // start the centered stack above the card so warnings and the tip controls stay usable.
+    const PopNotification* completed = nullptr;
+    for (const auto& notification : m_pop_notifications) {
+        if (notification->get_type() != NotificationType::SlicingProgress ||
+            notification->get_state() == PopNotification::EState::Hidden || notification->is_finished())
+            continue;
+        auto* progress = static_cast<SlicingProgressNotification*>(notification.get());
+        if (progress->get_progress_state() != SlicingProgressNotification::SlicingProgressState::SP_COMPLETED)
+            continue;
+        completed = progress;
+        notification->render(canvas, bottom_margin, m_move_from_overlay && !preview, overlay_width * m_scale, right_margin);
+        const float center_left = (float(canvas.get_canvas_size().get_width()) - 25.f * ImGui::CalcTextSize("A").y) * .5f;
+        if (progress->get_right() + GAP_WIDTH > center_left)
+            bottom_up_last_y = progress->get_top() + GAP_WIDTH;
+        break;
+    }
+
 	for (const auto& notification : m_pop_notifications) {
+        if (notification.get() == completed)
+            continue;
         if (notification->get_data().level == NotificationLevel::ErrorNotificationLevel || notification->get_data().level == NotificationLevel::SeriousWarningNotificationLevel) {
             notification->bbl_render_block_notification(canvas, bottom_up_last_y, m_move_from_overlay && !preview, overlay_width * m_scale, right_margin);  // ORCA dont scale margins
             if (notification->get_state() != PopNotification::EState::Finished) 
@@ -3284,16 +3300,10 @@ void NotificationManager::render_notifications(GLCanvas3D &canvas, float overlay
 		}
 		else {
 			if (notification->get_state() != PopNotification::EState::Hidden && notification->get_state() != PopNotification::EState::Finished) {
-				i++;
 				notification->render(canvas, bottom_up_last_y, m_move_from_overlay && !preview, overlay_width * m_scale, right_margin); // ORCA dont scale margins
 				if (notification->get_state() != PopNotification::EState::Finished)
 					bottom_up_last_y = notification->get_top() + GAP_WIDTH;
 			}
-		}
-	}
-	for (const auto& notification : m_pop_notifications) {
-		if (notification->get_data().type == NotificationType::SlicingProgress && notification->get_state() != PopNotification::EState::Hidden && notification->get_state() != PopNotification::EState::Finished) {
-			;// assert(i <= 1);
 		}
 	}
     if (m_to_delete_after_finish_render) {

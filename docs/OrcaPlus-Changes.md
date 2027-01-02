@@ -51,7 +51,7 @@ The [workspace](../source/src/slic3r/GUI/OrcaPlusWorkspace.hpp) reserves the sam
 
 ## Surface & Toolpath
 
-Open the icon-only **Surface & Toolpath** tab under **Process**. It groups the three mask slots, **Fuzzy Skin**, **Vase** and **Extras**. The scope matters when a plate has several objects.
+Under **Process**, open **Surface** for the three mask slots, **Fuzzy Skin** and **Live Slice 3D**. Open **Toolpath** for **Vase** and **Extras**. The scope matters when a plate has several objects.
 
 | Setting | Scope |
 |---|---|

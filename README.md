@@ -1,7 +1,7 @@
 
 # OrcaPlus
 
-**[Download 1.0.4 BETA for Windows x64](https://github.com/drc85/OrcaPlus/releases/download/v1.0.4/OrcaPlus-1.0.4-Windows-x64-Portable-Core.zip)** · [Features](#feature-overview) · [Guide](docs/OrcaPlus-Guide.md) · [Changelog](CHANGELOG.md) · [Credits](#credits-and-license) · [Report a bug](https://github.com/drc85/OrcaPlus/issues)
+**[Download Orca+ for Windows x64](https://github.com/drc85/OrcaPlus/releases/latest)** · [Features](#feature-overview) · [Guide](docs/OrcaPlus-Guide.md) · [1.0.5 BETA changelog](CHANGELOG.md) · [Credits](#credits-and-license) · [Report a bug](https://github.com/drc85/OrcaPlus/issues)
 
 Orca+ is an independent [OrcaSlicer](https://github.com/OrcaSlicer/OrcaSlicer) fork. Model parts on the plate, paint and texture selected surfaces, shape toolpaths and monitor up to four printer workspaces.
 
@@ -24,7 +24,7 @@ Orca+ is an independent [OrcaSlicer](https://github.com/OrcaSlicer/OrcaSlicer) f
 >
 > <img src="docs/images/orca-plus/process-caution.svg" width="544" alt="Use the new Process settings with caution. They are implemented and expected to work, but some have yet to be tested on a physical printer. Check the final toolpaths and supervise a small test print.">
 >
-> In **1.0.4**, open **Process → Global → Surface & Toolpath** and scroll down to **Extras**. Click the screenshot to enlarge it. Click again to shrink it.
+> In **1.0.5**, open **Process → Global → Toolpath** and scroll down to **Extras**. Click the screenshot to enlarge it. Click again to shrink it.
 >
 > <br clear="right">
 
@@ -143,7 +143,7 @@ Select a tool name for instructions. Click a screenshot to expand it below its d
 </td></tr>
 <tr><td colspan="2"><strong><a href="docs/OrcaPlus-Guide.md#snapmaker-u1">U1 filament sync</a></strong> · Filament → Sync<br>Mapping and Overwriting previews · Empty heads skipped, tool numbers preserved</td></tr>
 <tr><td colspan="2">
-  <table align="right"><tr><td width="330" height="410"><strong><a href="docs/OrcaPlus-Guide.md#snapmaker-u1">U1 print setup</a></strong> · Print Preprocessing<br>Assign each color to a toolhead and choose calibration, time-lapse and leveling options. <strong>Start Print</strong> is disabled here because the U1 is offline.</td></tr></table>
+  <table align="right"><tr><td width="330" height="410"><strong><a href="docs/OrcaPlus-Guide.md#snapmaker-u1">U1 print setup</a></strong> · Print Preprocessing<br>After slicing or reslicing, click <strong>Print</strong> to review the current plate. Assign each color to a toolhead and choose calibration, time-lapse and leveling options. <strong>Start Print</strong> is disabled here because the U1 is offline.</td></tr></table>
   <table align="left"><tr><td width="445"><details><summary><picture><img src="docs/images/orca-plus/snapmaker-u1-print.png" width="100%" alt="U1 Print Preprocessing with the first PLA color assigned to toolhead 1 and Start Print disabled while offline"></picture></summary><hr width="762"></details></td></tr></table>
 </td></tr>
 <tr><td colspan="2">
@@ -157,9 +157,9 @@ Select a tool name for instructions. Click a screenshot to expand it below its d
 <tr><td colspan="2"><strong><a href="docs/OrcaPlus-Guide.md#bambu-lab-h3c-and-p3c">AMS sync</a></strong> · Filament → Sync<br>Before-and-after color previews, unused spools and identical-color merging</td></tr>
 <tr><td colspan="2"><strong><a href="docs/OrcaPlus-Guide.md#windows-notifications">Windows notifications</a></strong> · Orca PLUS → Workspace<br>Taskbar progress, completion sounds, cancellation and error details</td></tr>
 <tr><td colspan="2"><strong><a href="docs/OrcaPlus-Guide.md#other-extensions">Plugin manager</a></strong> · Home → Plugins<br>OrcaCloud and local Python plugins · Toolbar tools, settings pages and theme colors</td></tr>
-<tr><td colspan="2"><strong><a href="docs/OrcaPlus-Guide.md#other-extensions">Report Bug</a></strong> · Title bar<br>Duplicate search, Markdown export and GitHub issue drafts</td></tr>
+<tr><td colspan="2"><strong><a href="docs/OrcaPlus-Guide.md#other-extensions">Report Bug</a></strong> · Title bar<br>Click the blue bug icon beside Minimize to search for duplicates, export Markdown or draft a GitHub issue.</td></tr>
 <tr><td colspan="2"><strong><a href="docs/OrcaPlus-Guide.md#portable-updates">Portable updates</a></strong> · Orca PLUS → Workspace<br>Startup checks, automatic or confirmed updates and manual checks</td></tr>
-<tr><th colspan="2" align="left"><a name="new-process-settings"></a><strong>⚙️ New Process Settings</strong> &nbsp;·&nbsp; <strong>Process → Surface &amp; Toolpath</strong> &nbsp; · &nbsp; <a href="docs/OrcaPlus-Guide.md#toolpath-generator">Toolpath Generator</a> · <a href="docs/OrcaPlus-Guide.md#vase-and-extras">Vase and Extras</a></th></tr>
+<tr><th colspan="2" align="left"><a name="new-process-settings"></a><strong>⚙️ New Process Settings</strong> &nbsp;·&nbsp; <strong>Process → Surface / Toolpath</strong> &nbsp; · &nbsp; <a href="docs/OrcaPlus-Guide.md#toolpath-generator">Toolpath Generator</a> · <a href="docs/OrcaPlus-Guide.md#vase-and-extras">Vase and Extras</a></th></tr>
 <tr><td colspan="2">
   <table align="right"><tr><td width="330" height="262"><strong><a href="docs/OrcaPlus-Guide.md#toolpath-generator">Toolpath Generator</a></strong> · Fuzzy Skin → G-code manipulation<br>Shape the whole contour or just painted areas with Non-Planar patterns and Blobs</td></tr></table>
   <table align="left"><tr><td width="445"><details><summary><picture><img src="docs/images/orca-plus/fuzzy-skin-mode.png" width="100%" alt="Fuzzy skin noise type menu with G-code manipulation highlighted below Ripple"></picture></summary><hr width="762"></details></td></tr></table>
@@ -186,7 +186,7 @@ Select a tool name for instructions. Click a screenshot to expand it below its d
 <tr><td colspan="2"><strong><a href="docs/OrcaPlus-Guide.md#vase-and-extras">Columns, Mesh and Lace</a></strong> · Extras → Open<br><strong>Preview only</strong> · Three geometry studies without printable G-code</td></tr>
 <tr><th colspan="2" align="left"><a name="new-ui"></a><strong>🎨 New UI</strong> &nbsp;·&nbsp; <strong>Workspace</strong> &nbsp; · &nbsp; <a href="docs/OrcaPlus-Guide.md#a-redesigned-interface">Workspace guide</a></th></tr>
 <tr><td colspan="2">
-  <table align="right"><tr><td width="330" height="262"><strong><a href="docs/OrcaPlus-Guide.md#home-and-themes">Theme Editor</a></strong> · Home → Theme Editor<br>Customize colors, gradients and splash glows for each printer. Preview changes and share .orcatheme files.</td></tr></table>
+  <table align="right"><tr><td width="330" height="262"><strong><a href="docs/OrcaPlus-Guide.md#home-and-themes">Theme Editor</a></strong> · Home → Theme Editor<br>Customize colors, gradients and splash glows for each printer. Preview changes and share .orcatheme files.<br>1.0.5 · Fixed button slider behavior and theme integration.</td></tr></table>
   <table align="left"><tr><td width="445"><details><summary><picture><img src="docs/images/orca-plus/theme-editor.png" width="100%" alt="H3C theme settings for toolbar colors, button gradients, the viewport and the assistant"></picture></summary><hr width="762"></details></td></tr></table>
 </td></tr>
 <tr><td colspan="2">
@@ -242,7 +242,7 @@ Select a tool name for instructions. Click a screenshot to expand it below its d
 
 [Source code](source/) · [User guide](docs/OrcaPlus-Guide.md) · [Plugins and AI](docs/OrcaPlus-Guide.md#plugins-and-ai) · [Developer guide](docs/OrcaPlus-Developers.md) · [Windows build](docs/OrcaPlus-Build.md)
 
-[Release notes](https://github.com/drc85/OrcaPlus/releases) · [Source for the revised 1.0.4 ZIP](https://github.com/drc85/OrcaPlus/tree/67ee88ba9db8984cd4528f88c5440fe9f58665d3) · [Unreleased changes](CHANGELOG.md#unreleased)
+[Release notes](https://github.com/drc85/OrcaPlus/releases) · [1.0.5 changes](CHANGELOG.md) · [Unreleased changes](CHANGELOG.md#unreleased)
 
 ## Credits and license
 

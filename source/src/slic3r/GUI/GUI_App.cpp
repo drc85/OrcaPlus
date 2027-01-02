@@ -2816,9 +2816,9 @@ static void set_plus_workspace_defaults(AppConfig &config)
     config.set("toolbar", "plus_splash_glow_right", "#F77E9E");
 
     config.set("toolbar", "layout", R"json({
-        "gizmos": ["flatten","move","rotate","scale","measure","brim_ears","emboss","fdm_supports",
-                   "seam","fuzzy_skin","painted_modifier","texture_displacement","mmu_segmentation","mesh_boolean","cut","plus_split","Vase",
-                   "plus_shell","plus_array","plus_fins","assembly"],
+        "gizmos": ["assembly","flatten","move","measure","brim_ears","emboss","fdm_supports","seam",
+                   "fuzzy_skin","painted_modifier","fine_layers","texture_displacement","mmu_segmentation","mesh_boolean",
+                   "cut","plus_split","plus_shell","plus_array","plus_edge","plus_thread","plus_fins","Vase"],
         "main": ["add","addplate","arrange","orient","layersediting","|","more","fewer","splitobjects","splitvolumes"],
         "main_hidden": ["|"],
         "version": 1

@@ -918,7 +918,23 @@ void ColorPickerDialog::position_panel()
 
 void ColorPickerDialog::move_to_anchor()
 {
-    const wxPoint position = color_picker_panel_position(m_anchor_rect, m_work_area, GetSize(), FromDIP(4));
+    const int gap = FromDIP(4);
+    wxPoint position = color_picker_panel_position(m_anchor_rect, m_work_area, GetSize(), gap);
+    // Keep the live sample in view while the theme picker or its palette is open.
+    if (GetName() == plusThemePickerName) {
+        if (auto* strip = wxWindow::FindWindowByName("Orca PLUS theme preview", GetParent())) {
+            const wxRect sample = strip->GetScreenRect();
+            if (sample.Intersects(wxRect(position, GetSize()))) {
+                const int above = sample.y - gap - GetSize().y;
+                if (above >= m_work_area.y)
+                    position.y = above;
+                else if (sample.GetRight() + gap + GetSize().x <= m_work_area.GetRight())
+                    position.x = sample.GetRight() + gap;
+                else
+                    position.x = std::max(m_work_area.x, sample.x - gap - GetSize().x);
+            }
+        }
+    }
     if (position != GetPosition())
         Move(position);
 #ifdef __WXGTK__
@@ -932,6 +948,8 @@ void ColorPickerDialog::resize_to_content(int height)
 {
     m_content_height = height;
     position_panel();
+    if (m_initial_positioned && GetName() == plusThemePickerName)
+        move_to_anchor();
     Layout();
 #ifdef __WXOSX__
     // Like SpeedDial, explicitly match WKWebView's viewport even at unchanged size.

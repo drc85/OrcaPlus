@@ -207,7 +207,7 @@ bool  NotificationManager::SlicingProgressNotification::update_state(bool paused
 
 void NotificationManager::SlicingProgressNotification::render(GLCanvas3D& canvas, float initial_y, bool move_from_overlay, float overlay_width, float right_margin)
 {
-	if (m_state == EState::Unknown || m_state == PopNotification::EState::Hovered)
+	if (m_state == EState::Unknown || m_state == EState::Hovered || m_line_height != ImGui::CalcTextSize("A").y)
 		init();
 
 	ImGuiWrapper& imgui = *wxGetApp().imgui();
@@ -230,9 +230,20 @@ void NotificationManager::SlicingProgressNotification::render(GLCanvas3D& canvas
 
 	Size cnv_size = canvas.get_canvas_size();
 
-	float right_gap = right_margin + (move_from_overlay ? overlay_width + m_line_height * 5 : 0);
-    if (m_sp_state == SlicingProgressState::SP_COMPLETED)
-        m_window_width = preview_panel_width(float(cnv_size.get_width()), right_gap, 20.f * m_line_height);
+    float right_gap = 0.f;
+    const bool complete = m_sp_state == SlicingProgressState::SP_COMPLETED;
+    const float width = complete ? 20.f * m_line_height : m_window_width;
+    m_window_width = preview_panel_width(float(cnv_size.get_width()), right_gap, width);
+    float left = float(cnv_size.get_width()) - right_gap - m_window_width;
+    if (complete) {
+        // Follow the navigator and the adjacent column of canvas buttons, even with the cube hidden.
+        const float gap = 10.f * scale;
+        const float dock = canvas.get_canvas_toolbar_right() + gap;
+        if (dock + m_window_width + gap <= float(cnv_size.get_width()))
+            left = dock;
+        else
+            initial_y = std::max(initial_y, canvas.get_canvas_corner_height() * scale + gap);
+    }
 
     const ImVec2 progress_child_window_padding = ImVec2(15.f, 0.f) * scale;
 	const ImVec2 dailytips_child_window_padding = m_dailytips_panel->is_expanded() ? ImVec2(15.f, 10.f) * scale : ImVec2(15.f, 0.f) * scale;
@@ -250,7 +261,7 @@ void NotificationManager::SlicingProgressNotification::render(GLCanvas3D& canvas
 	
 	m_window_height = progress_panel_height + m_dailytips_panel->get_size().y + progress_child_window_padding.y + dailytips_child_window_padding.y + bottom_padding.y;
 	m_top_y = initial_y + m_window_height;
-	m_window_pos = ImVec2((float)cnv_size.get_width() - right_gap - m_window_width, (float)cnv_size.get_height() - m_top_y);
+	m_window_pos = ImVec2(left, (float)cnv_size.get_height() - m_top_y);
 	imgui.set_next_window_pos(m_window_pos.x, m_window_pos.y, ImGuiCond_Always, 0.0f, 0.0f);
 	ImGui::SetNextWindowSizeConstraints(ImVec2(m_window_width, m_window_height), ImVec2(m_window_width, m_window_height));
 

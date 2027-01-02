@@ -21876,9 +21876,11 @@ void Plater::send_gcode_legacy(int plate_idx, Export3mfProgressFn proFn)
         // Never guess a printer or ask the user to select the same tab twice.
         DynamicPrintConfig target;
         if (!PlusU1Target::resolve(target, dialog.printer)) {
-            if (auto *frame = wxGetApp().mainframe) {
-                frame->load_printer_url();
-                frame->select_tab(TAB_ID_MONITOR);
+            // After a preset change the new slice may have no connection. Review
+            // this job offline without reusing the previous printer or sending it.
+            if (!app_config->get_bool("use_printer_agents")) {
+                dialog.blocked = _L("Use IP settings on Device to configure the U1 connection.");
+                plusU1Preprint(this, dialog);
             }
             return;
         }

@@ -265,6 +265,139 @@ static wxString short_nozzle_volume_name(const std::string& volume_name);
 
 namespace
 {
+// These are project overrides, never print preset keys. Keep a single list for
+// field decoration, tab indicators and reset. The preset baseline is off.
+struct ProjectProcessOption {
+    char id;
+    const char* field;
+    const char* page;
+    const char* metadata;
+};
+
+constexpr ProjectProcessOption project_process_options[] = {
+    {'T', "plus_project_T", "Surface",  "OrcaPlusPathEffects"},
+    {'M', "plus_project_M", "Surface",  "OrcaPlusMaskActive"},
+    {'W', "plus_project_W", "Toolpath", "OrcaPlusWave"},
+    {'C', "plus_project_C", "Toolpath", "OrcaPlusConformal"},
+    {'S', "plus_project_S", "Toolpath", "OrcaPlusSvgInfill"},
+    {'L', "plus_project_L", "Toolpath", "OrcaPlusWallPass"}
+};
+
+bool project_process_enabled(const ProjectProcessOption& option)
+{
+    auto* plater = wxGetApp().plater();
+    if (!plater || !plater->model().model_info)
+        return false;
+    const auto& meta = plater->model().model_info->metadata_items;
+    const auto it = meta.find(option.metadata);
+    if (it == meta.end())
+        return false;
+    const auto& value = it->second;
+    switch (option.id) {
+    case 'T': return value == "T" || value == "BT";
+    case 'S': return !value.empty();
+    case 'L': return value == "brick";
+    case 'M': return (value == "1" || value == "2" || value == "3") && meta.count("OrcaPlusMask0" + value);
+    default:  return value == "1";
+    }
+}
+
+bool has_project_process_overrides()
+{
+    return std::any_of(std::begin(project_process_options), std::end(project_process_options), project_process_enabled);
+}
+
+void commit_project_process(Plater& plater, std::shared_ptr<ModelInfo> next, bool mask_changed = false)
+{
+    // The background slicer detects metadata changes by ModelInfo identity.
+    plater.model().model_info = std::move(next);
+    if (mask_changed) {
+        PlusMasks::overlay = -1;
+        PlusMasks::overlaySource.reset();
+        if (auto* list = wxGetApp().obj_list())
+            list->Refresh();
+    }
+    plater.set_plater_dirty(true);
+    plater.schedule_background_process();
+    plater.set_current_canvas_as_dirty();
+}
+
+void reset_project_process(char only = 0)
+{
+    auto* plater = wxGetApp().plater();
+    if (!plater || !plater->model().model_info)
+        return;
+    std::shared_ptr<ModelInfo> next;
+    bool mask_changed = false;
+    for (const auto& option : project_process_options) {
+        if ((only && option.id != only) || !project_process_enabled(option))
+            continue;
+        if (!next)
+            next = std::make_shared<ModelInfo>(*plater->model().model_info);
+        auto& meta = next->metadata_items;
+        // Keep legacy B, saved masks and their names. Only clear the active binding.
+        if (option.id == 'T' && meta.at(option.metadata) == "BT")
+            meta[option.metadata] = "B";
+        else
+            meta.erase(option.metadata);
+        mask_changed |= option.id == 'M';
+    }
+    if (next)
+        commit_project_process(*plater, std::move(next), mask_changed);
+}
+
+void enable_project_process(Tab& tab, const ProjectProcessOption& option)
+{
+    auto* plater = wxGetApp().plater();
+    if (!plater || project_process_enabled(option))
+        return;
+    auto* config = tab.get_config();
+    if (option.id == 'L' && config) {
+        if (config->opt_float("layer_height") < .16 || config->opt_bool("spiral_mode") ||
+            config->opt_float("fine_layer_height") > 0. ||
+            (config->opt_serialize("fuzzy_skin") != "none" && config->opt_serialize("fuzzy_skin") != "disabled_fuzzy")) {
+            plusNotice("Use at least 0.16 mm layer height. Turn off Fine layers, Fuzzy skin and Spiral vase. Only matching vertical sections without holes are supported.", "Brick Layers", wxOK, plater);
+            return;
+        }
+        if (config->opt_int("wall_loops") != 2 || config->opt_serialize("wall_sequence") != "inner wall/outer wall") {
+            if (plusNotice("Brick Layers requires two walls with inner/outer order. Apply these settings?", "Brick Layers", wxYES_NO, plater) != wxYES)
+                return;
+            try {
+                tab.apply_preset_config_values({{"wall_loops", "2"}, {"wall_sequence", "inner wall/outer wall"}});
+            } catch (const std::exception& err) {
+                plusNotice(wxString::FromUTF8(err.what()), "Brick Layers", wxOK, plater);
+                return;
+            }
+        }
+    }
+
+    std::string tile;
+    if (option.id == 'S') {
+        wxFileDialog dialog(plater, "Select SVG infill tile", wxEmptyString, wxEmptyString, "SVG (*.svg)|*.svg", wxFD_OPEN | wxFD_FILE_MUST_EXIST);
+        if (dialog.ShowModal() != wxID_OK)
+            return;
+        tile = plus_read_svg_tile(dialog.GetPath());
+        if (tile.empty()) {
+            plusNotice("Use a simpler SVG with visible vector paths inside its page (max 2 MB).", "SVG infill", wxOK, plater);
+            return;
+        }
+    }
+
+    const auto& info = plater->model().model_info;
+    auto next = info ? std::make_shared<ModelInfo>(*info) : std::make_shared<ModelInfo>();
+    auto& meta = next->metadata_items;
+    auto& value = meta[option.metadata];
+    switch (option.id) {
+    case 'T': value = value == "B" ? "BT" : "T"; break;
+    case 'L': value = "brick"; break;
+    case 'S': meta.erase("OrcaPlusConformal"); value = std::move(tile); break;
+    case 'C': meta.erase("OrcaPlusSvgInfill"); value = "1"; break;
+    case 'W': value = "1"; break;
+    default: return;
+    }
+    commit_project_process(*plater, std::move(next));
+}
+
 int mode_to_selection(ConfigOptionMode mode)
 {
     return mode == comExpert ? 2 :
@@ -642,6 +775,26 @@ void Tab::create_preset_tab()
     m_top_panel = new wxPanel(this, wxID_ANY, wxDefaultPosition, wxDefaultSize);
     // BBS: open this tab by select first
     m_top_panel->SetBackgroundColour(*wxWHITE);
+    if (m_type == Preset::TYPE_PRINT) {
+        // Project loads, undo/redo and painting can change metadata outside this tab.
+        m_top_panel->Bind(wxEVT_UPDATE_UI, [this, seen = std::weak_ptr<ModelInfo>()](wxUpdateUIEvent& e) mutable {
+            e.Skip();
+            auto* plater = wxGetApp().plater();
+            if (!plater || !m_presets || m_options_list.empty() || m_postpone_update_ui || m_publish_host)
+                return;
+            const auto& info = plater->model().model_info;
+            if (seen.owner_before(info) || info.owner_before(seen)) {
+                seen = info;
+                for (const auto& option : project_process_options) {
+                    const auto it = m_options_list.find(option.field);
+                    if (it == m_options_list.end() || ((it->second & osInitValue) == 0) != project_process_enabled(option)) {
+                        update_changed_ui();
+                        break;
+                    }
+                }
+            }
+        });
+    }
     m_top_panel->Bind(wxEVT_LEFT_UP, [this](auto & e) {
         restore_last_select_item();
     });
@@ -721,10 +874,12 @@ void Tab::create_preset_tab()
         if (m_presets_choice) m_presets_choice->Show();
 
         m_btn_save_preset->Show();
-        m_undo_btn->Show(m_type!=Preset::TYPE_PRINT || m_presets->get_edited_preset().is_dirty);          // ORCA: fixes revert preset button visible while search box focused
+        if (m_type != Preset::TYPE_PRINT)
+            m_undo_btn->Show();
         m_btn_search->Show();
         m_search_item->Hide();
         m_searching = false;
+        update_undo_buttons();
         update_btns_enabling();
 
         m_search_item->Refresh();
@@ -1592,6 +1747,15 @@ void Tab::update_changed_ui()
             iter->second &= ~osSystemValue;
     }
 
+    if (m_type == Preset::TYPE_PRINT && !m_publish_host) {
+        for (const auto& option : project_process_options) {
+            const bool enabled = project_process_enabled(option);
+            m_options_list[option.field] = enabled ? 0 : (osInitValue | osSystemValue);
+            if (Field* field = get_field(option.field))
+                field->set_value(boost::any(enabled), false);
+        }
+    }
+
     decorate();
     update_extruder_switch_colors();
 
@@ -1905,6 +2069,11 @@ void Tab::update_changed_tree_ui()
                 continue;
             bool sys_page = true;
             bool modified_page = false;
+            if (m_type == Preset::TYPE_PRINT && !m_publish_host) {
+                for (const auto& option : project_process_options)
+                    if (page->title() == option.page)
+                        get_sys_and_mod_flags(option.field, sys_page, modified_page);
+            }
             if (page->title() == "General") {
                 std::initializer_list<const char*> optional_keys{ "extruders_count", "printable_area" };
                 for (auto &opt_key : optional_keys) {
@@ -1966,15 +2135,13 @@ void Tab::update_undo_buttons()
     // A publish tab has no undo button.
     if (m_undo_btn == nullptr)
         return;
-    // BBS: restore all pages in preset
-    if(m_type==Preset::TYPE_PRINT){
-        bool visible=m_presets->get_edited_preset().is_dirty && !m_searching;
-        if(m_undo_btn->Show(visible))m_top_panel->Layout();
-    }
-    m_undo_btn->        SetBitmap_(m_presets->get_edited_preset().is_dirty ? m_bmp_value_revert: m_bmp_white_bullet);
-    //m_undo_to_sys_btn-> SetBitmap_(m_is_nonsys_values   ? *m_bmp_non_system : m_bmp_value_lock);
-
-    m_undo_btn->SetToolTip(m_presets->get_edited_preset().is_dirty ? _L("Click to reset all settings to the last saved preset.") : m_ttg_white_bullet);
+    const bool project = m_type == Preset::TYPE_PRINT && !m_publish_host && has_project_process_overrides();
+    const bool dirty = project || m_presets->get_edited_preset().is_dirty;
+    if (m_type == Preset::TYPE_PRINT && m_undo_btn->Show(dirty && !m_searching))
+        m_top_panel->Layout();
+    m_undo_btn->SetBitmap_(dirty ? m_bmp_value_revert : m_bmp_white_bullet);
+    m_undo_btn->SetToolTip(project ? _L("Reset Process settings to the saved preset and disable project overrides. Saved masks are kept.") :
+                           dirty ? _L("Click to reset all settings to the last saved preset.") : m_ttg_white_bullet);
     //m_undo_to_sys_btn->SetToolTip(m_is_nonsys_values ? *m_ttg_non_system : m_ttg_value_lock);
 }
 
@@ -1990,6 +2157,13 @@ void Tab::on_roll_back_value(const bool to_sys /*= true*/)
     }
     else {
         // BBS: restore all pages in preset
+        if (m_type == Preset::TYPE_PRINT && !m_publish_host && has_project_process_overrides()) {
+            reset_project_process();
+            if (!m_presets->get_edited_preset().is_dirty) {
+                update_changed_ui();
+                return;
+            }
+        }
         if (!m_presets->get_edited_preset().is_dirty) return;
         os = osInitValue;
     }
@@ -4104,86 +4278,14 @@ void TabPrint::build()
         optgroup->append_single_option_line("interlocking_depth", "multimaterial_settings_advanced#interlocking-depth");
         optgroup->append_single_option_line("interlocking_boundary_avoidance", "multimaterial_settings_advanced#interlocking-boundary-avoidance");
 
-    page = add_options_page(L("Surface & Toolpath"), "fuzzy_skin");
-        auto appendProjectSwitch=[this,&optgroup](char id){
+    page = add_options_page(L("Surface"), "fuzzy_skin");
+        auto appendProjectSwitch=[&optgroup](char id){
                 ConfigOptionDef def;
                 def.label=id=='S'?"SVG infill":id=='L'?"Brick Layers":id=='T'?"Fuzzy top":id=='W'?"Wave overhangs":"Conformal infill";
                 def.tooltip=id=='S'?"Experimental. Choose an SVG tile with paths inside its page. Sparse density controls repeat spacing. Uses the selected pattern on unsupported regions. Turn off and on to replace.":id=='L'?"Experimental. Requires 2 walls, inner/outer order. Offsets the inner wall by half a layer on vertical sections only.":id=='W'?"Experimental wave fronts on external bridge infill.":id=='C'?"Experimental radial sparse infill. Falls back to the selected pattern on unsupported areas.":"Experimental top surface texture. Adds small Z lifts along top infill lines. Disable ironing.";
-                Line line{def.label,def.tooltip};
-                line.append_option(Option{def,std::string("plus_project_")+id});
-                line.widget=[this,id,tip=def.tooltip](wxWindow* parent)->wxSizer*{
-                    auto* btn=new ::CheckBox(parent);
-                    btn->SetToolTip(wxString::FromUTF8(tip));
-                    const std::string option=id=='S'?"OrcaPlusSvgInfill":id=='L'?"OrcaPlusWallPass":id=='W'?"OrcaPlusWave":id=='C'?"OrcaPlusConformal":"OrcaPlusPathEffects";
-                    auto enabled=[id,option]{
-                        auto* pl=wxGetApp().plater();if(!pl || !pl->model().model_info)return false;
-                        const auto& meta=pl->model().model_info->metadata_items;
-                        auto it=meta.find(option);
-                        if(id=='S')return it!=meta.end() && !it->second.empty();
-                        if(id=='L')return it!=meta.end() && it->second=="brick";
-                        if(id=='W' || id=='C')return it!=meta.end() && it->second=="1";
-                        return it!=meta.end() && (it->second=="BT" || it->second==std::string(1,id));
-                    };
-                    btn->SetValue(enabled());
-                    btn->Bind(wxEVT_UPDATE_UI,[btn,enabled](wxUpdateUIEvent& e){
-                        const bool current=enabled();
-                        if(btn->GetValue()!=current)btn->SetValue(current);
-                        e.Skip();
-                    });
-                    btn->Bind(wxEVT_TOGGLEBUTTON,[this,id,enabled,option](wxCommandEvent& e){
-                        e.Skip();
-                        auto* pl=wxGetApp().plater();if(!pl)return;
-                        if(id=='L' && !enabled() && m_config){
-                            if(m_config->opt_float("layer_height")<.16 || m_config->opt_bool("spiral_mode") ||
-                               m_config->opt_float("fine_layer_height")>0. ||
-                               (m_config->opt_serialize("fuzzy_skin")!="none" && m_config->opt_serialize("fuzzy_skin")!="disabled_fuzzy")){
-                                plusNotice("Use at least 0.16 mm layer height. Turn off Fine layers, Fuzzy skin and Spiral vase. Only matching vertical sections without holes are supported.","Brick Layers",wxOK,pl);
-                                return;
-                            }
-                            if(m_config->opt_int("wall_loops")!=2 || m_config->opt_serialize("wall_sequence")!="inner wall/outer wall"){
-                                if(plusNotice("Brick Layers requires two walls with inner/outer order. Apply these settings?","Brick Layers",wxYES_NO,pl)!=wxYES)return;
-                                try{apply_preset_config_values({{"wall_loops","2"},{"wall_sequence","inner wall/outer wall"}});}
-                                catch(const std::exception& err){plusNotice(wxString::FromUTF8(err.what()),"Brick Layers",wxOK,pl);return;}
-                            }
-                        }
-                        auto& info=pl->model().model_info;
-                        auto next=info?std::make_shared<ModelInfo>(*info):std::make_shared<ModelInfo>();
-                        auto& meta=next->metadata_items;
-                        if(id=='L'){
-                            if(enabled())meta.erase(option);else meta[option]="brick";
-                        }else if(id=='S'){
-                            if(enabled())meta.erase(option);
-                            else{
-                                wxFileDialog dialog(pl,"Select SVG infill tile",wxEmptyString,wxEmptyString,"SVG (*.svg)|*.svg",wxFD_OPEN|wxFD_FILE_MUST_EXIST);
-                                if(dialog.ShowModal()!=wxID_OK)return;
-                                auto tile=plus_read_svg_tile(dialog.GetPath());
-                                if(tile.empty()){
-                                    plusNotice("Use a simpler SVG with visible vector paths inside its page (max 2 MB).","SVG infill",wxOK,pl);
-                                    return;
-                                }
-                                meta.erase("OrcaPlusConformal");
-                                meta[option]=std::move(tile);
-                            }
-                        }else if(id=='W' || id=='C'){
-                            if(enabled())meta.erase(option);
-                            else{
-                                if(id=='C')meta.erase("OrcaPlusSvgInfill");
-                                meta[option]="1";
-                            }
-                        }else{
-                        auto& flags=meta["OrcaPlusPathEffects"];
-                        bool b=flags=="B" || flags=="BT",t=flags=="T" || flags=="BT";
-                        t=!enabled();
-                        flags=b?(t?"BT":"B"):(t?"T":"");
-                        if(flags.empty())meta.erase("OrcaPlusPathEffects");
-                        }
-                        info=next;pl->set_plater_dirty(true);pl->schedule_background_process();pl->set_current_canvas_as_dirty();
-                    });
-                    auto* row=new wxBoxSizer(wxHORIZONTAL);
-                    row->Add(btn,0,wxALIGN_CENTER_VERTICAL);
-                    return row;
-                };
-                optgroup->append_line(line);
+                def.type = coBool;
+                def.set_default_value(new ConfigOptionBool(false));
+                optgroup->append_single_option_line(Option{def, std::string("plus_project_") + id});
         };
         optgroup = page->new_optgroup("", L"fuzzy_skin");
         {
@@ -4264,20 +4366,30 @@ void TabPrint::build()
                         if(layout(i).tile.Contains(pos))return i;
                     return -1;
                 };
-                panel->Bind(wxEVT_PAINT,[panel,cache,refresh,layout](wxPaintEvent&){
+                panel->Bind(wxEVT_UPDATE_UI, [panel, cache](wxUpdateUIEvent& e) {
+                    e.Skip();
+                    auto* plater = wxGetApp().plater();
+                    if (!plater) return;
+                    const auto& info = plater->model().model_info;
+                    if (cache->info.owner_before(info) || info.owner_before(cache->info))
+                        panel->Refresh(false);
+                });
+                panel->Bind(wxEVT_PAINT,[this,panel,cache,refresh,layout](wxPaintEvent&){
                     refresh();wxAutoBufferedPaintDC dc(panel);
                     dc.SetBackground(wxBrush(panel->GetParent()->GetBackgroundColour()));dc.Clear();
                     for(int i=1;i<=3;++i){
                         const auto area=layout(i);
                         const auto& r=area.tile;
                         const bool on=cache->active==i;
-                        dc.SetPen(wxPen(on?wxColour("#FF975A"):wxColour("#57575E"),panel->FromDIP(on?2:1)));
+                        dc.SetPen(wxPen(on?PlusTheme::color(7):wxColour("#57575E"),panel->FromDIP(on?2:1)));
                         dc.SetBrush(wxBrush(wxColour("#222228")));dc.DrawRoundedRectangle(r,panel->FromDIP(4));
                         dc.SetTextForeground(*wxWHITE);
                         dc.SetFont(Label::Body_12);
                         auto& img=cache->images[i-1];
                         if(img.IsOk())dc.DrawBitmap(img,r.x+(r.width-img.GetWidth())/2,r.y+(r.height-img.GetHeight())/2,true);
                         else dc.DrawLabel("+",r,wxALIGN_CENTER);
+                        if (on)
+                            dc.DrawBitmap(m_bmp_value_revert.bmp(), r.x + panel->FromDIP(3), r.y + panel->FromDIP(3), true);
                         if(cache->hover!=i)continue;
                         dc.SetPen(*wxTRANSPARENT_PEN);
                         auto font=Label::Body_12;font.SetPixelSize(wxSize(0,panel->FromDIP(10)));dc.SetFont(font);
@@ -4350,9 +4462,9 @@ void TabPrint::build()
                         }
                         meta["OrcaPlusMaskActive"]=std::to_string(i);
                     }
-                    info=next;PlusMasks::overlay=-1;PlusMasks::overlaySource.reset();
-                    pl->set_plater_dirty(true);pl->schedule_background_process();pl->set_current_canvas_as_dirty();
-                    if(auto* list=wxGetApp().obj_list())list->Refresh();
+                    commit_project_process(*pl, std::move(next), true);
+                    if (auto* tab = wxGetApp().get_tab(Preset::TYPE_PRINT))
+                        tab->update_changed_ui();
                     panel->Refresh(false);
                 });
                 s->Add(panel,0,wxEXPAND);
@@ -4378,9 +4490,38 @@ void TabPrint::build()
                 auto* path=new wxPanel(parent,wxID_ANY);
                 path->SetBackgroundStyle(wxBG_STYLE_PAINT);
                 path->SetMinSize(parent->FromDIP(wxSize(220,490)));
-                path->Bind(wxEVT_MOTION,[path](wxMouseEvent& e){
+                // Structure replaces hidden preset controls. Draw their reset targets next
+                // to the visible values and delegate each click to the owning option group.
+                using ResetTargets = std::vector<std::pair<wxRect, std::string>>;
+                auto targets = std::make_shared<ResetTargets>();
+                auto resetKey = [targets](const wxPoint& pos) -> std::string {
+                    for (const auto& target : *targets)
+                        if (target.first.Contains(pos))
+                            return target.second;
+                    return {};
+                };
+                auto owner = [this](const std::string& key) -> Tab* {
+                    // The layer height buttons edit the global Process tab.
+                    return key == "layer_height" ? wxGetApp().get_tab(Preset::TYPE_PRINT) : this;
+                };
+                auto modified = [owner](const std::string& key) {
+                    auto* tab = owner(key);
+                    if (!tab || tab->is_publish_host()) return false;
+                    bool system = true, changed = false;
+                    tab->get_sys_and_mod_flags(key, system, changed);
+                    return dynamic_cast<TabPrintModel*>(tab) ? !system : changed;
+                };
+                auto structureKeys = [](bool blobs) {
+                    return std::array<const char*, 10>{
+                        blobs ? "fuzzy_skin_persistence" : "fuzzy_skin_thickness", "fuzzy_skin_scale",
+                        blobs ? "fuzzy_skin_point_distance" : "fuzzy_skin_persistence", "fuzzy_skin_ripple_offset",
+                        "layer_height", "fuzzy_skin_layers_between_ripple_offset", "fuzzy_skin_point_distance",
+                        "fuzzy_skin_octaves", "fuzzy_skin_ripples_per_layer", "sparse_infill_density"
+                    };
+                };
+                path->Bind(wxEVT_MOTION,[path,resetKey](wxMouseEvent& e){
                     int y=path->ToDIP(e.GetY())-28;
-                    path->SetCursor((y>=26 && y<113)||(y>=320 && y<392)?wxCURSOR_HAND:wxCURSOR_ARROW);
+                    path->SetCursor(!resetKey(e.GetPosition()).empty()||(y>=26 && y<113)||(y>=320 && y<392)?wxCURSOR_HAND:wxCURSOR_ARROW);
                     if(path->HasCapture() && e.LeftIsDown()){
                         wxMouseEvent drag(e);drag.SetEventType(wxEVT_LEFT_DOWN);
                         drag.SetY(path->FromDIP(28+std::clamp(y,320,391)));
@@ -4397,7 +4538,7 @@ void TabPrint::build()
                 path->Show(state().enabled);
                 s->Add(path,0,wxEXPAND);
                 parent->SetMinSize(path->IsShown()?wxDefaultSize:wxSize(-1,0));
-                parent->Bind(wxEVT_UPDATE_UI,[path,state,old=std::array<double,13>{}](wxUpdateUIEvent& e)mutable{
+                parent->Bind(wxEVT_UPDATE_UI,[path,state,structureKeys,modified,old=std::array<double,13>{},oldFlags=0](wxUpdateUIEvent& e)mutable{
                     e.Skip();
                     const auto v=state();
                     if(path->IsShown()!=v.enabled){
@@ -4413,9 +4554,13 @@ void TabPrint::build()
                     if(!v.enabled)return;
                     const auto& p=v.profile;
                     const std::array<double,13> key{double(v.paintedOnly),v.nozzle,v.layer,v.infill,double(p.kind),p.depth,p.pitch,p.shape,p.drift,double(v.spiral),p.length,p.tilt,double(p.bundle)};
-                    if(old!=key){old=key;path->Refresh(false);}
+                    int flags = 0;
+                    for (const auto* name : structureKeys(p.kind >= 7))
+                        flags = (flags << 1) | int(modified(name));
+                    if(old!=key || flags!=oldFlags){old=key;oldFlags=flags;path->Refresh(false);}
                 });
-                path->Bind(wxEVT_PAINT,[path,state](wxPaintEvent&){
+                path->Bind(wxEVT_PAINT,[this,path,state,structureKeys,modified,targets](wxPaintEvent&){
+                    targets->clear();
                     wxAutoBufferedPaintDC dc(path);
                     auto d=[path](int n){return path->FromDIP(n);};
                     dc.SetBackground(wxBrush(path->GetParent()->GetBackgroundColour()));dc.Clear();
@@ -4435,8 +4580,20 @@ void TabPrint::build()
                     cell(0,0,w/2-d(2),"Non-Planar",!blobs);
                     cell(w/2+d(2),0,w/2-d(2),"Blobs",blobs);
                     dc.SetDeviceOrigin(0,d(28));
-                    dc.SetTextForeground(path->GetParent()->GetForegroundColour());
-                    dc.DrawLabel("Structure:",wxRect(0,0,d(80),d(22)),wxALIGN_CENTER_VERTICAL);
+                    const auto keys = structureKeys(blobs);
+                    auto reset = [&](int row, int right, int y) {
+                        const bool changed = modified(keys[row]);
+                        dc.SetTextForeground(changed ? PlusTheme::color(7) : path->GetParent()->GetForegroundColour());
+                        if (!changed) return 0;
+                        const auto& icon = m_bmp_value_revert.bmp();
+                        const int size = d(22);
+                        const int x = right - size;
+                        dc.DrawBitmap(icon, x + (size - icon.GetWidth()) / 2, d(y) + (size - icon.GetHeight()) / 2, true);
+                        targets->emplace_back(wxRect(x, d(y + 28), size, size), keys[row]);
+                        return size;
+                    };
+                    const int structureIcon = reset(8, d(82), 0);
+                    dc.DrawLabel("Structure:",wxRect(0,0,d(82)-structureIcon,d(22)),wxALIGN_CENTER_VERTICAL);
                     cell(d(82),0,w-d(82),wxString::FromUTF8(PlusPath::names[p.kind])+wxString(L"    \u25BE"));
                     dc.SetBrush(wxBrush(wxColour("#18181D")));dc.DrawRoundedRectangle(0,d(26),w,d(87),d(4));
                     dc.SetPen(wxPen(wxColour("#FFAE78")));
@@ -4452,9 +4609,9 @@ void TabPrint::build()
                     }
                     for(int i=0;i<8;++i){
                         if((i>=6 && p.kind!=0)||(i==5 && p.kind==1)||labels[i].empty())continue;
-                    const int y=117+i*25;
-                        dc.SetTextForeground(path->GetParent()->GetForegroundColour());
-                        dc.DrawLabel(labels[i],wxRect(0,d(y),w-d(112),d(22)),wxALIGN_CENTER_VERTICAL);
+                        const int y=117+i*25;
+                        const int icon = reset(i, w-d(110), y);
+                        dc.DrawLabel(labels[i],wxRect(0,d(y),w-d(112)-icon,d(22)),wxALIGN_CENTER_VERTICAL);
                         cell(w-d(110),y,d(23),"-");
                         cell(w-d(85),y,d(60),wxString::Format("%.2f",vals[i]));
                         cell(w-d(23),y,d(23),"+");
@@ -4486,12 +4643,28 @@ void TabPrint::build()
                         }
                     }
                     cell(0,397,w/2-d(2),wxString::Format("%.1f mm preset",v.nozzle));
-                    cell(w/2+d(2),397,w/2-d(2),v.spiral?"Infill off (vase)":wxString::Format("Infill  %.0f%%",v.infill));
+                    const int infillIcon = v.spiral ? 0 : reset(9, w, 397);
+                    cell(w/2+d(2),397,w/2-d(2)-infillIcon,v.spiral?"Infill off (vase)":wxString::Format("Infill  %.0f%%",v.infill));
                     dc.SetTextForeground(path->GetParent()->GetForegroundColour());
                     dc.DrawLabel(v.paintedOnly?"Paint a surface or use Contour":blobs?"Dots on walls / flow if unmasked":p.kind==2||(p.kind==0 && p.tilt>0)?"Z*   Spiral vase / single region":"XY wall texture",wxRect(0,d(421),w,d(23)),wxALIGN_CENTER);
                 });
-                path->Bind(wxEVT_LEFT_DOWN,[this,path,state,previousInfill=15.](wxMouseEvent& e)mutable{
+                path->Bind(wxEVT_LEFT_DOWN,[this,path,state,owner,resetKey,modified,previousInfill=15.](wxMouseEvent& e)mutable{
                     auto v=state();if(!v.enabled || !m_config)return;
+                    const auto restore = resetKey(e.GetPosition());
+                    if (!restore.empty()) {
+                        if (!modified(restore)) return;
+                        auto* tab = owner(restore);
+                        for (const auto& page : tab->pages())
+                            for (const auto& group : page->m_optgroups)
+                                if (group->opt_map().count(restore)) {
+                                    if (dynamic_cast<TabPrintModel*>(tab))
+                                        group->back_to_sys_value(restore);
+                                    else
+                                        group->back_to_initial_value(restore);
+                                    return;
+                                }
+                        return;
+                    }
                     auto p=v.profile;
                     const int y=path->ToDIP(e.GetY())-28,w=path->GetClientSize().x,x=e.GetX();
                     auto set=[this](std::string key,double val){
@@ -4594,9 +4767,10 @@ void TabPrint::build()
         optgroup->append_single_option_line("fuzzy_skin_ripples_per_layer", "others_settings_fuzzy_skin#ripples-per-layer");
         optgroup->append_single_option_line("fuzzy_skin_ripple_offset", "others_settings_fuzzy_skin#ripple-offset");
         optgroup->append_single_option_line("fuzzy_skin_layers_between_ripple_offset", "others_settings_fuzzy_skin#layers-between-ripple-offset");
-        if(!dynamic_cast<TabPrintModel*>(this))appendProjectSwitch('T');
+        if(m_type == Preset::TYPE_PRINT && !m_publish_host)appendProjectSwitch('T');
         optgroup->append_single_option_line("fuzzy_skin_first_layer", "others_settings_fuzzy_skin#apply-fuzzy-skin-to-first-layer");
 
+    page = add_options_page(L("Toolpath"), "param_spiralinset");
         optgroup = page->new_optgroup(L("Vase"), L"param_special");
         optgroup->append_single_option_line("spiral_mode", "others_settings_special_mode#spiral-vase");
         optgroup->append_single_option_line("spiral_mode_smooth", "others_settings_special_mode#smooth-spiral");
@@ -4619,7 +4793,7 @@ void TabPrint::build()
         optgroup->append_single_option_line("fine_layer_speed");
         optgroup->append_single_option_line("fine_layer_joint_speed");
         optgroup->append_single_option_line("fine_layer_acceleration");
-        if(!dynamic_cast<TabPrintModel*>(this)){
+        if(m_type == Preset::TYPE_PRINT && !m_publish_host){
             for(char id:{'W','C','S','L'})appendProjectSwitch(id);
             for(int i=1;i<=3;++i){
                 ConfigOptionDef def;
@@ -5543,12 +5717,14 @@ void TabPrintLayer::build()
 {
     TabPrintModel::build();
 
-    const auto surface=std::find_if(m_pages.begin(),m_pages.end(),[](const PageShp& p){
-        return p->title()==L("Surface & Toolpath");
+    const auto toolpath = std::find_if(m_pages.begin(), m_pages.end(), [](const PageShp& page) {
+        return page->title() == L("Toolpath");
     });
-    if(surface==m_pages.end())return;
-    auto optgroup=(*surface)->get_optgroup(L("Vase"));
-    if(!optgroup)optgroup=(*surface)->new_optgroup(L("Vase"),L"param_special");
+    if (toolpath == m_pages.end())
+        return;
+    auto optgroup = (*toolpath)->get_optgroup(L("Vase"));
+    if (!optgroup)
+        optgroup = (*toolpath)->new_optgroup(L("Vase"), L"param_special");
     optgroup->have_sys_config = [this] { m_back_to_sys = true; return true; };
     optgroup->append_single_option_line("range_spiral_mode", "others_settings_special_mode#spiral-vase");
     optgroup->append_single_option_line("range_spiral_mode_smooth", "others_settings_special_mode#smooth-spiral");
@@ -11106,7 +11282,7 @@ bool Page::activate_group(size_t i, ConfigOptionMode mode, std::function<void()>
         group->custom_ctrl->set_option_state_registry(&static_cast<Tab*>(m_tab_owner)->option_state_registry());
     m_visibility_applied = false;
     int margin = group->is_legend_line() ? (wxLEFT | wxTOP) : wxALL;
-    if (m_title == L("Surface & Toolpath") && group->icon == L"fuzzy_skin") {
+    if (m_title == L("Surface") && group->icon == L"fuzzy_skin") {
         // Full-width widgets come with an empty helper row and a padded
         // wrapper. Neither should reserve vertical space when Structure is off.
         for (size_t j = 0; j < group->sizer->GetItemCount(); ++j) {
@@ -11128,6 +11304,28 @@ bool Page::activate_group(size_t i, ConfigOptionMode mode, std::function<void()>
     if (i == 0) group->stb->Hide();
 #endif
     group->reload_config();
+    if (m_title == "Surface" || m_title == "Toolpath") {
+        // A regular checkbox supplies the standard label, hit targets and reset icon.
+        // Only its read/write callbacks differ from a preset-backed Field.
+        auto* tab = static_cast<Tab*>(m_tab_owner);
+        for (const auto& option : project_process_options) {
+            if (Field* field = group->get_field(option.field)) {
+                field->set_value(boost::any(project_process_enabled(option)), false);
+                field->m_on_change = [tab, option](const std::string&, const boost::any& value) {
+                    if (boost::any_cast<bool>(value))
+                        enable_project_process(*tab, option);
+                    else
+                        reset_project_process(option.id);
+                    // Also restore the actual state on a cancelled SVG or Brick Layers dialog.
+                    tab->update_changed_ui();
+                };
+                field->m_back_to_initial_value = field->m_back_to_sys_value = [tab, option](const std::string&) {
+                    reset_project_process(option.id);
+                    tab->update_changed_ui();
+                };
+            }
+        }
+    }
     return true;
 }
 

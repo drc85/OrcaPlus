@@ -48,7 +48,7 @@ Start with the [tool dispatcher](../source/src/slic3r/GUI/OrcaPlusToolbox.hpp) a
 
 First decide whether a setting belongs to a print configuration or one project. This determines override behavior, persistence and the tests to add.
 
-1. Inspect [Tab.cpp](../source/src/slic3r/GUI/Tab.cpp) for **Surface & Toolpath** controls and [PrintConfig.cpp](../source/src/libslic3r/PrintConfig.cpp) for typed settings. For example, `fine_layer_height` supports region overrides. Project switches such as `OrcaPlusWave` and `OrcaPlusConformal` live in model metadata.
+1. Inspect [Tab.cpp](../source/src/slic3r/GUI/Tab.cpp) for **Surface** and **Toolpath** controls and [PrintConfig.cpp](../source/src/libslic3r/PrintConfig.cpp) for typed settings. For example, `fine_layer_height` supports region overrides. Project switches such as `OrcaPlusWave` and `OrcaPlusConformal` live in model metadata.
 2. Follow [3MF serialization](../source/src/libslic3r/Format/bbs_3mf.cpp) for persistent project data. The normalized SVG tile and `OrcaPlusMask01` through `OrcaPlusMask03` travel with the project. Verify that the project reopens after moving the original SVG away.
 3. Slice an unchanged reference part, change one setting, then compare the same layers and extrusion roles in the exported G-code. **Live Slice 3D** previews perimeter geometry on a copy with pipeline plugins disabled. Final extrusion, infill and plugin effects need a full slice.
 
