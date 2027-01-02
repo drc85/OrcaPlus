@@ -54,7 +54,7 @@ Click a screenshot to enlarge it above the description. Click it again to collap
   <table align="right"><tr><td width="328" height="246"><strong><a href="docs/OrcaPlus-Guide.md#creator">Creator</a></strong><br>Custom Vases with lofts, editable profiles, twist, hollow walls, rims and Voronoi openings</td></tr></table>
 </td></tr>
 <tr><td width="796">
-  <table align="left"><tr><td align="center" width="426"><details><summary><picture><img src="docs/images/orca-plus/transform.png" width="100%" alt="Transform gizmo on a painted cube with Move, Rotate and Scale controls"></picture></summary><hr width="710"></details></td></tr></table>
+  <table align="left"><tr><td align="center" width="426"><details><summary><picture><img src="docs/images/orca-plus/transform.png" width="100%" alt="Combined Transform tool with rotation rings, move arrows and square scale handles"></picture></summary><hr width="710"></details></td></tr></table>
   <table align="right"><tr><td width="328" height="246"><strong><a href="docs/OrcaPlus-Guide.md#workspace-controls">Transform</a></strong><br>Move, rotate and scale together · Alt-drag for an independent copy</td></tr></table>
 </td></tr>
 <tr><td width="796">

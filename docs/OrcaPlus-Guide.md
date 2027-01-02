@@ -139,7 +139,7 @@ Open **Extras** in the top right to reach **Library**, **Project** and tools for
 - **Workspace preferences** — Set movement increments, rotation snapping, startup behavior, sound and asset folders. Tune thumbnail size and grid density. Tool sliders respond to the mouse wheel immediately. In the settings panel, hover over a slider for 750 ms before scrolling to change its value.
 
 <p align="center">
-  <a href="images/orca-plus/transform.png"><img src="images/orca-plus/transform.png" width="640" alt="Transform gizmo on a painted cube with Move, Rotate and Scale controls"></a><br>
+  <a href="images/orca-plus/transform.png"><img src="images/orca-plus/transform.png" width="640" alt="Combined Transform tool with rotation rings, move arrows and square scale handles"></a><br>
   <em>Transform a model with the on-plate handles or enter exact values in the panel.</em>
 </p>
 
