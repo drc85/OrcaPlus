@@ -42,7 +42,7 @@ Select a tool name for instructions. Click a screenshot to expand it below its d
 <tbody>
 <tr><th colspan="2" align="left"><a name="new-tools"></a><strong>🛠️ New Tools</strong> &nbsp;·&nbsp; <strong>Prepare</strong> &nbsp; · &nbsp; <a href="docs/OrcaPlus-Guide.md#modeling-on-the-plate">Modeling</a> · <a href="docs/OrcaPlus-Guide.md#painting-stamps-and-masks">Painting</a></th></tr>
 <tr><td colspan="2">
-  <table align="right"><tr><td width="330" height="262"><strong><a href="docs/OrcaPlus-Guide.md#creator">Creator</a></strong><br>Custom lofts, editable profiles, twist, hollow walls, rims and Voronoi openings</td></tr></table>
+  <table align="right"><tr><td width="330" height="262"><strong><a href="docs/OrcaPlus-Guide.md#creator">Creator</a></strong><br>Custom Vases with lofts, editable profiles, twist, hollow walls, rims and Voronoi openings</td></tr></table>
   <table align="left"><tr><td width="445"><details><summary><picture><img src="docs/images/orca-plus/creator-vase.png" width="100%" alt="Creator vase with an editable profile and three width handles"></picture></summary><hr width="762"></details></td></tr></table>
 </td></tr>
 <tr><td colspan="2">
