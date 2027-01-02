@@ -1,4 +1,4 @@
-<img width="1695" height="780" alt="Screenshot 2027-01-02 024529" src="https://github.com/user-attachments/assets/fe886d4c-fa80-45d7-8ba8-ef728b8ebe0e" />
+
 # Orca+
 
 **[Download 1.0.4 BETA for Windows x64](https://github.com/drc85/OrcaPlus/releases/download/v1.0.4/OrcaPlus-1.0.4-Windows-x64-Portable-Core.zip)** · [Features](#feature-overview) · [Guide](docs/OrcaPlus-Guide.md) · [Changelog](CHANGELOG.md) · [Credits](#credits-and-license) · [Report a bug](https://github.com/drc85/OrcaPlus/issues)
