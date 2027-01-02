@@ -330,7 +330,13 @@ Enable **SVG Infill** and choose a drawing with line paths inside the SVG page. 
 - **Camera preview** — Request a time-stamped still before playback or on hover when supported. A non-live label distinguishes the last frame from a live stream.
 
 <p align="center">
-  <a href="https://github.com/user-attachments/assets/a905caef-2f2b-4d9f-879f-432628022fd2"><img src="https://github.com/user-attachments/assets/a905caef-2f2b-4d9f-879f-432628022fd2" width="640" alt="Bambu Lab printer controls in Orca+"></a>
+  <a href="images/orca-plus/h3c-nozzle-settings.png"><img src="images/orca-plus/h3c-nozzle-settings.png" width="800" alt="Bambu Lab H3C Nozzle Settings with slot 6 selected in the nine-slot hotend rack"></a><br>
+  <em>Select a slot to edit its nozzle. Here, slot 6 uses a 0.4 mm Standard nozzle and slot 8 uses TPU285.</em>
+</p>
+
+<p align="center">
+  <a href="images/orca-plus/h3c-device.png"><img src="images/orca-plus/h3c-device.png" width="800" alt="Bambu Lab H3C Status with the camera feed, hotend rack controls and nine filament positions"></a><br>
+  <em>In <strong>Device</strong>, the hotend rack controls sit below the bed controls. The <strong>Filament</strong> tab shows which positions are empty.</em>
 </p>
 
 ### Snapmaker U1
@@ -344,8 +350,13 @@ Enable **SVG Infill** and choose a drawing with line paths inside the SVG page. 
 - **After sending** — **Switch to Device after sending** is on by default. The dashboard opens after a successful transfer if the same printer is still selected.
 
 <p align="center">
-  <a href="images/orca-plus/snapmaker-u1.png"><img src="images/orca-plus/snapmaker-u1.png" width="640" alt="Snapmaker U1 printer tab with four 0.4 mm toolhead cards"></a><br>
+  <a href="images/orca-plus/snapmaker-u1.png"><img src="images/orca-plus/snapmaker-u1.png" width="640" alt="Snapmaker U1 build plate and four toolhead cards with T1 selected"></a><br>
   <em>Check all four toolheads in the Snapmaker U1 printer tab.</em>
+</p>
+
+<p align="center">
+  <a href="images/orca-plus/snapmaker-u1-device.png"><img src="images/orca-plus/snapmaker-u1-device.png" width="800" alt="SnOrca dashboard with the U1 offline, motion controls, camera panel and four toolheads"></a><br>
+  <em>I deliberately left the U1 disconnected so you can see the red <strong>Connect U1 through IP first</strong> message at the top right. Click <strong>IP settings</strong> beside it to enter the printer’s IP address.</em>
 </p>
 
 ### Windows notifications

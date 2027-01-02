@@ -134,15 +134,22 @@ Select a tool name for instructions. Click a screenshot to expand it below its d
 </td></tr>
 <tr><td colspan="2"><strong><a href="docs/OrcaPlus-Guide.md#color-repair-and-masks">Paint and texture bleed</a></strong> · Color / Texture<br>Independent edge extensions that preserve the stored mask</td></tr>
 <tr><td colspan="2">
-  <table align="right"><tr><td width="330" height="262"><strong><a href="docs/OrcaPlus-Guide.md#snapmaker-u1">Snapmaker U1</a></strong> · Device → IP settings<br>SnOrca dashboard, Mainsail switch, live camera, job preview and four toolheads</td></tr></table>
-  <table align="left"><tr><td width="445"><details><summary><picture><img src="docs/images/orca-plus/snapmaker-u1.png" width="100%" alt="Snapmaker U1 printer tab with four 0.4 mm toolhead cards"></picture></summary><hr width="762"></details></td></tr></table>
+  <table align="right"><tr><td width="330" height="262"><strong><a href="docs/OrcaPlus-Guide.md#snapmaker-u1">Snapmaker U1 toolheads</a></strong> · Prepare → Printer<br>Check nozzle size and type for T1 through T4. Select a toolhead to review its settings.</td></tr></table>
+  <table align="left"><tr><td width="445"><details><summary><picture><img src="docs/images/orca-plus/snapmaker-u1.png" width="100%" alt="Snapmaker U1 build plate and four toolhead cards with T1 selected"></picture></summary><hr width="762"></details></td></tr></table>
+</td></tr>
+<tr><td colspan="2">
+  <table align="right"><tr><td width="330" height="262"><strong><a href="docs/OrcaPlus-Guide.md#snapmaker-u1">U1 dashboard</a></strong> · Device → SnOrca<br>I left the U1 disconnected on purpose to show the red <strong>Connect U1 through IP first</strong> prompt. Click <strong>IP settings</strong> next to it to enter the printer’s IP address.</td></tr></table>
+  <table align="left"><tr><td width="445"><details><summary><picture><img src="docs/images/orca-plus/snapmaker-u1-device.png" width="100%" alt="SnOrca dashboard with the U1 offline, motion controls, camera panel and four toolheads"></picture></summary><hr width="762"></details></td></tr></table>
 </td></tr>
 <tr><td colspan="2"><strong><a href="docs/OrcaPlus-Guide.md#snapmaker-u1">U1 filament sync</a></strong> · Filament → Sync<br>Mapping and Overwriting previews · Empty heads skipped, tool numbers preserved</td></tr>
 <tr><td colspan="2"><strong><a href="docs/OrcaPlus-Guide.md#snapmaker-u1">U1 print setup</a></strong> · Print Preprocessing<br>Color assignment, flow calibration, time-lapse, leveling and automatic switch to Device</td></tr>
-<tr><td colspan="2"><strong><a href="docs/OrcaPlus-Guide.md#bambu-lab-h3c-and-p3c">Bambu nozzle editor</a></strong> · Printer → Nozzle Settings<br>H3C nine-slot and P3C seven-slot racks · Diameter, flow type, empty slots and rack sync</td></tr>
 <tr><td colspan="2">
-  <table align="right"><tr><td width="330" height="262"><strong><a href="docs/OrcaPlus-Guide.md#bambu-lab-h3c-and-p3c">Bambu Device</a></strong> · Device<br>Rack movement, hotend status, external AMS setup and camera stills where supported</td></tr></table>
-  <table align="left"><tr><td width="445"><details><summary><picture><img src="https://github.com/user-attachments/assets/a905caef-2f2b-4d9f-879f-432628022fd2" width="100%" alt="Bambu Lab printer controls in Orca+"></picture></summary><hr width="762"></details></td></tr></table>
+  <table align="right"><tr><td width="330" height="262"><strong><a href="docs/OrcaPlus-Guide.md#bambu-lab-h3c-and-p3c">Bambu nozzle editor</a></strong> · Printer → Nozzle Settings<br>Set diameter and flow type, mark empty slots or sync the rack. The H3C has nine slots and the P3C has seven.</td></tr></table>
+  <table align="left"><tr><td width="445"><details><summary><picture><img src="docs/images/orca-plus/h3c-nozzle-settings.png" width="100%" alt="Bambu Lab H3C Nozzle Settings with slot 6 selected in the nine-slot hotend rack"></picture></summary><hr width="762"></details></td></tr></table>
+</td></tr>
+<tr><td colspan="2">
+  <table align="right"><tr><td width="330" height="262"><strong><a href="docs/OrcaPlus-Guide.md#bambu-lab-h3c-and-p3c">Bambu Device</a></strong> · Device → Status<br>Monitor the camera, move the hotend rack and check filament assignments. Configure an external AMS where supported.</td></tr></table>
+  <table align="left"><tr><td width="445"><details><summary><picture><img src="docs/images/orca-plus/h3c-device.png" width="100%" alt="Bambu Lab H3C Status with the camera feed, hotend rack controls and nine filament positions"></picture></summary><hr width="762"></details></td></tr></table>
 </td></tr>
 <tr><td colspan="2"><strong><a href="docs/OrcaPlus-Guide.md#bambu-lab-h3c-and-p3c">AMS sync</a></strong> · Filament → Sync<br>Before-and-after color previews, unused spools and identical-color merging</td></tr>
 <tr><td colspan="2"><strong><a href="docs/OrcaPlus-Guide.md#windows-notifications">Windows notifications</a></strong> · Orca PLUS → Workspace<br>Taskbar progress, completion sounds, cancellation and error details</td></tr>
