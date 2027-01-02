@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-- **GitHub guide** — Screenshots expand above their descriptions. Starred tools without printable G-code are marked **Coming soon**. Plugin tips and the Process warning appear without expand buttons. Removed two outdated U1 screenshots from the README and credits.
+- **GitHub guide** — Added a close-up of Fine layer paths and how to compare their heights. Screenshots expand above their descriptions. Starred tools without printable G-code are marked **Coming soon**. Plugin tips and the Process warning appear without expand buttons. Removed two outdated U1 screenshots from the README and credits.
 
 ## [1.0.6 ALPHA](https://github.com/drc85/OrcaPlus/releases/tag/v1.0.6) — 2027-01-02
 

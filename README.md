@@ -268,6 +268,10 @@ Click a screenshot to enlarge it above the description. Click it again to collap
   <table align="right"><tr><td width="328" height="246"><strong><a href="docs/OrcaPlus-Guide.md#fine-layers">Fine layer height in View</a></strong><br>Slice the plate and choose Line Type in View. The cyan Fine layer paths follow the dome. The orange outer wall below keeps the regular layer height.</td></tr></table>
 </td></tr>
 <tr><td width="796">
+  <table align="left"><tr><td align="center" width="426"><details><summary><picture><img src="docs/images/orca-plus/fine-layers-lines.png" width="100%" alt="Close-up of two narrow bands in Line Type view. Cyan Fine layer paths follow the upper band. Orange outer walls surround red top surfaces below."></picture></summary><hr width="710"></details></td></tr></table>
+  <table align="right"><tr><td width="328" height="180"><strong><a href="docs/OrcaPlus-Guide.md#fine-layers">Fine layer paths up close</a></strong><br>In <strong>Line Type</strong>, toggle the eye next to <strong>Fine layer</strong> to hide or show the cyan paths. The outline can look the same. Switch to <strong>Layer Height</strong> to compare the height of each pass.</td></tr></table>
+</td></tr>
+<tr><td width="796">
   <table align="left"><tr><td align="center" width="426"><details><summary><picture><img src="docs/images/orca-plus/toolpath-studies.png" width="100%" alt="Columns, Mesh and Lace. The three windows preview the geometry. They do not export G-code."></picture></summary><hr width="710"></details></td></tr></table>
   <table align="right"><tr><td width="328" height="246"><strong><a href="docs/OrcaPlus-Guide.md#vase-and-extras">Columns *, Mesh * and Lace *</a></strong> · Toolpath → Extras<br><strong>Coming soon</strong> · G-code generation<br>Click <strong>Open</strong> to preview the geometry. The starred tools do not generate printable paths yet.</td></tr></table>
 </td></tr>

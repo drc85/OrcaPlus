@@ -395,6 +395,10 @@ Print a detailed outer skin while retaining thicker interior layers. On a **0.20
   <table align="left"><tr><td align="center" width="426"><details><summary><picture><img src="images/orca-plus/fine-layers-preview.png" width="100%" alt="Slice the plate and choose Line Type in View. The cyan Fine layer paths follow the dome. The orange outer wall below keeps the regular layer height."></picture></summary><hr width="710"></details></td></tr></table>
   <table align="right"><tr><td width="328" height="246"><strong><a href="#fine-layers">Fine layer height in View</a></strong><br>Slice the plate and choose Line Type in View. The cyan Fine layer paths follow the dome. The orange outer wall below keeps the regular layer height.</td></tr></table>
 </td></tr>
+<tr><td width="796">
+  <table align="left"><tr><td align="center" width="426"><details><summary><picture><img src="images/orca-plus/fine-layers-lines.png" width="100%" alt="Close-up of two narrow bands in Line Type view. Cyan Fine layer paths follow the upper band. Orange outer walls surround red top surfaces below."></picture></summary><hr width="710"></details></td></tr></table>
+  <table align="right"><tr><td width="328" height="180"><strong><a href="#fine-layers">Fine layer paths up close</a></strong><br>In <strong>Line Type</strong>, toggle the eye next to <strong>Fine layer</strong> to hide or show the cyan paths. The outline can look the same. Switch to <strong>Layer Height</strong> to compare the height of each pass.</td></tr></table>
+</td></tr>
 </table>
 
 - Apply it globally, per object, per part, through a modifier or with **Fine Layers** painting. Suggest faces by slope or outward-facing walls.
