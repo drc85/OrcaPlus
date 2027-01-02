@@ -44,6 +44,9 @@ public:
             w->Bind(wxEVT_LEFT_UP,[this](wxMouseEvent&){Destroy();});
         Bind(wxEVT_TIMER,[this](wxTimerEvent&){Destroy();},timer.GetId());
         timer.StartOnce(8500);ShowWithoutActivating();
+        // Preferences plays the selected test tone. Never request an unrelated
+        // global camera snapshot for a local preview.
+        if(test)return;
         if(plusOption("sound")=="1"){
             auto wav=plusOption(error?"error_wav":"finish_wav");
             if(wav.empty() || !wxFileExists(wav) || !wxSound::Play(wav,wxSOUND_ASYNC))wxBell();

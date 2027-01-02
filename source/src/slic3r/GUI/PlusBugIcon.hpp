@@ -28,13 +28,13 @@ inline void draw(wxGraphicsContext &gc, double cx, double cy, double size, bool 
     gc.StrokeLine(0, 3, 0, 7);
 }
 
-inline wxBitmap bitmap(int size, bool hot)
+inline wxBitmap white_bitmap(int size)
 {
     wxImage image(size,size);
     image.InitAlpha();
     std::fill_n(image.GetAlpha(),size * size,0);
     if (auto gc = std::unique_ptr<wxGraphicsContext>(wxGraphicsContext::Create(image)))
-        draw(*gc,size * .5,size * .5,size,hot,background(hot,false));
+        draw(*gc,size * .5,size * .5,size,true,wxColour(0,0,0,0));
     return wxBitmap(image);
 }
 }

@@ -554,14 +554,20 @@ TriangleSelector::PlaneRange::PlaneRange(const Vec3f &normal_, float offset_, fl
     // The distance is in world mm and the mesh may be scaled
     const Matrix3f normal_matrix = static_cast<Matrix3f>(trafo_.matrix().block(0, 0, 3, 3).inverse().transpose().cast<float>());
     mesh_per_mm = (normal_matrix * normal).norm();
-    distance    = (distance_world + MinDistance) * mesh_per_mm;
+    // A negative offset reaches only behind the clicked plane. Keep the sign
+    // when adding the rounding margin so even tiny offsets include the seed.
+    distance = (distance_world < 0.f ? distance_world - MinDistance : distance_world + MinDistance) * mesh_per_mm;
 }
 
 bool TriangleSelector::PlaneRange::contains(const Triangle &tr, const std::vector<Vertex> &vertices) const
 {
-    for (int vert_idx : tr.verts_idxs)
-        if (std::abs(normal.dot(vertices[vert_idx].v) - offset) > distance)
+    const float lower = -std::abs(distance);
+    const float upper = distance < 0.f ? MinDistance * mesh_per_mm : distance;
+    for (int vert_idx : tr.verts_idxs) {
+        const float delta = normal.dot(vertices[vert_idx].v) - offset;
+        if (delta < lower || delta > upper)
             return false;
+    }
     return true;
 }
 

@@ -573,6 +573,34 @@ TEST_CASE("Planar fill takes parallel faces within the plane offset", "[Triangle
     }
 }
 
+TEST_CASE("Negative planar fill reaches only inward from the clicked plane", "[TriangleSelector]")
+{
+    const TriangleMesh mesh = planar_fill_steps(6.2);
+    TriangleSelector   selector(mesh);
+
+    SECTION("the lower step is at the offset, the equally close higher step is excluded") {
+        REQUIRE(planar_paint(selector, 2 * Top11, -1.f) == facets_of({Top10, Top10Apart, Top11}));
+    }
+
+    SECTION("positive offsets still select both sides") {
+        REQUIRE(planar_paint(selector, 2 * Top11, 1.f) == facets_of({Top10, Top10Apart, Top11, Top12}));
+    }
+
+    SECTION("the distance is measured in world mm along the normal") {
+        Transform3d scaled = Transform3d::Identity();
+        scaled.scale(Vec3d(1., 1., 2.));
+        REQUIRE(planar_paint(selector, 2 * Top11, -1.99f, false, scaled) == facets_of({Top11}));
+    }
+
+    SECTION("connected preview and paint both include the wall down to the next step") {
+        TriangleSelector preview(mesh);
+        planar_preview(preview, mesh, 2 * Top11, -1.f, true);
+        preview.seed_fill_apply_on_triangles(EnforcerBlockerType::ENFORCER);
+        REQUIRE(painted_facets(preview) == facets_of({Top10, Top11, Wall}));
+        REQUIRE(planar_paint(selector, 2 * Top11, -1.f, true) == painted_facets(preview));
+    }
+}
+
 // Lowered by 6.2, the steps at 10 and 11 are at 3.8f and 4.8f, which are 1.00000024 apart.
 TEST_CASE("Planar fill takes a face exactly at the plane offset, whatever the rounding", "[TriangleSelector]")
 {

@@ -271,13 +271,34 @@ public partial class App {
   }
   var request=Path.Combine(folder,"preview.json");
   if(!File.Exists(request))return;
-  string data=File.ReadAllText(request);File.Delete(request);
+  // Claim the request before reading it. The host can withdraw an
+  // unclaimed test when this process has stopped responding.
+  var claimed=request+"."+Guid.NewGuid().ToString("N");
+  try{File.Move(request,claimed);}catch(IOException){return;}
+  string data;
+  try{data=File.ReadAllText(claimed);}finally{File.Delete(claimed);}
   var req=js.Deserialize<Preview>(data);
   string reply=Path.Combine(folder,"result.json");
   Preset current;
   if(req==null)return;
   int generation=++previewGeneration;
   try{
+   if(req.Action=="done"||req.Action=="error"){
+    // The test itself needs only a name and a tone. An unavailable status
+    // source or incomplete camera setup must not block the alert.
+    bool error=req.Action=="error";int n=error?1:0;
+    var rule=req.Rule??new Rule();
+    bool muted=rule.Muted!=null&&rule.Muted.Length>n&&rule.Muted[n];
+    string sound=rule.Sounds!=null&&rule.Sounds.Length>n?rule.Sounds[n]??"":"";
+    var choice=req.Camera??new CameraChoice();
+    Printer printer=null;
+    if(choice.Valid()&&req.Name!=null&&items.TryGetValue(req.Name,out current)){
+     var draftTest=new Config{Printers=cfg.Printers};draftTest.Rules[current.Key]=rule;
+     printer=Resolve(current,draftTest);
+    }else choice=new CameraChoice();
+    Popup(printer??new Printer{Name=req.Name??""},error,"Test print",error?"Test | Printer reported an error":"Test | Print complete",muted?null:sound,choice);
+    PlusMonitor.Write(reply,js.Serialize(new {id=req.Id,status="Test notification sent"}));return;
+   }
    if(!items.TryGetValue(req.Name,out current))throw new IOException();
    if(req.Action=="sources"){
     PlusMonitor.Write(reply,js.Serialize(new {id=req.Id,sources=StatusOptions(current,cfg.Printers),status=Status(current)==null?"No live printer status":Status(current).Status}));
@@ -286,12 +307,6 @@ public partial class App {
    if(req.Camera==null||!req.Camera.Valid()||req.Rule==null)throw new IOException();
    var draft=new Config{Printers=cfg.Printers};draft.Rules[current.Key]=req.Rule;
    var p=Resolve(current,draft);
-   if(req.Action=="done"||req.Action=="error"){
-    bool error=req.Action=="error";int n=error?1:0;
-    var rule=RuleFor(draft,current);
-    Popup(p??new Printer{Name=current.Name},error,"Test print",error?"Test | Printer reported an error":"Test | Print complete",rule.Muted!=null&&rule.Muted[n]?null:rule.Sounds[n],req.Camera);
-    PlusMonitor.Write(reply,js.Serialize(new {id=req.Id,status="Test notification sent"}));return;
-   }
    bool native=current.IsBambu&&!req.Camera.Custom;
    if(native&&current.Name!=DeviceReader.CameraPreset){
     PlusMonitor.Write(reply,js.Serialize(new {id=req.Id,status="Select this printer in the active tab before testing its camera."}));

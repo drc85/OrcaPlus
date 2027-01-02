@@ -18,6 +18,7 @@
 #include <wx/file.h>
 #include <wx/filename.h>
 #include "OrcaPlusSounds.hpp"
+#include "OrcaPlusAlerts.hpp"
 namespace Slic3r::GUI {
 namespace PlusPrefs {
 using Json=nlohmann::json;
@@ -164,7 +165,7 @@ class Panel final : public wxPanel {
     wxTimer timer{this};
     std::vector<std::string> keys;
     wxString base=PlusAudio::root(),dir=plusMonitorDir();
-    std::string token;
+    std::string token,actionPending;
     int attempts=0;
     Json config,edits=Json::object();
     int selected=-1;
@@ -299,20 +300,42 @@ class Panel final : public wxPanel {
         }catch(...){}
         feedback->SetLabel("Could not save printer settings.");
     }
+    void localTest(bool failed){
+        // A print test is local. It must work even when PlusMonitor has not
+        // started, the selected printer is offline or the camera is unconfigured.
+        const auto tone=(failed?error:done)->get();
+        new PlusAlert(wxGetTopLevelParent(this),preset->GetStringSelection(),failed,true);
+        if(tone.enabled)PlusAudio::play(tone.file);
+        info->SetLabel(failed?"Test print error shown locally.":"Test print completion shown locally.");
+    }
     void request(const std::string& action){
         if(selected<0)return;
         cache();
         auto data=edits[keys[selected]];
         data["Name"]=preset->GetStringSelection().ToStdString(wxConvUTF8);
         data["Action"]=action;data["Id"]=token=std::to_string(::GetTickCount64())+action;
+        actionPending=action;
         if(action=="camera"){cameraFrame=wxNullBitmap;image->Refresh();info->UnsetToolTip();}
-        if(!plusWrite(dir+"preview.json",data.dump())){info->SetLabel("Monitor unavailable.");return;}
+        if(!plusWrite(dir+"preview.json",data.dump())){
+            timer.Stop();
+            if(action=="done"||action=="error")localTest(action=="error");
+            else info->SetLabel("Monitor unavailable.");
+            return;
+        }
         if(action!="sources")info->SetLabel(action=="camera"?"Waiting for camera...":"Testing notification...");
         attempts=0;timer.Start(250);
     }
     void poll(){
         if(++attempts>85){timer.Stop();info->SetLabel("Monitor timed out. Check Device and retry.");return;}
         try{
+            // The monitor normally claims a request within 300 ms. Take back
+            // only our own pending test if it has stopped servicing the queue.
+            if(attempts>=6 && (actionPending=="done"||actionPending=="error")){
+                auto pending=load(dir+"preview.json");
+                if(pending.is_object()&&pending.value("Id",std::string{})==token&&wxRemoveFile(dir+"preview.json")){
+                    timer.Stop();localTest(actionPending=="error");return;
+                }
+            }
             auto reply=load(dir+"result.json");
             if(!reply.is_object()||reply.value("id",std::string{})!=token)return;
             timer.Stop();

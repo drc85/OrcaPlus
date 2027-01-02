@@ -128,7 +128,7 @@ struct Skin{
         }
     }
     TriangleMesh solid(double offset,double taper,double height,double back)const{
-        if(offset<0.||height<=0)throw std::runtime_error("Invalid offset");
+        if(!std::isfinite(offset)||height<=0)throw std::runtime_error("Invalid offset");
         indexed_triangle_set mesh;
         auto tri=[&](Vec3d a,Vec3d b,Vec3d c){
             if((b-a).cross(c-a).squaredNorm()<1.e-18)return;
@@ -149,8 +149,15 @@ struct Skin{
             }
             return out;
         };
-        double inner=offset+std::max(.015,taper);
-        if(offset==0.){
+        // A negative offset moves the start of the taper past the rim.
+        // Clip the key to the real interface and close it at its new rim height.
+        const double inner=offset+std::max(.015,taper);
+        if (inner <= 0.) throw std::runtime_error("Taper exhausted");
+        auto top=[&](const V& v)->Vec3d{
+            const double start=offset<=0. ? 0. : -back;
+            return v.p+v.n*(start+(height-start)*std::clamp((v.d-offset)/(inner-offset),0.,1.));
+        };
+        if(offset<=0.){
             // Only close boundary edges, not diagonals between two rim vertices.
             std::set<std::pair<int,int>> rim;
             for(const auto& f:faces)for(int j=0;j<3;++j){
@@ -161,7 +168,8 @@ struct Skin{
                 const V& a=vertices[edge.first];
                 const V& b=vertices[edge.second];
                 const Vec3d bottomA=a.p-back*a.n, bottomB=b.p-back*b.n;
-                tri(b.p,a.p,bottomA);tri(b.p,bottomA,bottomB);
+                const Vec3d topA=offset==0. ? a.p : top(a), topB=offset==0. ? b.p : top(b);
+                tri(topB,topA,bottomA);tri(topB,bottomA,bottomB);
             }
         }
         for(auto f:faces){
@@ -169,10 +177,6 @@ struct Skin{
             if(base.size()<3)continue;
             for(auto poly:{clip(base,inner,false),clip(base,inner,true)}){
                 if(poly.size()<3)continue;
-                auto top=[&](const V& v)->Vec3d{
-                    const double start=offset==0. ? 0. : -back;
-                    return v.p+v.n*(start+(height-start)*std::clamp((v.d-offset)/(inner-offset),0.,1.));
-                };
                 for(size_t i=2;i<poly.size();++i){
                     auto& a=poly[0];auto& b=poly[i-1];auto& c=poly[i];
                     tri(top(a),top(b),top(c));tri(c.p-back*c.n,b.p-back*b.n,a.p-back*a.n);
@@ -193,13 +197,15 @@ struct SplitSurface {
     float depth=2.f, taper=8.f, offset=0.f, clearance=.1f, gap=.1f;
 
     std::pair<TriangleMesh,TriangleMesh> tools(const indexed_triangle_set& surface, const Transform3d& world, double max_step=2.) const {
-        Skin field(surface, offset + depth, max_step);
+        Skin field(surface, std::max(0.f, offset) + depth, max_step);
         double radius=0.;
         for (const auto& v : field.vertices) radius=std::max(radius,v.d);
         const double plugOffset=double(offset)+clearance;
-        if (radius<=plugOffset || offset<0.)
+        if (radius<=plugOffset || radius<=0.)
             throw std::runtime_error("Reduce edge offset or side clearance.");
         const double ramp=std::max(.015,(radius-plugOffset)*taper*.01);
+        if (offset < 0.f && (taper <= 0.f || offset + ramp <= .001))
+            throw std::runtime_error("Expansion exceeds the available taper.");
         auto plug=field.solid(plugOffset,ramp,depth,.08);
         auto recess=field.solid(offset,ramp,depth+gap,.08);
         const Transform3d inverse=world.inverse();
@@ -245,7 +251,7 @@ inline void attach(TriangleMesh& male,TriangleMesh& female,const TriangleMesh& o
     }
     auto probe=socket;MeshBoolean::cgal::minus(probe,original);
     if(!probe.empty()){
-        if(!split || split->offset!=0.f)throw std::runtime_error("Breakthrough");
+        if(!split || split->offset>0.f)throw std::runtime_error("Breakthrough");
         // On a flush rim the 0.08 mm boolean overlap may extend past the
         // original shell. Reject any actual breakthrough away from the seam.
         TriangleMesh seamMesh(surface);
@@ -255,7 +261,7 @@ inline void attach(TriangleMesh& male,TriangleMesh& female,const TriangleMesh& o
                 throw std::runtime_error("Breakthrough");
     }
     double a=its_volume(male.its),b=its_volume(female.its);
-    if(split && split->offset==0.f && split->clearance==0.f){
+    if(split && split->offset<=0.f && split->clearance==0.f){
         // At a flush rim the plug can touch the original boundary. Try a
         // clipped union, then the equivalent complement for coincident edges.
         try{

@@ -7,6 +7,8 @@
 #include "GUI.hpp"
 #include "GUI_App.hpp"
 #include "MainFrame.hpp"
+#include "BBLTopbar.hpp"
+#include "Notebook.hpp"
 
 #include "slic3r/GUI/Widgets/Label.hpp"
 #include "slic3r/GUI/Widgets/StateColor.hpp"
@@ -170,6 +172,32 @@ ComboBox *TroubleshootDialog::create_item_log_level_combo()
     return combobox;
 }
 
+static void position_troubleshoot_dialog(wxDialog &dialog)
+{
+    auto *frame = wxGetApp().mainframe;
+    if (!frame) {
+        dialog.CenterOnScreen();
+        return;
+    }
+
+    // The title bar and the workspace toolbar are separate rows.
+    const wxRect client(frame->ClientToScreen(wxPoint(0, 0)), frame->GetClientSize());
+    int top = client.y;
+    if (auto *bar = frame->topbar(); bar && bar->IsShownOnScreen())
+        top = bar->GetScreenRect().GetBottom() + 1;
+    if (auto *book = frame->m_tabpanel; book && book->IsShownOnScreen())
+        if (auto *tools = book->GetBtnsListCtrl(); tools && tools->IsShownOnScreen())
+            top = tools->GetScreenRect().GetBottom() + 1;
+
+    const wxRect work = wxDisplay(frame).GetClientArea();
+    const wxSize size = dialog.GetSize();
+    const int gap = frame->FromDIP(10);
+    const int x = client.GetRight() + 1 - gap - size.x;
+    const int y = top + gap;
+    dialog.Move(std::clamp(x, work.x, work.x + std::max(0, work.width - size.x)),
+                std::clamp(y, work.y, work.y + std::max(0, work.height - size.y)));
+}
+
 TroubleshootDialog::TroubleshootDialog()
     : DPIDialog(static_cast<wxWindow*>(wxGetApp().mainframe), wxID_ANY, _L("Troubleshoot Center"),
     wxDefaultPosition, wxDefaultSize, wxDEFAULT_DIALOG_STYLE)
@@ -245,6 +273,7 @@ TroubleshootDialog::TroubleshootDialog()
         sys_less_btn->SetLabel(m_sys_panel_mode ? _L("Hide") : _L("Show"));
         Layout();
         Fit();
+        position_troubleshoot_dialog(*this);
     });
 
     auto wiki_btn = new Button(this, "", "toolbar_wiki", 0, 15);
@@ -307,28 +336,25 @@ TroubleshootDialog::TroubleshootDialog()
     info_desc_sizer->Add(info_desc_3, 0, wxEXPAND);
 
     auto link_report = new Button(this,"Report Bug");
-    link_report->SetStyle(ButtonStyle::Regular, ButtonType::Parameter);
-    const auto style_report = [link_report] {
-        StateColor colors(std::pair(PlusBugIcon::background(true,true), int(StateColor::Pressed)),
-                          std::pair(PlusBugIcon::background(true,false), int(StateColor::Hovered)),
-                          std::pair(PlusBugIcon::background(false,false), int(StateColor::Normal)));
-        colors.setTakeFocusedAsHovered(false);
-        link_report->SetBackgroundColor(colors);
-        link_report->SetBorderColor(colors);
-        link_report->SetTextColor(StateColor(std::pair(*wxWHITE, int(StateColor::Normal))));
-        link_report->SetIcon(PlusBugIcon::bitmap(link_report->FromDIP(18),false));
+    // Keep this palette independent of the title bar bug and of the generic
+    // Parameter style, which Button::Rescale reapplies on a DPI change.
+    StateColor report_colors(std::pair(wxColour("#B42032"), int(StateColor::Pressed)),
+                             std::pair(wxColour("#D52940"), int(StateColor::Hovered)),
+                             std::pair(PlusBugIcon::background(true, false), int(StateColor::Normal)));
+    report_colors.setTakeFocusedAsHovered(false);
+    link_report->SetBackgroundColor(report_colors);
+    link_report->SetBorderColor(report_colors);
+    // Opaque #FFFFFF is the window background token in StateColor's dark map.
+    link_report->SetTextColor(StateColor(wxColour(255, 255, 255, 254)));
+    const auto size_report = [link_report] {
+        link_report->SetMinSize(link_report->FromDIP(wxSize(120, 26)));
+        link_report->SetCornerRadius(link_report->FromDIP(4));
+        link_report->SetBorderWidth(link_report->FromDIP(1));
+        link_report->SetIcon(PlusBugIcon::white_bitmap(link_report->FromDIP(18)));
     };
-    style_report();
-    link_report->Bind(wxEVT_ENTER_WINDOW,[link_report](wxMouseEvent &event) {
-        link_report->SetIcon(PlusBugIcon::bitmap(link_report->FromDIP(18),true));
-        event.Skip();
-    });
-    link_report->Bind(wxEVT_LEAVE_WINDOW,[link_report](wxMouseEvent &event) {
-        link_report->SetIcon(PlusBugIcon::bitmap(link_report->FromDIP(18),false));
-        event.Skip();
-    });
-    link_report->Bind(wxEVT_DPI_CHANGED,[style_report](wxDPIChangedEvent &event) {
-        style_report();
+    size_report();
+    link_report->Bind(wxEVT_DPI_CHANGED, [size_report](wxDPIChangedEvent &event) {
+        size_report();
         event.Skip();
     });
     link_report->Bind(wxEVT_BUTTON,[this](wxCommandEvent&){
@@ -442,7 +468,10 @@ TroubleshootDialog::TroubleshootDialog()
     SetSizerAndFit(m_sizer);
     Layout();
     Fit();
-    CenterOnParent();
+    SetLayoutAdaptationMode(wxDIALOG_ADAPTATION_MODE_ENABLED);
+    if (CanDoLayoutAdaptation())
+        DoLayoutAdaptation();
+    position_troubleshoot_dialog(*this);
     wxGetApp().UpdateDlgDarkUI(this);
 }
 

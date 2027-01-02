@@ -77,6 +77,7 @@ namespace cereal { class BinaryInputArchive; }
 #include "../PlusStampApply.hpp"
 #include "../PlusMaskUI.hpp"
 #include "PlusMaskOffset.hpp"
+#include "PlusMaskThumbnail.hpp"
 #include "../PlusCreatorStamp.hpp"
 namespace Slic3r::GUI::PlusStamp {
 static const void* owner=nullptr;
@@ -1011,6 +1012,8 @@ void GLGizmoPainterBase::render_planar_fill_options(const wxString& label, float
     ImGui::SameLine(sliders_left_width);
     ImGui::PushItemWidth(sliders_width);
     bool changed = m_imgui->bbl_slider_float_style("##planar_fill_offset", &m_planar_fill_offset, PlanarFillOffsetMin, PlanarFillOffsetMax, "%.2f mm", 1.0f, true);
+    if (ImGui::IsItemHovered())
+        ImGui::SetTooltip("Negative reaches inward from the selected plane. Positive includes both sides.");
     ImGui::SameLine(drag_left_width + sliders_left_width);
     ImGui::PushItemWidth(1.5 * slider_icon_width);
     changed |= ImGui::BBLDragFloat("##planar_fill_offset_input", &m_planar_fill_offset, 0.05f, PlanarFillOffsetMin, PlanarFillOffsetMax, "%.2f");
@@ -2070,7 +2073,14 @@ void GLGizmoPainterBase::on_set_state()
     if (m_state == On && m_old_state != On) { // the gizmo was just turned on
         selectionColors={};
         PlusMasks::painterOwner=this;
-        PlusMasks::restorePaint=[this](const ModelVolume* part,const FacetsAnnotation& paint){
+        // Re-applying the same mask with a different margin must not accumulate
+        // earlier loads. Reuse the baseline only while the paint is unchanged.
+        struct LastLoad {
+            ObjectID part;
+            EnforcerBlockerType state = EnforcerBlockerType::NONE;
+            TriangleSelector::TriangleSplittingData mask, before, after;
+        };
+        PlusMasks::restorePaint=[this, last = LastLoad{}](const ModelVolume* part,const FacetsAnnotation& paint) mutable {
             auto* pl=wxGetApp().plater();
             auto* mo=m_c->selection_info()?m_c->selection_info()->model_object():nullptr;
             if(!mo||!pl||!part||part->get_object()!=mo)return false;
@@ -2102,7 +2112,12 @@ void GLGizmoPainterBase::on_set_state()
                     if(size_t(item.triangle_idx)>=part->mesh().its.indices.size())return false;
                 const float bleed = get_painter_type() == PainterGizmoType::MM_SEGMENTATION ? PlusMasks::paint_bleed.amount() :
                                     get_painter_type() == PainterGizmoType::TEXTURE_DISPLACEMENT ? PlusMasks::texture_bleed.amount() : 0.f;
-                if(bleed == 0.f && data.bitstream.size()==4*data.triangles_to_split.size()){
+                const bool adjustable = get_painter_type() == PainterGizmoType::MM_SEGMENTATION ||
+                                        get_painter_type() == PainterGizmoType::TEXTURE_DISPLACEMENT;
+                const bool same_load = adjustable && last.part == part->id() && last.state == state && last.mask == data;
+                // Even a zero-margin load needs the original colors for a later inset.
+                if(!adjustable && data.bitstream.size()==4*data.triangles_to_split.size()){
+                    last = {};
                     Plater::TakeSnapshot snapshot(pl,"Load surface mask",UndoRedo::SnapshotType::GizmoAction);
                     for(const auto& item:data.triangles_to_split){
                         const auto offset=item.bitstream_start_idx;
@@ -2113,7 +2128,7 @@ void GLGizmoPainterBase::on_set_state()
                 }
                 TriangleSelector temp(part->mesh());
                 temp.deserialize(data,false);
-                if (bleed > 0.f) {
+                if (bleed != 0.f) {
                     Transform3d placement = part->get_matrix();
                     const int instance = m_parent.get_selection().get_instance_idx();
                     if (size_t(instance) < mo->instances.size())
@@ -2128,17 +2143,42 @@ void GLGizmoPainterBase::on_set_state()
                 }
                 EnforcerBlockerStateMap map{};map[size_t(EnforcerBlockerType::FUZZY_SKIN)]=state;
                 temp.remap_triangle_state(map);
-                if(!temp.has_facets(state))return false;
-                auto existing=src->serialize(),updated=temp.serialize();
+                if (!temp.has_facets(state)) {
+                    if (bleed >= 0.f)
+                        return false;
+                    pl->get_notification_manager()->push_notification(
+                        _u8L("The inset removes the entire mask. Try a smaller negative bleed."));
+                    return true;
+                }
+                auto existing = src->serialize();
+                if (same_load && existing == last.after)
+                    existing = last.before;
+                auto updated = temp.serialize();
                 if (!existing.triangles_to_split.empty()) {
-                    if (auto exact = PlusSurface::overlay_paint(existing, updated))
+                    // An additive overlay would leave the original wide border
+                    // in place on SET -> LOAD with the same paint or texture.
+                    std::optional<TriangleSelector::TriangleSplittingData> cleared;
+                    if (bleed < 0.f && TriangleSelector::has_facets(existing, state)) {
+                        cleared = PlusSurface::overlay_paint(existing, data, state);
+                        if (!cleared) {
+                            pl->get_notification_manager()->push_notification(
+                                _u8L("The paint edges have changed. Undo the last stroke or save the mask again before shrinking it."));
+                            return true;
+                        }
+                    }
+                    const auto &base = cleared ? *cleared : existing;
+                    if (auto exact = PlusSurface::overlay_paint(base, updated))
                         updated = std::move(*exact);
                     else
                         updated = TriangleSelector::remap_painting(part->mesh().its, updated, part->mesh().its,
-                                                                   Transform3d::Identity(), std::cref(existing));
+                                                                   Transform3d::Identity(), std::cref(base));
                 }
                 Plater::TakeSnapshot snapshot(pl,"Load surface mask",UndoRedo::SnapshotType::GizmoAction);
                 src->deserialize(updated,true);
+                if (adjustable)
+                    // Serialization omits cleared whole facets. Compare the next load
+                    // against this canonical form so a smaller inset can restore them.
+                    last = {part->id(), state, data, std::move(existing), src->serialize()};
                 commit_mask();
                 return true;
             }
@@ -2168,38 +2208,12 @@ void GLGizmoPainterBase::on_set_state()
                 PlusSurface::Snapshot snapshot;snapshot.paint.set(temp);
                 f.surface=PlusSurface::bind(wxGetApp().plater()->model(),*part,snapshot.paint);
                 if(!f.valid()){
-                    auto painted=temp.get_facets(EnforcerBlockerType::FUZZY_SKIN);
-                    if(painted.indices.empty())return;
-                    f.w=f.h=128;f.data.resize(128*128);
-                    // Render the saved surface mask in the view used for SET.
-                    // Projection is thumbnail-only. LOAD uses the serialized facet tree.
-                    auto& camera=wxGetApp().plater()->get_camera();
                     auto instance=m_parent.get_selection().get_instance_idx();
                     if(instance<0 && mo->instances.size()==1)instance=0;
                     if(size_t(instance)>=mo->instances.size()){ f={};return; }
                     const Matrix3d linear=(mo->instances[instance]->get_transformation().get_matrix()*part->get_matrix()).linear();
-                    const Vec3d right=linear.transpose()*camera.get_dir_right();
-                    const Vec3d up=linear.transpose()*camera.get_dir_up();
-                    auto view=[&](int i)->Vec2f{
-                        Vec3d v=painted.vertices[i].cast<double>();
-                        return Vec2f(float(v.dot(right)),float(-v.dot(up)));
-                    };
-                    Vec2f lo=view(painted.indices.front()[0]),hi=lo;
-                    for(const auto& tri:painted.indices)for(int k=0;k<3;++k){
-                        Vec2f v=view(tri[k]);lo=lo.cwiseMin(v);hi=hi.cwiseMax(v);
-                    }
-                    const float zoom=120.f/std::max(.001f,(hi-lo).maxCoeff());
-                    auto project=[&](int i)->Vec2f{return Vec2f::Constant(64.f)+(view(i)-(lo+hi)*.5f)*zoom;};
-                    for(auto& tri:painted.indices){
-                        auto p=project(tri[0]),q=project(tri[1]),r=project(tri[2]);
-                        auto side=[](Vec2f a,Vec2f b){return a.x()*b.y()-a.y()*b.x();};
-                        for(int y=int(std::min({p.y(),q.y(),r.y()}));y<=std::max({p.y(),q.y(),r.y()});++y)
-                        for(int x=int(std::min({p.x(),q.x(),r.x()}));x<=std::max({p.x(),q.x(),r.x()});++x){
-                            Vec2f m(x+.5f,y+.5f);
-                            float s=side(q-p,m-p),t=side(r-q,m-q),z=side(p-r,m-r);
-                            if(x>=0&&y>=0&&x<128&&y<128&&((s>=0&&t>=0&&z>=0)||(s<=0&&t<=0&&z<=0)))f.data[y*128+x]=255;
-                        }
-                    }
+                    PlusMasks::surface_thumbnail(f, temp.get_facets(EnforcerBlockerType::FUZZY_SKIN),
+                                                 linear, wxGetApp().plater()->get_camera());
                 }
                 return;
             }

@@ -114,6 +114,8 @@
 #include "../PlusThreadProfiles.hpp"
 
 #include "../PlusMaskUI.hpp"
+#include "PlusMaskOffset.hpp"
+#include "PlusMaskThumbnail.hpp"
 #include "../PlusBreakawayUI.hpp"
 namespace Slic3r {
 namespace GUI {
@@ -1225,6 +1227,7 @@ struct PlusShapeCut {
                PlusStroke::settings.enabled() && !PlusStamp::active(this);
     }
     float fillAngle=25.f;
+    PlusMasks::Bleed maskBleed{false};
     bool splitConnectors=false;
     PlusArea::SplitSurface splitSurface;
     PlusArea::SplitSurface colorFit{.6f, 0.f, 0.f, 0.f, 0.f};
@@ -2345,7 +2348,13 @@ struct PlusShapeCut {
                 try{
                     if(mode==5)PlusArea::attachPath(solids[male],solids[1-male],vol->mesh(),tr,splitSurface);
                     else PlusArea::attach(solids[male],solids[1-male],vol->mesh(),tr,options.inset,options.loft,options.depth,options.clearance,options.depthGap);
-                }catch(const std::exception& ex){BOOST_LOG_TRIVIAL(error)<<"Orca PLUS surface connector failed: "<<ex.what();warning="Area failed. Check offset, depth and curvature.";return false;}
+                }catch(const std::exception& ex){
+                    BOOST_LOG_TRIVIAL(error)<<"Orca PLUS surface connector failed: "<<ex.what();
+                    warning=mode==5 && splitSurface.offset<0.f ?
+                        "Connector cannot fit inside the shell. Reduce expansion or increase Inward taper." :
+                        "Area failed. Check offset, depth and curvature.";
+                    return false;
+                }
             }
             std::vector<std::pair<Vec3d,double>> used;
             std::vector<TriangleMesh> dowels;
@@ -5205,13 +5214,20 @@ void GLGizmoCut3D::apply_selected_connectors(std::function<void(size_t idx)> app
 
 static void cuttingSurfaceSettings(PlusShapeCut::Pin& picked49)
 {
-        plusToolSlider("Edge offset",&picked49.inset,.1f,20.f,"%.2f mm",ImGuiSliderFlags_AlwaysClamp);
+        // A full-face connector cannot grow beyond the part. Adjust the usual
+        // 1 mm rim and pass the resulting physical inset to both mating tools.
+        constexpr float default_rim=1.f;
+        float offset=picked49.inset-default_rim;
+        if(plusToolSlider("Edge offset",&offset,picked49.clearance+.05f-default_rim,20.f-default_rim,"%.2f mm",ImGuiSliderFlags_AlwaysClamp))
+            picked49.inset=default_rim+offset;
+        if(ImGui::IsItemHovered())ImGui::SetTooltip("Adjust the 1 mm rim. Negative widens the connector. Positive narrows it.\nThe rim must allow for tolerance plus 0.05 mm.");
         if(!picked49.thinWalls)plusToolSlider("Top inset",&picked49.loft,0.f,8.f,"%.2f mm",ImGuiSliderFlags_AlwaysClamp);
         plusToolSlider("Height",&picked49.depth,.2f,20.f,"%.2f mm",ImGuiSliderFlags_AlwaysClamp);
         plusToolSlider("Tolerance",&picked49.clearance,0.f,.8f,"%.2f mm",ImGuiSliderFlags_AlwaysClamp);
         plusToolSlider("Depth gap",&picked49.depthGap,0.f,.8f,"%.2f mm",ImGuiSliderFlags_AlwaysClamp);
         picked49.inset=std::max(picked49.inset,picked49.clearance+.05f);
-        ImGui::TextDisabled(picked49.thinWalls?"Hollow walls from 2 mm. Offset = outer lip.":"Entire cut surface. No marker needed.");
+        ImGui::TextDisabled("Rim %.2f mm (min %.2f mm)",picked49.inset,picked49.clearance+.05f);
+        ImGui::TextDisabled(picked49.thinWalls?"Hollow walls from 2 mm. Rim = outer lip.":"Entire cut surface. No marker needed.");
 }
 
 void GLGizmoCut3D::render_connectors_input_window(CutConnectors &connectors, float x, float y, float bottom_limit)
@@ -6310,11 +6326,14 @@ void GLGizmoCut3D::on_render_input_window(float x, float y, float bottom_limit)
             if(!by_color && !shape.splitConnectors)return;
             auto& p = by_color ? shape.colorFit : shape.splitSurface;
             const bool painted = shape.mode >= 7;
-            if (!painted) p.offset = std::max(0.f, p.offset);
             bool changed = plusToolSlider("Inset depth",&p.depth,by_color ? .1f : .3f,15.f,"%.2f mm",ImGuiSliderFlags_AlwaysClamp);
             changed |= plusToolSlider("Inward taper",&p.taper,0.f,50.f,"%.0f %%",ImGuiSliderFlags_AlwaysClamp);
-            changed |= plusToolSlider("Edge offset",&p.offset,painted ? -20.f : 0.f,20.f,"%.2f mm",ImGuiSliderFlags_AlwaysClamp);
-            if (painted && ImGui::IsItemHovered()) ImGui::SetTooltip("Negative values expand the outline. Positive values shrink it.");
+            changed |= plusToolSlider("Edge offset",&p.offset,-20.f,20.f,"%.2f mm",ImGuiSliderFlags_AlwaysClamp);
+            if (ImGui::IsItemHovered()) ImGui::SetTooltip(painted ?
+                "Negative values expand the outline. Positive values shrink it." :
+                "Negative extends the taper to the outer shell. Positive moves the connector inward.");
+            if (!painted && p.offset < 0.f)
+                ImGui::TextWrapped("Keep the expansion smaller than the width of the inward taper.");
             changed |= plusToolSlider("Tolerance",&p.clearance,0.f,.8f,"%.2f mm",ImGuiSliderFlags_AlwaysClamp);
             if(ImGui::IsItemHovered())ImGui::SetTooltip("Side clearance per side. The plug shrinks by twice this amount.");
             changed |= plusToolSlider("Depth gap",&p.gap,0.f,.8f,"%.2f mm",ImGuiSliderFlags_AlwaysClamp);
@@ -6461,18 +6480,33 @@ void GLGizmoCut3D::on_render_input_window(float x, float y, float bottom_limit)
                             if(!shape.brush||!shape.brush->has_facets(EnforcerBlockerType::FUZZY_SKIN))return;
                             PlusSurface::Snapshot snapshot;snapshot.paint.set(*shape.brush);
                             field.surface=PlusSurface::bind(wxGetApp().plater()->model(),*vol,snapshot.paint);
+                            PlusMasks::surface_thumbnail(field, shape.brush->get_facets(EnforcerBlockerType::FUZZY_SKIN),
+                                                         shape.pathMatrix.linear(), wxGetApp().plater()->get_camera());
                         };
                         PlusMasks::restorePaint=[&](const ModelVolume* part,const FacetsAnnotation& paint){
                             if(part!=vol)return false;
                             auto selection=std::make_shared<TriangleSelector>(vol->mesh(),.28f);
                             selection->deserialize(paint.get_data(),false);
+                            const auto state = EnforcerBlockerType::FUZZY_SKIN;
+                            const float bleed = shape.maskBleed.amount();
+                            // Work on a fresh copy. A failed LOAD must leave the current cut selection intact.
+                            if (bleed != 0.f && !PlusMasks::expand_surface_mask(*selection, state, shape.pathMatrix, bleed)) {
+                                shape.warning = "Cannot offset this mask. Reduce Cut bleed or set it to zero and load again.";
+                                return true;
+                            }
+                            auto patch = selection->get_facets_strict(state);
+                            if (patch.indices.empty()) {
+                                shape.warning = "Cut bleed leaves no selection. Reduce it and load again.";
+                                return true;
+                            }
                             shape.brush=std::move(selection);shape.invert=false;
-                            shape.showPatch(shape.brush->get_facets_strict(EnforcerBlockerType::FUZZY_SKIN),-1);
+                            shape.showPatch(std::move(patch),-1);
                             return true;
                         };
                         bool result=PlusStamp::button(&shape,true);
                         if(result){
                             plusToolSlider("Stamp size",&shape.radius,.4f,50.f,"%.2f mm");
+                            PlusMasks::bleed_controls(shape.maskBleed, "Cut bleed");
                             PlusStamp::panel(&shape,false,false);
                         }
                         PlusMasks::painterOwner=prev;PlusMasks::capturePaint=std::move(capture);
@@ -6732,7 +6766,7 @@ void GLGizmoCut3D::render_tooltip_button(float x, float y)
     if(plusShape.selectAsset || plusShape.options.custom)
         shortcuts={{"Library","Choose an STL or closed SVG"},{"Place","Click the cut face to position the connector"}};
     else if((plusShape.addPin||m_connectors_editing)&&plusShape.options.areaFace)
-        shortcuts={{"Confirm","Use the whole interface automatically"},{"Edge offset","Distance from the rim"},{"Top inset","Taper towards the tip"}};
+        shortcuts={{"Confirm","Use the whole interface automatically"},{"Edge offset","Adjustment from a 1 mm rim"},{"Top inset","Taper towards the tip"}};
     if(plusShape.mode&&!plusShape.addPin){
         auto& sh=plusShape;
         if(sh.mode==7)shortcuts={{"Click","Select painted region"},{"Shift + click","Toggle additional colors"},{"Invert","Swap selection"}};

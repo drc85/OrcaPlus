@@ -235,7 +235,9 @@ void NotificationManager::SlicingProgressNotification::render(GLCanvas3D& canvas
     const float width = complete ? 20.f * m_line_height : m_window_width;
     m_window_width = preview_panel_width(float(cnv_size.get_width()), right_gap, width);
     float left = float(cnv_size.get_width()) - right_gap - m_window_width;
-    if (complete) {
+    if (!complete)
+        left -= right_margin;
+    else {
         // Align with the left edge of the notification stack, leaving the navigator clear.
         const float gap = 10.f * canvas.get_scale();
         const float dock = canvas.get_canvas_toolbar_right() + gap;

@@ -9,11 +9,12 @@ namespace Slic3r::PlusSurface {
 // with a brush tolerance grows a fringe on every repeated LOAD.
 inline std::optional<TriangleSelector::TriangleSplittingData> overlay_paint(
     const TriangleSelector::TriangleSplittingData &existing,
-    const TriangleSelector::TriangleSplittingData &mask)
+    const TriangleSelector::TriangleSplittingData &mask,
+    EnforcerBlockerType clear_matching = EnforcerBlockerType::NONE)
 {
     using Data = TriangleSelector::TriangleSplittingData;
     struct Node {
-        int start, end, code;
+        int start, end, code, state;
         bool split() const { return (code & 3) != 0; }
     };
     struct Reader {
@@ -24,10 +25,17 @@ inline std::optional<TriangleSelector::TriangleSplittingData> overlay_paint(
             node.start = pos;
             if (!data.read_nibble(pos, node.code))
                 return false;
+            node.state = node.code >> 2;
             if (node.code == 12) {
                 int extra;
-                if (!data.read_nibble(pos, extra) || (extra == 15 && !data.read_nibble(pos, extra)))
+                if (!data.read_nibble(pos, extra))
                     return false;
+                node.state = 3 + extra;
+                if (extra == 15) {
+                    if (!data.read_nibble(pos, extra))
+                        return false;
+                    node.state = 18 + extra;
+                }
             }
             node.end = pos;
             return true;
@@ -43,7 +51,14 @@ inline std::optional<TriangleSelector::TriangleSplittingData> overlay_paint(
         if (depth > 64)
             return false;
         if (!a.split() && !b.split()) {
-            if (b.code != 0)
+            // Before loading an inset, remove only the selected filament in
+            // the original mask. Keep other filaments and surrounding paint.
+            if (clear_matching != EnforcerBlockerType::NONE) {
+                if (b.code != 0 && a.state == int(clear_matching))
+                    result.bitstream.insert(result.bitstream.end(), 4, false);
+                else
+                    append(base, a);
+            } else if (b.code != 0)
                 append(ink, b);
             else
                 append(base, a);
@@ -77,8 +92,11 @@ inline std::optional<TriangleSelector::TriangleSplittingData> overlay_paint(
     while (i < a.size() || j < b.size()) {
         if (j == b.size() || (i < a.size() && a[i].triangle_idx < b[j].triangle_idx))
             copy(existing, i++);
-        else if (i == a.size() || b[j].triangle_idx < a[i].triangle_idx)
-            copy(mask, j++);
+        else if (i == a.size() || b[j].triangle_idx < a[i].triangle_idx) {
+            if (clear_matching == EnforcerBlockerType::NONE)
+                copy(mask, j);
+            ++j;
+        }
         else {
             result.triangles_to_split.emplace_back(a[i].triangle_idx, int(result.bitstream.size()));
             base.pos = a[i++].bitstream_start_idx;

@@ -17,8 +17,11 @@ namespace Slic3r::GUI::PlusMasks {
 inline bool expand_surface_mask(TriangleSelector &mask, EnforcerBlockerType state,
                                 const Transform3d &placement, float percent)
 {
-    if (!(percent > 0.f))
+    if (percent == 0.f)
         return true;
+    if (!std::isfinite(percent))
+        return false;
+    const bool shrink = percent < 0.f;
 
     // Measure along the scaled part axes. Translating, rotating or mirroring
     // a part must not change its margin. Each disconnected mark has its own size.
@@ -60,7 +63,7 @@ inline bool expand_surface_mask(TriangleSelector &mask, EnforcerBlockerType stat
                 }
             }
             // A 2.5% increase adds 1.25% of the longest span on either side.
-            radii.resize(contour.size(), (hi - lo).maxCoeff() * percent / 200.);
+            radii.resize(contour.size(), (hi - lo).maxCoeff() * std::abs(percent) / 200.);
         }
     }
     if (contour.empty())
@@ -79,7 +82,9 @@ inline bool expand_surface_mask(TriangleSelector &mask, EnforcerBlockerType stat
     // Bound the extra subdivision cost on highly fragmented textures. If the
     // budget is exhausted the caller reloads the untouched mask in its entirety.
     int budget = 400000;
-    mask.stamp_mask(std::move(cursor), state, step, [&](const Vec3f &a, const Vec3f &b, const Vec3f &c) {
+    // stamp_mask skips leaves already in its target state. Erasing the same
+    // boundary band therefore only affects the inside of the saved outline.
+    mask.stamp_mask(std::move(cursor), shrink ? EnforcerBlockerType::NONE : state, step, [&](const Vec3f &a, const Vec3f &b, const Vec3f &c) {
         if (budget <= 0)
             return -1;
         const Vec3d p = position(a), q = position(b), r = position(c);
@@ -102,6 +107,8 @@ inline bool expand_surface_mask(TriangleSelector &mask, EnforcerBlockerType stat
     });
     if (budget <= 0)
         return false;
+    if (shrink)
+        return true;
 
     // Euclidean proximity alone can reach through a thin wall. Keep only the
     // triangles connected to the original paint through selected shared edges.
@@ -109,25 +116,30 @@ inline bool expand_surface_mask(TriangleSelector &mask, EnforcerBlockerType stat
     std::vector<int> source;
     const auto grown = mask.get_facets_strict(state, &source);
     const auto neighbors = its_face_neighbors(grown);
-    std::vector<unsigned char> reached(source.size());
+    // A right angle is a valid edge (e.g. a painted top face on a cube).
+    // Remember the seed normal too, so two right turns cannot wrap a thin
+    // wall and paint its opposite face.
+    std::vector<int> seed_face(source.size(), -1);
     std::vector<int> pending;
     for (size_t i = 0; i < source.size(); ++i)
         if (original[source[i]]) {
-            reached[i] = 1;
+            seed_face[i] = int(i);
             pending.push_back(int(i));
         }
-    while (!pending.empty()) {
-        const int face = pending.back();
-        pending.pop_back();
+    for (size_t cursor_idx = 0; cursor_idx < pending.size(); ++cursor_idx) {
+        const int face = pending[cursor_idx];
         original[source[face]] = 1;
         for (int edge = 0; edge < 3; ++edge) {
             const int next = neighbors[face][edge];
-            if (next < 0 || reached[next])
+            if (next < 0 || seed_face[next] >= 0)
                 continue;
-            if (source[face] != source[next] &&
-                its_face_normal(grown, face).dot(its_face_normal(grown, next)) <= 0.f)
-                continue;
-            reached[next] = 1;
+            if (source[face] != source[next]) {
+                const Vec3f n = its_face_normal(grown, next);
+                if (its_face_normal(grown, face).dot(n) < -1e-5f ||
+                    its_face_normal(grown, seed_face[face]).dot(n) < -1e-5f)
+                    continue;
+            }
+            seed_face[next] = seed_face[face];
             pending.push_back(next);
         }
     }

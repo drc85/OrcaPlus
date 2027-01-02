@@ -28,15 +28,15 @@ inline void bleed_controls(Bleed &bleed, const char *label)
         ImGui::PushStyleVar(ImGuiStyleVar_Alpha, ImGui::GetStyle().Alpha * 0.5f);
     }
     ImGui::PushItemWidth(-1.f);
-    plusToolSlider("##bleed", &bleed.percent, 0.f, 5.f, "%.1f%%");
+    plusToolSlider("##bleed", &bleed.percent, -5.f, 5.f, "%.1f%%");
     ImGui::PopItemWidth();
     if (!bleed.enabled) {
         ImGui::PopStyleVar();
         ImGui::PopItemFlag();
     }
     if (hovered || ImGui::IsItemHovered())
-        ImGui::SetTooltip("Expand each mask region on LOAD. The saved mask stays unchanged.\n"
-                          "Undo the last LOAD before trying a smaller value.");
+        ImGui::SetTooltip("Negative shrinks the mask. Positive expands it. Zero keeps its outline.\n"
+                          "Click LOAD to apply. The saved mask stays unchanged.");
     ImGui::PopID();
 }
 

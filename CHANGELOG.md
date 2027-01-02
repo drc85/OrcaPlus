@@ -2,15 +2,19 @@
 
 ## Unreleased
 
-- **Illustrated guide** — Added Cut and connector examples, stamp layouts, brush smoothing, paint bleed, preferences and the plugin manager. Updated the Theme Editor screenshot and added Fuzzy Skin, Stitches and Toolpath previews.
-
 ## [1.0.6 ALPHA](https://github.com/drc85/OrcaPlus/releases/tag/v1.0.6) — 2027-01-02
 
+- **Manual update** — Already running 1.0.6 ALPHA? Download and extract this ZIP manually. The version number is unchanged.
 - **Snapmaker U1 connection hotfix** — Assign an IP address directly to a system preset on Windows. You no longer need a user preset just to save the IP. Device, filament sync and Print use the selected tab’s connection. Print checks it again before sending.
 - **U1 camera** — Hover over the printer tab or Camera View icon to see the camera preview.
 - **Printer switching** — Fixed an empty changes dialog when leaving a Bambu Lab H3C preset. All nine nozzle slots retain their settings.
-- **UI improvements** — Object information follows the plate center. **Slice complete** sits just left of the centered cards. **Report Bug** in the Troubleshoot Center now matches the blue title bar icon and hover color.
-- **Illustrated guide** — See [U1 filament mapping](docs/OrcaPlus-Guide.md#snapmaker-u1), the [compact toolbar](docs/OrcaPlus-Guide.md#compact-toolbar) open and closed, plus the three [Slice, View and Print](docs/OrcaPlus-Guide.md#slice-view-and-print) states.
+- **Mask loading** — Paint, Texture and Cut bleed now support −5% to +5%. Adjust the value and click **LOAD** again to shrink or expand the selection while keeping the saved mask intact. Split painting now saves the mask thumbnail.
+- **Offsets** — Planar Fill supports negative offsets into the model. Cut surface connectors and Split surface paths accept signed edge offsets within the limits of the rim and taper.
+- **Notifications** — Object details and errors line up below the plate. **Slice complete** sits to the left when space allows. **Test success** and **Test error** work offline, with a local fallback if the monitor is unavailable. MP3 playback still needs the monitor.
+- **Troubleshoot Center** — The window opens on the right under the toolbar. **Report Bug** is blue with white text and a white icon, and turns red on hover.
+- **[Breakaway guide](docs/OrcaPlus-Guide.md#breakaway)** — Find the checkbox below **Cut position** in **Cut → Planar** or stack copies in **Array → Grid, Linear or Radial**.
+- **U1 and toolbar** — See [U1 filament mapping](docs/OrcaPlus-Guide.md#snapmaker-u1), the [compact toolbar](docs/OrcaPlus-Guide.md#compact-toolbar) open and closed, plus the three [Slice, View and Print](docs/OrcaPlus-Guide.md#slice-view-and-print) states.
+- **Illustrated guide** — Added Cut and connector examples, stamp layouts, brush smoothing, paint bleed, preferences and the plugin manager. Updated the Theme Editor screenshot and added Fuzzy Skin, Stitches and Toolpath previews. The README gallery now pairs screenshots on the left with descriptions on the right.
 - **Release stage** — Starting with 1.0.6, the splash screen, About and Troubleshoot Center show ALPHA.
 
 ## [1.0.5](https://github.com/drc85/OrcaPlus/releases/tag/v1.0.5) — 2027-01-02

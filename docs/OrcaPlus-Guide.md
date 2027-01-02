@@ -93,7 +93,7 @@ In a narrow **Prepare** window, the modeling tools move into **Tools**, next to 
 
 If you change a setting that affects the toolpaths, click **Slice** in Prepare or **Reslice** in View to update the preview.
 
-**Slice complete** sits to the left of the centered messages. In Prepare, the object information card follows the center of the active plate. When space is tight, the messages stack.
+Object details, warnings and errors share a center line below the active plate. **Slice complete** sits to their left. The cards stack when space is tight.
 
 ### Portable updates
 
@@ -191,9 +191,11 @@ Choose **Rectangle**, **Ellipse**, **Hexagon** or **Lasso** for a freehand outli
 | <a href="images/orca-plus/cut-thread-preview.png"><img src="images/orca-plus/cut-thread-preview.png" width="365" alt="Thread setup. Place the threaded connector on a flat cut and set the pitch, diameter and clearance."></a> | <a href="images/orca-plus/cut-thread-result.png"><img src="images/orca-plus/cut-thread-result.png" width="365" alt="Threaded pair. The finished cut gives one half an external thread and the other a matching socket."></a> |
 | Place the threaded connector on a flat cut and set the pitch, diameter and clearance. | The finished cut gives one half an external thread and the other a matching socket. |
 
+In **Cut → Surface** and **Thin Walls** connectors, **Edge offset** adjusts a 1 mm rim. Negative values widen the connector and positive values narrow it. The rim must allow for the tolerance plus 0.05 mm.
+
 #### Trace a split or paint an insert
 
-In **Split → Surface Path**, click along the model to trace a boundary across faces. Click the first point to close the path. For a wrap, go once around the model in order.
+In **Split → Surface Path**, click along the model to trace a boundary across faces. Click the first point to close the path. For a wrap, go once around the model in order. With connectors enabled, a negative **Edge offset** extends the taper toward the outer shell. If the taper cannot fit, move the offset closer to zero.
 
 <p align="center">
   <a href="images/orca-plus/split-surface-path.png"><img src="images/orca-plus/split-surface-path.png" width="640" alt="Editable split path wrapping around a cube"></a>
@@ -214,6 +216,27 @@ In **Split → Paint On**, brush over the area you want as an insert. Hold **Shi
 ### Breakaway
 
 Print several parts in one vertical stack using the same material. Small dots connect the closed faces across a gap. The dots are extrusion paths generated during slicing. The project keeps the solid parts and the interface settings together.
+
+| Where to find Breakaway | How to enable it |
+| --- | --- |
+| **Cut → Planar** | Start with a horizontal plane. Check **Breakaway** just below **Cut position → Z**, before **Add connectors**. Leave connector editing first. If the box is disabled, check for modifiers, connectors, part assignments or an existing Breakaway stack. |
+| **Array → Grid** | Set **Layers** to at least 2. Each grid position gets its own stack. |
+| **Array → Linear** | Set **Count** to at least 2. Breakaway aligns the copies along Z and ignores X and Y steps. |
+| **Array → Radial** | Set **Z repeats** to at least 2. Each position around the circle gets its own stack. |
+
+Helix does not offer Breakaway. Click either screenshot to enlarge it.
+
+| Planar · Find the checkbox | Grid · Stack three copies |
+| :---: | :---: |
+| <a href="images/orca-plus/breakaway-planar.png"><img src="images/orca-plus/breakaway-planar.png" width="340" alt="Cut in Planar mode with the Breakaway checkbox below Cut position and above Add connectors"></a> | <a href="images/orca-plus/breakaway-array.png"><img src="images/orca-plus/breakaway-array.png" width="340" alt="Array in Grid mode with three layers and 12 contact points across each top surface"></a> |
+
+Once you have sliced the part, use **View** to inspect the interface. If you open Cut again on the finished stack, the plane can sit inside the gap. Breakaway is disabled on an existing stack. Undo the cut or return to the original model to change it.
+
+| View · Sliced contact layers | Planar · Existing gap |
+| :---: | :---: |
+| <a href="images/orca-plus/breakaway-sliced.png"><img src="images/orca-plus/breakaway-sliced.png" width="340" alt="Dots between two sliced parts"></a> | <a href="images/orca-plus/breakaway-gap.png"><img src="images/orca-plus/breakaway-gap.png" width="340" alt="Disabled Breakaway option with the plane at 13.70 mm inside an existing gap"></a> |
+
+#### Try two contact layers
 
 1. Start with a **20 mm cube** and a fixed **0.20 mm** layer height. For **Cut → Planar**, leave the plane horizontal at 10 mm. For **Array → Grid**, use one column, one row and two levels along Z.
 2. Enable **Breakaway**. Set **Interface Height** to **0.40 mm** for two layers of contact points. Cut raises the upper half without resizing either half. Array adds the interface height to the part height at each step along Z.
@@ -272,7 +295,8 @@ These controls work with Color Painting, Supports, Seam, Fuzzy Skin, Painted Mod
 
 - **Color Painting → Repair borders** — Use Smooth Border to soften jagged edges or Edit Border to grow or shrink a color. Remove Islands clears small patches. Fill Enclosed Gaps closes holes. Merge Colors groups similar shades, and Snap to Geometry follows edges. Combine the checked operations in one undoable edit.
 - **Painted Modifier** — Paint a region directly or load a saved mask. Use the resulting modifier to change local settings, such as Fine Layers, without drawing the selection again.
-- **Paint bleed and Texture bleed** — Extend paint past the mask to cover the edge of a texture. Paint starts at 2.5% and texture at 0%. Each tool has its own slider. The saved mask stays unchanged.
+- **Paint bleed, Texture bleed and Cut bleed** — Save the selection with **SET**. Enable bleed in Color, Texture or **Split → Paint On**, choose a value from **−5% to +5%**, then click **LOAD**. Negative values shrink the selection, zero keeps its outline and positive values expand it. The saved mask stays unchanged. Paint starts at +2.5%. Texture and Cut start with bleed off.
+- **Planar Fill** — A negative offset reaches into the model from the clicked plane. Positive values include surfaces on both sides within the selected distance.
 - **Three reusable masks per project** — Paint a selection once, hover over a thumbnail and choose **Set**. Load it in a compatible tool such as Color, Fuzzy Skin, Painted Modifier, Texture or Split. Rename masks, preview their overlays or clear the active one without losing the saved selection.
 
 <p align="center">
@@ -312,7 +336,7 @@ Open **Process → Global → Surface** for the three mask slots, **Fuzzy Skin**
 
 <table>
 <tr><th>Fuzzy Skin</th><th>Structure</th><th>Stitches</th><th>Toolpath</th></tr>
-<tr><td width="25%" valign="top"><a href="images/orca-plus/surface-fuzzy-settings.png"><img src="images/orca-plus/surface-fuzzy-settings.png" width="100%" alt="Fuzzy Skin. Choose the walls and generator in the Surface tab. The three mask slots sit above Fuzzy Skin."></a></td><td width="25%" valign="top"><a href="images/orca-plus/surface-structure-menu.png"><img src="images/orca-plus/surface-structure-menu.png" width="100%" alt="Structure. Choose Stitches, Distortion or Swell under Non-Planar."></a></td><td width="25%" valign="top"><a href="images/orca-plus/surface-stitches-settings.png"><img src="images/orca-plus/surface-stitches-settings.png" width="100%" alt="Stitches. Adjust depth, spacing and shape while watching the orange wall preview."></a></td><td width="25%" valign="top"><a href="images/orca-plus/toolpath-extras.png"><img src="images/orca-plus/toolpath-extras.png" width="100%" alt="Toolpath. Scroll down to Extras and click Open next to a study."></a></td></tr>
+<tr><td width="25%" valign="top"><a href="images/orca-plus/surface-fuzzy-settings.png"><img src="images/orca-plus/surface-fuzzy-settings.png" width="158" alt="Fuzzy Skin. Choose the walls and generator in the Surface tab. The three mask slots sit above Fuzzy Skin."></a></td><td width="25%" valign="top"><a href="images/orca-plus/surface-structure-menu.png"><img src="images/orca-plus/surface-structure-menu.png" width="158" alt="Structure. Choose Stitches, Distortion or Swell under Non-Planar."></a></td><td width="25%" valign="top"><a href="images/orca-plus/surface-stitches-settings.png"><img src="images/orca-plus/surface-stitches-settings.png" width="158" alt="Stitches. Adjust depth, spacing and shape while watching the orange wall preview."></a></td><td width="25%" valign="top"><a href="images/orca-plus/toolpath-extras.png"><img src="images/orca-plus/toolpath-extras.png" width="158" alt="Toolpath. Scroll down to Extras and click Open next to a study."></a></td></tr>
 </table>
 
 ### Toolpath Generator
@@ -453,6 +477,8 @@ Enable **SVG Infill** and choose a drawing with line paths inside the SVG page. 
 
 ### Windows notifications
 
+Open **Preferences → Orca PLUS → Printer & camera**. Choose a preset and click **Test success** or **Test error**. You can test both without starting a print or connecting the camera. If the monitor does not respond, a local test alert appears after about 1.5 seconds. MP3 playback needs the monitor.
+
 Choose sounds for completion and errors. A green check marks a finished job. A red X marks a failure or cancellation, with the printer’s explanation when available. The monitor tracks active jobs to avoid repeating an old alert when you switch tabs or restart.
 
 ## Plugins and AI
@@ -485,7 +511,7 @@ The [illustrated Gridfinity panel](../source/src/slic3r/GUI/PlusGridfinityPage.i
 - **Plugin manager** — Choose **Install plugin** to browse OrcaCloud or **Install local plugin** to select a Python file or wheel.
 - **Plugin extensions** — Add toolbar tools, settings pages for printers, filaments and processes, and custom theme colors through the existing OrcaSlicer plugin system.
 - **Assistant sidebar** — Connect configured Codex, Claude Code or OpenCode clients. MCP can open supported tools and adjust Creator dimensions, wall thickness and twist. Chat mode supports Gemini or a local Ollama model.
-- **Report Bug** — Click the blue bug icon next to Minimize to prepare a report, search for duplicates, export Markdown or draft a GitHub issue. Review screenshots and logs before sharing. The composer needs Python 3.11+ with Tcl/Tk.
+- **Report Bug** — Click the blue bug icon next to Minimize to prepare a report, search for duplicates, export Markdown or draft a GitHub issue. Review screenshots and logs before sharing. The composer needs Python 3.11+ with Tcl/Tk. In the **Troubleshoot Center**, look for the blue **Report Bug** button with a white bug. It turns red on hover. The window opens at the right below the toolbar.
 
 <p align="center">
   <a href="images/orca-plus/assistant-sidebar.png"><img src="images/orca-plus/assistant-sidebar.png" width="640" alt="Orca+ assistant sidebar with Gemini Login, Open MCP Settings and example prompts beside a Snapmaker U1 plate"></a><br>
