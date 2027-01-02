@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="610" height="230" viewBox="0 0 610 230" role="img" aria-labelledby="heading details">
+  <title id="heading">Bambu Cloud, Texture Displacement and Gridfinity</title>
+  <desc id="details">Bambu Cloud. Subscribe to Persano’s Bamboo Network Plugin on OrcaCloud. Select Plugins → Refresh, enable the plugin and restart Orca+. Sign in under Bamboo Network. Local U1 printing works without it. Texture Displacement. The tool is built in. Four optional libraries add up to 199 textures. Gridfinity. Enable Gridfinity in Plugins. Open Prepare → Plugin to choose from five bin and baseplate presets.</desc>
+  <style>
+    text { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Arial, sans-serif; font-size: 17px; fill: #1a7f37; }
+    @media (prefers-color-scheme: dark) { text { fill: #56d364; } }
+  </style>
+  <text x="0" y="18" font-weight="700">Bambu Cloud</text>
+  <text x="0" y="41">Subscribe to Persano’s Bamboo Network Plugin on OrcaCloud.</text>
+  <text x="0" y="64">Select Plugins → Refresh, enable the plugin and restart Orca+.</text>
+  <text x="0" y="87">Sign in under Bamboo Network. Local U1 printing works without it.</text>
+  <text x="0" y="120" font-weight="700">Texture Displacement</text>
+  <text x="0" y="143">The tool is built in. Four optional libraries add up to 199 textures.</text>
+  <text x="0" y="176" font-weight="700">Gridfinity</text>
+  <text x="0" y="199">Enable Gridfinity in Plugins. Open Prepare → Plugin to choose</text>
+  <text x="0" y="222">from five bin and baseplate presets.</text>
+</svg>

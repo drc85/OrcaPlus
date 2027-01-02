@@ -4,20 +4,14 @@
 
 Orca+ is an independent [OrcaSlicer](https://github.com/OrcaSlicer/OrcaSlicer) fork. Model parts on the plate, paint and texture selected surfaces, shape toolpaths and monitor up to four printer workspaces.
 
-<a name="bambu-cloud-printing-requires-a-separate-plugin"></a>
+<a name="plugin-tips"></a><a name="bambu-cloud-printing-requires-a-separate-plugin"></a><a name="recommended-texture-plugins"></a>
 
 > [!TIP]
-> **Bambu Cloud** requires [Persano’s Bamboo Network Plugin](https://cloud.orcaslicer.com/app/plugins/shared-plugins/5d35283e-0378-474d-8d3a-6d8f718fddeb). Subscribe on OrcaCloud, open **Plugins → Refresh** and enable it. Restart Orca+ and sign in under **Bamboo Network**. Local Snapmaker U1 printing works without the plugin.
-
-<a name="recommended-texture-plugins"></a>
-
-> [!TIP]
-> **Texture Displacement** is built in. Add up to 199 textures from [four optional libraries](docs/OrcaPlus-Guide.md#recommended-texture-plugins) on OrcaCloud.
+> <img src="docs/images/orca-plus/plugin-tips.svg" width="610" alt="Bambu Cloud. Subscribe to Persano’s Bamboo Network Plugin on OrcaCloud. Select Plugins → Refresh, enable the plugin and restart Orca+. Sign in under Bamboo Network. Local U1 printing works without it. Texture Displacement. The tool is built in. Four optional libraries add up to 199 textures. Gridfinity. Enable Gridfinity in Plugins. Open Prepare → Plugin to choose from five bin and baseplate presets.">
+>
+> [Persano’s Bamboo Network Plugin](https://cloud.orcaslicer.com/app/plugins/shared-plugins/5d35283e-0378-474d-8d3a-6d8f718fddeb) · [Texture libraries](docs/OrcaPlus-Guide.md#recommended-texture-plugins) · [Gridfinity presets](docs/OrcaPlus-Guide.md#gridfinity-as-a-plugin-example)
 >
 > [BumpMesh](https://cloud.orcaslicer.com/app/plugins/shared-plugins/3688fd9b-34ad-4446-bc55-7abaa7389dca) · [Hard Surface](https://cloud.orcaslicer.com/app/plugins/shared-plugins/39e01610-37b6-43e5-a950-bf5b40f1348b) · [Nature & Organics](https://cloud.orcaslicer.com/app/plugins/shared-plugins/36c49e1e-b7f5-46ce-9f43-16b4e72fb55c) · [Textiles & Materials](https://cloud.orcaslicer.com/app/plugins/shared-plugins/3d6d63b7-bee0-4b14-bbd1-4f977e4dbaa5)
-
-> [!TIP]
-> **Gridfinity** comes with Orca+. Enable it in **Plugins**, then open **Prepare → Plugin** to create a bin or baseplate. [See the five presets](docs/OrcaPlus-Guide.md#gridfinity-as-a-plugin-example).
 
 ## Feature overview
 
