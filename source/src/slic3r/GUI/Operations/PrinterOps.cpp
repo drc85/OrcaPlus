@@ -18,6 +18,7 @@
 #include "slic3r/GUI/MainFrame.hpp"
 #include "slic3r/GUI/PartPlate.hpp"
 #include "slic3r/GUI/Plater.hpp"
+#include "slic3r/GUI/PlusU1Target.hpp"
 #include "slic3r/Utils/IPrinterAgent.hpp"
 #include "slic3r/Utils/PrintHost.hpp"
 
@@ -101,8 +102,11 @@ Outcome<Done> open_print_dialog(const OpenPrintDialogArgs& args)
     assert(wxThread::IsMain());
     MainFrame&                  frame  = *wxGetApp().mainframe;
     Plater&                     plater = *wxGetApp().plater();
-    const std::string           host   = print_host_address(wxGetApp().preset_bundle->printers.get_edited_preset().config);
-    const Outcome<PrintRoute>   route  = print_route(args.send, args.all, frame.available_print_actions(), !host.empty());
+    DynamicPrintConfig target;
+    wxString label;
+    const bool has_host = PlusU1Target::activeU1() ? PlusU1Target::resolve(target, label) :
+        !print_host_address(wxGetApp().preset_bundle->printers.get_edited_preset().config).empty();
+    const Outcome<PrintRoute> route = print_route(args.send, args.all, frame.available_print_actions(), has_host);
     if (!route)
         return route.refusal();
 
@@ -147,6 +151,14 @@ std::optional<Refusal> host_test_refusal(const PrintHost* host, const std::strin
 Outcome<HostTested> test_print_host()
 {
     assert(wxThread::IsMain());
+    if (PlusU1Target::activeU1()) {
+        DynamicPrintConfig target;
+        wxString label, message;
+        if (!PlusU1Target::resolve(target, label)) return no_print_host();
+        wxBusyCursor wait;
+        const bool ok = PlusU1Target::testConnection(target, message);
+        return HostTested{ok, into_u8(message)};
+    }
     // A copy, as the connection dialog tests its own: nothing the host reads or keeps reaches the preset.
     DynamicPrintConfig               config = wxGetApp().preset_bundle->printers.get_edited_preset().config;
     const std::unique_ptr<PrintHost> host(PrintHost::get_print_host(&config));

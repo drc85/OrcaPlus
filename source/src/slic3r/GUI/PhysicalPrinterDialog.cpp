@@ -1,4 +1,5 @@
 #include "PhysicalPrinterDialog.hpp"
+#include "PlusU1Target.hpp"
 #include "PresetComboBoxes.hpp"
 #include "PrinterCloudAuthDialog.hpp"
 #include "SavePresetDialog.hpp"
@@ -85,10 +86,11 @@ PhysicalPrinterDialog::PhysicalPrinterDialog(wxWindow* parent) :
     Tab *tab = wxGetApp().get_tab(Preset::TYPE_PRINTER);
     m_presets = tab->get_presets();
     const Preset &sel_preset = m_presets->get_selected_preset();
+    m_u1_system = PlusU1Target::localSystem(sel_preset);
     std::string preset_name = sel_preset.is_from_bundle() ? get_preset_bare_name(sel_preset.name) : sel_preset.name;
     if (sel_preset.is_default) {
         preset_name = _u8L("Untitled");
-    } else if (!sel_preset.can_overwrite()) {
+    } else if (!m_u1_system && !sel_preset.can_overwrite()) {
         const std::string suffix = _u8L_CONTEXT(L_CONTEXT("Copy", "PresetName"), "PresetName");
         preset_name = (boost::format("%1% - %2%") % preset_name % suffix).str();
     }
@@ -106,6 +108,11 @@ PhysicalPrinterDialog::PhysicalPrinterDialog(wxWindow* parent) :
     wxBoxSizer *input_sizer_v  = new wxBoxSizer(wxVERTICAL);
 
     m_input_ctrl = new wxTextCtrl(m_input_area, -1, from_u8(preset_name), wxDefaultPosition, wxSize(wxSize(FromDIP(360), FromDIP(32)).x, -1), 0 | wxBORDER_NONE);
+    if (m_u1_system) {
+        SetTitle(_L("IP settings"));
+        label_top->SetLabel(_L("System printer (connection saved on this computer)"));
+        m_input_ctrl->SetEditable(false);
+    }
     m_input_ctrl->SetBackgroundColour(wxColour(255, 255, 255));
     m_input_ctrl->Bind(wxEVT_TEXT, [this](wxCommandEvent &) { update(); });
 
@@ -134,6 +141,8 @@ PhysicalPrinterDialog::PhysicalPrinterDialog(wxWindow* parent) :
     }
     m_optgroup = new ConfigOptionsGroup(this, _L("Print Host upload"), m_config);
     check_host_key_valid();
+    if (m_u1_system && m_u1_draft)
+        m_u1_had_connection = PlusU1Target::loadConnection(edited, *m_u1_draft);
     build_printhost_settings(m_optgroup);
 
     auto dlg_btns = new DialogButtons(this, {"OK"});
@@ -247,6 +256,18 @@ void PhysicalPrinterDialog::build_printhost_settings(ConfigOptionsGroup* m_optgr
         auto sizer = create_sizer_with_btn(parent, &m_printhost_test_btn, "printer_host_test", _L("Test"));
 
         m_printhost_test_btn->Bind(wxEVT_BUTTON, [this](wxCommandEvent& e) {
+            if (m_u1_draft && PlusU1Target::activeU1()) {
+                // Test the unsaved address using the same read-only U1 discovery as Print.
+                wxString message;
+                bool ok;
+                {
+                    wxBusyCursor wait;
+                    ok = PlusU1Target::testConnection(*m_u1_draft, message);
+                }
+                if (ok) show_info(this, message, _L("Success!"));
+                else show_error(this, message);
+                return;
+            }
             std::unique_ptr<PrintHost> host(PrintHost::get_print_host(m_config));
             if (!host) {
                 const wxString text = _L("Could not get a valid Printer Host reference");
@@ -585,6 +606,11 @@ void PhysicalPrinterDialog::update_printhost_buttons()
 }
 
 void PhysicalPrinterDialog::update_preset_input() {
+    if (m_u1_system) {
+        // This is a fixed system preset, not a proposed name for a new preset.
+        m_valid_label->Hide();
+        return;
+    }
     m_preset_name = into_u8(m_input_ctrl->GetValue());
 
     wxString               info_line;
@@ -855,8 +881,20 @@ void PhysicalPrinterDialog::OnOK(wxEvent& event)
     if (m_u1_draft) {
         auto &printers = wxGetApp().preset_bundle->printers;
         auto &active = printers.get_edited_preset();
-        if (active.name != m_u1_source) {
+        if (active.name != m_u1_source || m_u1_system != PlusU1Target::localSystem(active)) {
             EndModal(wxID_CANCEL);
+            return;
+        }
+        if (m_u1_system) {
+            wxString error;
+            const bool unchanged_empty = !m_u1_had_connection &&
+                boost::trim_copy(m_u1_draft->opt_string("print_host")).empty();
+            if (!unchanged_empty && !PlusU1Target::saveConnection(active, *m_u1_draft, error)) {
+                show_error(this, error, false);
+                return;
+            }
+            PlusU1Target::clearStatus();
+            EndModal(wxID_OK);
             return;
         }
         // Only commit the connection fields. Preserve any other preset edits,
@@ -876,6 +914,7 @@ void PhysicalPrinterDialog::OnOK(wxEvent& event)
             }
             return;
         }
+        PlusU1Target::clearStatus();
     } else if (!save()) {
         return;
     }

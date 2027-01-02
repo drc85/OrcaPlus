@@ -236,11 +236,11 @@ void NotificationManager::SlicingProgressNotification::render(GLCanvas3D& canvas
     m_window_width = preview_panel_width(float(cnv_size.get_width()), right_gap, width);
     float left = float(cnv_size.get_width()) - right_gap - m_window_width;
     if (complete) {
-        // Follow the navigator and the adjacent column of canvas buttons, even with the cube hidden.
-        const float gap = 10.f * scale;
+        // Align with the left edge of the notification stack, leaving the navigator clear.
+        const float gap = 10.f * canvas.get_scale();
         const float dock = canvas.get_canvas_toolbar_right() + gap;
         if (dock + m_window_width + gap <= float(cnv_size.get_width()))
-            left = dock;
+            left = std::max(dock, m_stack_left - gap - m_window_width);
         else
             initial_y = std::max(initial_y, canvas.get_canvas_corner_height() * scale + gap);
     }

@@ -2,7 +2,14 @@
 
 ## Unreleased
 
-- **Toolbar guide** shows [Slice, View and Print](docs/OrcaPlus-Guide.md#slice-view-and-print) before slicing, in the preview and after returning to Prepare.
+## [1.0.6 ALPHA](https://github.com/drc85/OrcaPlus/releases/tag/v1.0.6) — 2027-01-02
+
+- **Snapmaker U1 connection hotfix** — Assign an IP address directly to a system preset on Windows. You no longer need a user preset just to save the IP. Device, filament sync and Print use the selected tab’s connection. Print checks it again before sending.
+- **U1 camera** — Hover over the printer tab or Camera View icon to see the camera preview.
+- **Printer switching** — Fixed an empty changes dialog when leaving a Bambu Lab H3C preset. All nine nozzle slots retain their settings.
+- **UI improvements** — Object information follows the plate center. **Slice complete** sits just left of the centered cards. **Report Bug** in the Troubleshoot Center now matches the blue title bar icon and hover color.
+- **Illustrated guide** — See [U1 filament mapping](docs/OrcaPlus-Guide.md#snapmaker-u1), the [compact toolbar](docs/OrcaPlus-Guide.md#compact-toolbar) open and closed, plus the three [Slice, View and Print](docs/OrcaPlus-Guide.md#slice-view-and-print) states.
+- **Release stage** — Starting with 1.0.6, the splash screen, About and Troubleshoot Center show ALPHA.
 
 ## [1.0.5](https://github.com/drc85/OrcaPlus/releases/tag/v1.0.5) — 2027-01-02
 

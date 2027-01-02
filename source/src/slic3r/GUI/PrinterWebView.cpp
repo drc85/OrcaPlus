@@ -305,6 +305,16 @@ static PrintHostType active_host_type()
     return wxGetApp().preset_bundle->printers.get_edited_preset().config.option<ConfigOptionEnum<PrintHostType>>("host_type")->value;
 }
 
+bool plusU1LiveFrame(const std::string &preset, const DynamicPrintConfig &target, wxImage &picture)
+{
+    const auto *panel = PlusU1Device::playing;
+    if (!panel || !panel->camera || !panel->active || panel->web || panel->preset != preset ||
+        panel->host != target.opt_string("print_host") || !PlusU1Target::sameConnection(panel->cameraTarget,target))
+        return false;
+    picture = panel->picture;
+    return true;
+}
+
 static PlusU1Device *u1_panel(PrinterWebView *view)
 {
     auto *item=view->GetSizer()->GetItem(size_t(0));

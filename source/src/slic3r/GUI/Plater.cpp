@@ -21818,6 +21818,7 @@ void Plater::send_gcode_legacy(int plate_idx, Export3mfProgressFn proFn)
 
         auto *bundle = wxGetApp().preset_bundle;
         const auto printer_name = bundle->printers.get_edited_preset().name;
+        const bool system_printer = PlusU1Target::localSystem(bundle->printers.get_edited_preset());
         const auto config = bundle->full_config();
         const auto *sizes = config.option<ConfigOptionFloats>("nozzle_diameter");
         const auto *types = config.option<ConfigOptionStrings>("filament_type");
@@ -21886,7 +21887,8 @@ void Plater::send_gcode_legacy(int plate_idx, Export3mfProgressFn proFn)
         }
         const auto same_plate = [&]() {
             const auto &active = bundle->printers.get_edited_preset();
-            return active.name == printer_name && active.config.opt_string("printer_model") == "Snapmaker U1" &&
+            return active.name == printer_name && PlusU1Target::localSystem(active) == system_printer &&
+                   active.config.opt_string("printer_model") == "Snapmaker U1" &&
                    get_partplate_list().get_curr_plate_index() == resolved_plate_idx &&
                    get_partplate_list().get_curr_plate() == plate && plate->is_slice_result_ready_for_print() &&
                    plate->get_slice_result() == result;
@@ -21919,10 +21921,7 @@ void Plater::send_gcode_legacy(int plate_idx, Export3mfProgressFn proFn)
         DynamicPrintConfig latest;
         wxString label;
         if (!dialog.live || !dialog.blocked.empty() || !same_plate() || !PlusU1Target::resolve(latest, label) ||
-            latest.opt_string("print_host") != target.opt_string("print_host") ||
-            latest.opt_string("printhost_apikey") != target.opt_string("printhost_apikey") ||
-            latest.opt_string("printhost_cafile") != target.opt_string("printhost_cafile") ||
-            latest.opt_bool("printhost_ssl_ignore_revoke") != target.opt_bool("printhost_ssl_ignore_revoke")) {
+            !PlusU1Target::sameConnection(target,latest)) {
             show_error(this, _L("The printer or plate changed. Please check the U1 setup again."), false);
             return;
         }
@@ -21936,14 +21935,15 @@ void Plater::send_gcode_legacy(int plate_idx, Export3mfProgressFn proFn)
         host->timelapse=dialog.timelapse;
         if (dialog.switchToDevice) {
             // The user can change printers while the upload runs in the queue.
-            host->after_upload = [printer_name,address=target.opt_string("print_host")] {
-                wxGetApp().CallAfter([printer_name,address] {
+            host->after_upload = [printer_name,system_printer,address=target.opt_string("print_host")] {
+                wxGetApp().CallAfter([printer_name,system_printer,address] {
                     auto &app=wxGetApp();
                     if (app.is_closing() || !app.mainframe || !app.preset_bundle) return;
                     DynamicPrintConfig current;
                     wxString label;
                     if (PlusU1Target::resolve(current,label) &&
                         app.preset_bundle->printers.get_edited_preset().name==printer_name &&
+                        PlusU1Target::localSystem(app.preset_bundle->printers.get_edited_preset())==system_printer &&
                         current.opt_string("print_host")==address) {
                         app.mainframe->load_printer_url();
                         app.mainframe->select_tab(TAB_ID_MONITOR);

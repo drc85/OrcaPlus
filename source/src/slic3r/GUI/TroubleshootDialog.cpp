@@ -1,4 +1,5 @@
 #include "OrcaPlusVersion.hpp"
+#include "PlusBugIcon.hpp"
 #include "TroubleshootDialog.hpp"
 #include "I18N.hpp"
 
@@ -307,6 +308,29 @@ TroubleshootDialog::TroubleshootDialog()
 
     auto link_report = new Button(this,"Report Bug");
     link_report->SetStyle(ButtonStyle::Regular, ButtonType::Parameter);
+    const auto style_report = [link_report] {
+        StateColor colors(std::pair(PlusBugIcon::background(true,true), int(StateColor::Pressed)),
+                          std::pair(PlusBugIcon::background(true,false), int(StateColor::Hovered)),
+                          std::pair(PlusBugIcon::background(false,false), int(StateColor::Normal)));
+        colors.setTakeFocusedAsHovered(false);
+        link_report->SetBackgroundColor(colors);
+        link_report->SetBorderColor(colors);
+        link_report->SetTextColor(StateColor(std::pair(*wxWHITE, int(StateColor::Normal))));
+        link_report->SetIcon(PlusBugIcon::bitmap(link_report->FromDIP(18),false));
+    };
+    style_report();
+    link_report->Bind(wxEVT_ENTER_WINDOW,[link_report](wxMouseEvent &event) {
+        link_report->SetIcon(PlusBugIcon::bitmap(link_report->FromDIP(18),true));
+        event.Skip();
+    });
+    link_report->Bind(wxEVT_LEAVE_WINDOW,[link_report](wxMouseEvent &event) {
+        link_report->SetIcon(PlusBugIcon::bitmap(link_report->FromDIP(18),false));
+        event.Skip();
+    });
+    link_report->Bind(wxEVT_DPI_CHANGED,[style_report](wxDPIChangedEvent &event) {
+        style_report();
+        event.Skip();
+    });
     link_report->Bind(wxEVT_BUTTON,[this](wxCommandEvent&){
         EndModal(wxID_OK);
         wxGetApp().CallAfter([]{plusOpenBugReport();});

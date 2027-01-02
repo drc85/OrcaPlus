@@ -486,6 +486,7 @@ class PlusTabs final : public CenteredTitle {
         }
     }
     PlusBoard* cameraBoard=nullptr;
+    PlusU1Preview u1Preview;
     ULONGLONG monitorAt=0;
     std::string monitorPreset;
     long monitorPid=0;
@@ -947,6 +948,12 @@ class PlusTabs final : public CenteredTitle {
     ULONGLONG readStatusAt=0;
     nlohmann::json latestStatus;
     void update() {
+        if (installed && !frame->IsBeingDeleted() && !wxGetApp().is_closing()) {
+            auto *bundle = wxGetApp().preset_bundle;
+            if (bundle && !bundle->printers.get_presets().empty())
+                u1Preview.update(localRoot(),bundle->printers.get_edited_preset().name);
+            else u1Preview.detach();
+        } else u1Preview.detach();
         if(frame->IsIconized()&&!launchedAt){checkAlerts();return;}
         if(installed && !frame->IsBeingDeleted())syncPrinterTheme();
         if(clipped && !controller())resetPane();
@@ -1776,7 +1783,7 @@ public:
             }
             int x=closeHit(e.GetPosition());
             if (i!=hover || x!=hotX) { hidePreview();
-                if(x<0&&i>=0&&i<int(tabs.size())&&printerAt(i)){
+                if(x<0&&i>=0&&i<int(tabs.size())&&printerAt(i)&&!PlusU1Preview::request(printerAt(i))){
                     const auto watch=plusMonitorDir(printerAt(i))+"watch";
                     if(!plusFresh(watch,1))plusWrite(watch,"1");
                 }

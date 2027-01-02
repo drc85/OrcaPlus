@@ -62,6 +62,15 @@ Use **Home** for project commands and settings. Right-click a model in Prepare f
 | :---: | :---: |
 | <a href="images/orca-plus/home-menu-detail.png"><img src="images/orca-plus/home-menu-detail.png" width="155" alt="Home menu with project shortcuts, plugins and Orca PLUS settings"></a> | <a href="images/orca-plus/context-menu.png"><img src="images/orca-plus/context-menu.png" width="183" alt="Object context menu with scroll arrows and a slim scrollbar"></a> |
 
+### Compact toolbar
+
+In a narrow **Prepare** window, the modeling tools move into **Tools**, next to **Device**. Open the panel and select **Pin** to keep it open. Select **Unpin** to let it close again.
+
+<p align="center">
+  <a href="images/orca-plus/compact-toolbar.png"><img src="images/orca-plus/compact-toolbar.png" width="100%" alt="Compact toolbar with Tools closed next to Device"></a><br>
+  <a href="images/orca-plus/compact-tools-open.png"><img src="images/orca-plus/compact-tools-open.png" width="100%" alt="Expanded Tools panel with modeling tools, Gridfinity and the Unpin button"></a>
+</p>
+
 ### Slice, View and Print
 
 <p align="center">
@@ -73,6 +82,8 @@ Use **Home** for project commands and settings. Right-click a model in Prepare f
 3. Back in **Prepare**, the green **View** button reopens the existing preview. **Print** stays available until a change invalidates the slice.
 
 If you change a setting that affects the toolpaths, click **Slice** in Prepare or **Reslice** in View to update the preview.
+
+**Slice complete** sits to the left of the centered messages. In Prepare, the object information card follows the center of the active plate. When space is tight, the messages stack.
 
 ### Portable updates
 
@@ -353,13 +364,16 @@ Enable **SVG Infill** and choose a drawing with line paths inside the SVG page. 
 
 ### Snapmaker U1
 
-- **Connect** — Open **Device** on the active printer tab. SnOrca opens even if the preset has no address. Use **IP settings** to configure the connection. When starting from a system preset, save a user copy. The header shows the printer selected in the active tab.
+- **Connect** — Select the U1 preset in the printer tab, then open **Device → IP settings** or click the wireless icon in **Prepare → Printer**. Enter the local address, click **Test** and confirm with **OK**. You can save the address while the printer is offline.
+- **System presets on Windows** — Orca+ stores the connection for the selected preset in Windows Credential Manager. The 0.4 mm and 0.6 mm presets have separate addresses. You can switch presets or restart Orca+ without creating a user copy. To remove the connection, clear the address and click **OK**.
+- **User presets** — Each uses its own saved connection. If you already have a user copy, enter the address once on the system preset to use it there too. Device, filament sync and Print use the printer selected in the current tab. An unconfigured preset stays offline.
+- **Camera preview** — Hover over the U1 printer tab to see its camera. Hover over the **Camera View** icon beside Split View to check the available cameras together. If the camera is playing in Device, the preview uses that feed.
 - **Monitor** — Switch between **SnOrca** and **Mainsail (IP)**. The compact Control panel leaves room for four larger toolhead images. Use **Play** to start the camera. The task panel shows the preview on the left and the U1 on the right, with elapsed time and percentage below the progress bar. Completed and cancelled jobs keep their thumbnail when available. Hover over a toolhead to see filament, color, nozzle diameter and temperatures.
 - **Sync** — Open **Filament → Sync** to read the spools from the U1 in the active tab. If T2 is empty, you still see four toolheads, but the filament list contains only T1, T3 and T4. A yellow check in the upper corner marks a synced filament. You can still change individual colors directly.
 - **Mapping** — Choose a loaded toolhead for each project color and compare the original model with the preview. Colors assigned to the same head merge. Leave **Add unused loaded toolheads** checked to include every loaded spool.
 - **Overwriting** — Replace the palette in toolhead order, skipping empty heads. Extra project colors use the first loaded head. Check the preview and click **Synchronize now**, then slice the plate again. **Cancel** leaves the palette and paint unchanged.
 - **Review a slice** — After **Slice** or **Reslice**, click the green **Print** button to open **Print Preprocessing** for the current plate. If the selected preset has no connection, close the dialog and open **Device → IP settings**. You can reopen **Print** without restarting Orca+.
-- **Send** — Choose a color above the four toolheads, then select the head that should print it, even for a single-color job. Check the duration and filament weight. Selecting an occupied head swaps the assignments. Set flow calibration, time-lapse or auto leveling as needed. Only **Start Print** sends the job to a connected, ready printer.
+- **Send** — Choose a color above the four toolheads, then select the head that should print it, even for a single-color job. Check the duration and filament weight. Selecting an occupied head swaps the assignments. Set flow calibration, time-lapse or auto leveling as needed. Only **Start Print** sends the job to a connected, ready printer. If the printer, connection or plate changes during review, reopen **Print** and check the new destination.
 - **After sending** — **Switch to Device after sending** is on by default. The dashboard opens after a successful transfer if the same printer is still selected.
 
 <p align="center">
@@ -370,6 +384,11 @@ Enable **SVG Infill** and choose a drawing with line paths inside the SVG page. 
 <p align="center">
   <a href="images/orca-plus/snapmaker-u1-device.png"><img src="images/orca-plus/snapmaker-u1-device.png" width="800" alt="SnOrca dashboard with the U1 offline, motion controls, camera panel and four toolheads"></a><br>
   <em>I deliberately left the U1 disconnected so you can see the red <strong>Connect U1 through IP first</strong> message at the top right. Click <strong>IP settings</strong> beside it to enter the printer’s IP address.</em>
+</p>
+
+<p align="center">
+  <a href="images/orca-plus/snapmaker-u1-filament-mapping.png"><img src="images/orca-plus/snapmaker-u1-filament-mapping.png" width="485" alt="U1 filament mapping with T2 empty and project colors 3 and 4 assigned to T4"></a><br>
+  <em>T2 is empty. Assigning gray and red to T4 merges both colors into the gray filament loaded there.</em>
 </p>
 
 <p align="center">

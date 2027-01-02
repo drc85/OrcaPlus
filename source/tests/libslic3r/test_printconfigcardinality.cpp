@@ -404,8 +404,12 @@ TEST_CASE("enforce_cardinality keeps a per-rack-slot default_nozzle_volume_type 
                                      { "default_nozzle_volume_type", h3c_slots } });
         CHECK(axis_counts(cfg).rack_slots == 9);
         CHECK_FALSE(flagged(cfg));
+        CHECK(cfg.get_parameter_size("default_nozzle_volume_type", 1) == 9);
+        CHECK(cfg.get_parameter_size("default_nozzle_volume_type", 2) == 2);
 
         cfg.enforce_cardinality();
+        // The printer tab also sizes the edited preset on activation.
+        cfg.set_num_extruders(1);
 
         CHECK(cfg.opt_serialize("default_nozzle_volume_type") == h3c_slots);
         const std::vector<NozzleVolumeType> slots = get_default_nozzle_volume_slots(cfg, 0);
@@ -416,6 +420,7 @@ TEST_CASE("enforce_cardinality keeps a per-rack-slot default_nozzle_volume_type 
         cfg.set_deserialize_strict({ { "nozzle_diameter", "0.4" }, { "extruder_max_nozzle_count", "9" },
                                      { "default_nozzle_volume_type", "Standard,TPU285,Standard" } });
         CHECK(flagged(cfg));
+        CHECK(cfg.get_parameter_size("default_nozzle_volume_type", 1) == 1);
 
         cfg.enforce_cardinality();
 

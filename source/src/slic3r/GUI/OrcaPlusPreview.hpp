@@ -1,6 +1,6 @@
 #pragma once
 #include <dwmapi.h>
-#include "OrcaPlusMonitor.hpp"
+#include "PlusU1Preview.hpp"
 #pragma comment(lib,"dwmapi.lib")
 #include <wx/dcmemory.h>
 #include <wx/dcclient.h>
@@ -32,7 +32,7 @@ public:
         Move(std::clamp(pos.x,area.x,std::max(area.x,area.GetRight()-sz.x)),
              std::clamp(pos.y,area.y,std::max(area.y,area.GetBottom()-sz.y)));
         if(printer){
-            image=plusFrame(printer,sz.x,sz.y-FromDIP(26),&cached);
+            image=PlusU1Preview::frame(printer,sz.x,sz.y-FromDIP(26),&cached);
             waiting=!image.IsOk();
         }
         Bind(wxEVT_PAINT,[this](wxPaintEvent&){
@@ -57,7 +57,7 @@ public:
                 int w=GetClientSize().x,h=GetClientSize().y-FromDIP(26);
                 std::vector<wxBitmap> frames;
                 for(auto src:cameras)if(::IsWindow(src)){
-                    auto b=plusFrame(src,w,h);
+                    auto b=PlusU1Preview::frame(src,w,h);
                     if(b.IsOk())frames.push_back(b);
                 }
                 image=wxNullBitmap;
@@ -86,7 +86,7 @@ public:
             auto poll=[this,printer,started=GetTickCount64()]{
                 if(!::IsWindow(printer)){refresh.Stop();return;}
                 if(timeLabel)label=timeLabel();
-                image=plusFrame(printer,GetClientSize().x,GetClientSize().y-FromDIP(26),&cached);
+                image=PlusU1Preview::frame(printer,GetClientSize().x,GetClientSize().y-FromDIP(26),&cached);
                 waiting=!image.IsOk()&&GetTickCount64()-started<3500;
                 int ms=waiting||cached&&GetTickCount64()-started<3500?200:1200;
                 if(refresh.GetInterval()!=ms)refresh.Start(ms);

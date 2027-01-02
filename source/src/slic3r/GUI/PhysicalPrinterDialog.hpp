@@ -33,6 +33,8 @@ class PhysicalPrinterDialog : public DPIDialog
     // Keep an unsaved U1 host out of the running Device monitor.
     std::unique_ptr<DynamicPrintConfig> m_u1_draft;
     std::string m_u1_source;
+    bool m_u1_system { false };
+    bool m_u1_had_connection { false };
     DynamicPrintConfig* m_config            { nullptr };
     ConfigOptionsGroup* m_optgroup          { nullptr };
 

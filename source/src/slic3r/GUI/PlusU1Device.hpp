@@ -42,6 +42,10 @@ class PlusU1Device final : public wxPanel {
     std::string thumbnailKey;
     Clock::time_point thumbnailRetry;
     PlusU1Camera stream;
+    DynamicPrintConfig cameraTarget;
+    // Accessed only from the GUI thread while Device owns a running stream.
+    inline static PlusU1Device *playing = nullptr;
+    friend bool plusU1LiveFrame(const std::string &, const DynamicPrintConfig &, wxImage &);
     wxString cameraStatus;
     std::future<bool> action;
     std::shared_ptr<std::atomic_bool> abort;
@@ -103,7 +107,9 @@ class PlusU1Device final : public wxPanel {
 
     void stopCamera()
     {
+        if (playing == this) playing = nullptr;
         if (camera) stream.stop();
+        cameraTarget.clear();
         camera=false;
         picture=wxImage();
         cameraStatus.clear();
@@ -163,8 +169,10 @@ class PlusU1Device final : public wxPanel {
             else {
                 DynamicPrintConfig cfg;
                 if (data.online && connection(cfg)) {
+                    cameraTarget=cfg;
                     stream.start(cfg);
                     camera=true;
+                    playing=this;
                     cameraStatus=stream.status();
                 }
             }
@@ -232,7 +240,7 @@ class PlusU1Device final : public wxPanel {
         if (poll.valid() && poll.wait_for(std::chrono::seconds(0))!=std::future_status::ready) return;
         if (!poll.valid() && Clock::now()<next) return;
         DynamicPrintConfig cfg;
-        if (!connection(cfg)) {
+        if (!connection(cfg) || (camera && !PlusU1Target::sameConnection(cameraTarget,cfg))) {
             reset();
             reloadView();
             return;
@@ -302,7 +310,7 @@ public:
         });
     }
 
-    ~PlusU1Device() override { if (abort) abort->store(true); }
+    ~PlusU1Device() override { stopCamera(); if (abort) abort->store(true); }
 
     void hidePage()
     {

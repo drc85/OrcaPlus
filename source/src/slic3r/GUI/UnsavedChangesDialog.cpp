@@ -2053,6 +2053,19 @@ void UnsavedChangesDialog::update_tree(Preset::Type type, PresetCollection* pres
             m_presetitems.push_back(pi);
 
         }
+
+        // A printer switch may involve only a shortened vector or an option absent
+        // from the settings index. Keep the user's choice and show the affected
+        // fields without exposing connection details or other private values.
+        if (presets_ && type == Preset::TYPE_PRINTER && m_presetitems.empty()) {
+            for (const std::string &key : presets->current_dirty_options(false)) {
+                if (key == "printer_settings_id" || key == "print_settings_id" || key == "filament_settings_id")
+                    continue; // PresetCollection::is_dirty also ignores these identifiers.
+                const auto *def = print_config_def.get(key);
+                const wxString label = def && !def->label.empty() ? _(def->label) : from_u8(key);
+                m_presetitems.push_back({type, key, _L("Printer"), _L("Other settings"), label, _L("Saved"), _L("Modified")});
+            }
+        }
     }
 
     // Revert sort of index back

@@ -1,9 +1,11 @@
 
 # OrcaPlus
 
-**[Download Orca+ for Windows x64](https://github.com/drc85/OrcaPlus/releases/latest)** · [Features](#feature-overview) · [Guide](docs/OrcaPlus-Guide.md) · [1.0.5 BETA changelog](CHANGELOG.md) · [Credits](#credits-and-license) · [Report a bug](https://github.com/drc85/OrcaPlus/issues)
+**[Download Orca+ for Windows x64](https://github.com/drc85/OrcaPlus/releases/latest)** · [Features](#feature-overview) · [Guide](docs/OrcaPlus-Guide.md) · [1.0.6 ALPHA changelog](CHANGELOG.md) · [Credits](#credits-and-license) · [Report a bug](https://github.com/drc85/OrcaPlus/issues)
 
 Orca+ is an independent [OrcaSlicer](https://github.com/OrcaSlicer/OrcaSlicer) fork. Model parts on the plate, paint and texture selected surfaces, shape toolpaths and monitor up to four printer workspaces.
+
+**New in 1.0.6 ALPHA · Snapmaker U1** — With help from Codex, I added the option to save an IP address directly on a U1 system preset. Select the preset, open **Device → IP settings**, enter the address and click **OK**. Windows saves the connection locally, so you no longer need a user preset just to enter an IP. [See the U1 setup guide](docs/OrcaPlus-Guide.md#snapmaker-u1).
 
 <a name="plugin-tips"></a><a name="bambu-cloud-printing-requires-a-separate-plugin"></a><a name="recommended-texture-plugins"></a>
 
@@ -20,11 +22,13 @@ Orca+ is an independent [OrcaSlicer](https://github.com/OrcaSlicer/OrcaSlicer) f
 > [!WARNING]
 > <table align="right"><tr><td width="124"><details><summary><picture><img src="docs/images/orca-plus/slicing-extras.png" width="100%" alt="Process Extras showing Fine Layers, Wave overhangs, Conformal infill, SVG infill, Brick Layers and three previews"></picture></summary><hr width="293"></details></td></tr></table>
 >
-> This Windows beta is based on an OrcaSlicer nightly. I only have tested it on Win11 with BambuLab H3C and Snapmaker U1. Most modeling tools have been tested and are considered safe for routine model editing.
+> **Orca+ 1.0.6 ALPHA** is based on an OrcaSlicer nightly. So far, I've tested Orca+ only on Windows 11 with the Bambu Lab H3C and Snapmaker U1. These tests cover most modeling tools.
+>
+> I plan to move to BETA with Orca+ 2.0 and ship the first stable version with Orca+ 3.0.
 >
 > <img src="docs/images/orca-plus/process-caution.svg" width="544" alt="Use the new Process settings with caution. They are implemented and expected to work, but some have yet to be tested on a physical printer. Check the final toolpaths and supervise a small test print.">
 >
-> In **1.0.5**, open **Process → Global → Toolpath** and scroll down to **Extras**. Click the screenshot to enlarge it. Click again to shrink it.
+> In **1.0.6**, open **Process → Global → Toolpath** and scroll down to **Extras**. Click the screenshot to enlarge it. Click again to shrink it.
 >
 > <br clear="right">
 
@@ -141,7 +145,10 @@ Select a tool name for instructions. Click a screenshot to expand it below its d
   <table align="right"><tr><td width="330" height="262"><strong><a href="docs/OrcaPlus-Guide.md#snapmaker-u1">U1 dashboard</a></strong> · Device → SnOrca<br>I left the U1 disconnected on purpose to show the red <strong>Connect U1 through IP first</strong> prompt. Click <strong>IP settings</strong> next to it to enter the printer’s IP address.</td></tr></table>
   <table align="left"><tr><td width="445"><details><summary><picture><img src="docs/images/orca-plus/snapmaker-u1-device.png" width="100%" alt="SnOrca dashboard with the U1 offline, motion controls, camera panel and four toolheads"></picture></summary><hr width="762"></details></td></tr></table>
 </td></tr>
-<tr><td colspan="2"><strong><a href="docs/OrcaPlus-Guide.md#snapmaker-u1">U1 filament sync</a></strong> · Filament → Sync<br>Mapping and Overwriting previews · Empty heads skipped, tool numbers preserved</td></tr>
+<tr><td colspan="2">
+  <table align="right"><tr><td width="330" height="262"><strong><a href="docs/OrcaPlus-Guide.md#snapmaker-u1">U1 filament sync</a></strong> · Filament → Sync<br>Choose <strong>Mapping</strong> to assign project colors to loaded toolheads. In this example, T2 is empty and colors 3 and 4 share T4. Compare the previews before clicking <strong>Synchronize now</strong>.</td></tr></table>
+  <table align="left"><tr><td width="445"><details><summary><picture><img src="docs/images/orca-plus/snapmaker-u1-filament-mapping.png" width="100%" alt="U1 filament mapping with T2 empty and project colors 3 and 4 assigned to T4"></picture></summary><hr width="614"></details></td></tr></table>
+</td></tr>
 <tr><td colspan="2">
   <table align="right"><tr><td width="330" height="410"><strong><a href="docs/OrcaPlus-Guide.md#snapmaker-u1">U1 print setup</a></strong> · Print Preprocessing<br>After slicing or reslicing, click <strong>Print</strong> to review the current plate. Assign each color to a toolhead and choose calibration, time-lapse and leveling options. <strong>Start Print</strong> is disabled here because the U1 is offline.</td></tr></table>
   <table align="left"><tr><td width="445"><details><summary><picture><img src="docs/images/orca-plus/snapmaker-u1-print.png" width="100%" alt="U1 Print Preprocessing with the first PLA color assigned to toolhead 1 and Start Print disabled while offline"></picture></summary><hr width="762"></details></td></tr></table>
@@ -222,6 +229,11 @@ Select a tool name for instructions. Click a screenshot to expand it below its d
   <table align="right"><tr><td width="330" height="262"><strong><a href="docs/OrcaPlus-Guide.md#home-and-themes">Home and toolbar</a></strong> · Home / Prepare<br>Recent projects, customizable tools, pinned menus and Slice / Reslice status</td></tr></table>
   <table align="left"><tr><td width="445"><details><summary><picture><img src="https://github.com/user-attachments/assets/0fcde65c-d11b-4632-81bf-298d529d0183" width="100%" alt="Orca+ workspace"></picture></summary><hr width="762"></details></td></tr></table>
 </td></tr>
+<tr><td colspan="2"><strong><a href="docs/OrcaPlus-Guide.md#compact-toolbar">Compact toolbar</a></strong> · Prepare → Tools<br>In a narrow window, open <strong>Tools</strong> beside <strong>Device</strong> to access the modeling tools. Pin the panel to keep it open.</td></tr>
+<tr><td colspan="2">
+  <a href="docs/images/orca-plus/compact-toolbar.png"><img src="docs/images/orca-plus/compact-toolbar.png" width="100%" alt="Compact toolbar with Tools closed next to Device"></a><br>
+  <a href="docs/images/orca-plus/compact-tools-open.png"><img src="docs/images/orca-plus/compact-tools-open.png" width="100%" alt="Expanded Tools panel with modeling tools, Gridfinity and the Unpin button"></a>
+</td></tr>
 <tr><td colspan="2">
   <table align="right"><tr><td width="330" height="262"><strong><a href="docs/OrcaPlus-Guide.md#slice-view-and-print">Slice, View and Print</a></strong> · Top bar<br>Orange marks the active workspace. Click <strong>Slice</strong> to preview the toolpaths. Return to <strong>Prepare</strong> without editing the plate and you can still open <strong>View</strong> or click <strong>Print</strong>.</td></tr></table>
   <table align="left"><tr><td width="445"><details><summary><picture><img src="docs/images/orca-plus/prepare-slice-view.svg" width="100%" alt="Prepare before slicing, View showing the sliced plate, and Prepare with View and Print still available"></picture></summary><hr width="762"></details></td></tr></table>
@@ -246,7 +258,7 @@ Select a tool name for instructions. Click a screenshot to expand it below its d
 
 [Source code](source/) · [User guide](docs/OrcaPlus-Guide.md) · [Plugins and AI](docs/OrcaPlus-Guide.md#plugins-and-ai) · [Developer guide](docs/OrcaPlus-Developers.md) · [Windows build](docs/OrcaPlus-Build.md)
 
-[Release notes](https://github.com/drc85/OrcaPlus/releases) · [1.0.5 changes](CHANGELOG.md) · [Unreleased changes](CHANGELOG.md#unreleased)
+[Release notes](https://github.com/drc85/OrcaPlus/releases) · [1.0.6 changes](CHANGELOG.md) · [Unreleased changes](CHANGELOG.md#unreleased)
 
 ## Credits and license
 
@@ -266,6 +278,12 @@ Select a tool name for instructions. Click a screenshot to expand it below its d
 - [ClaySlicer](https://gcodetools.com/clay-slicer) and [GCodeTools](https://gcodetools.com/freebies) — references for the SVG Infill workflow.
 - [aiden0rchad’s rack UI](https://github.com/OrcaSlicer/OrcaSlicer/pull/18242) and [Bambu Studio’s editor](https://github.com/bambulab/BambuStudio/blob/613ba466542f049150998e17ebfb76cb03311863/src/slic3r/GUI/Widgets/NozzleSettingsCardDialog.cpp) — references for nozzle selection. Bambu Studio also supplied [nozzle artwork](https://github.com/bambulab/BambuStudio/tree/23a33758933e712c6041e1f8f135f7d6b50004aa/resources/images) and [toolhead images](https://github.com/bambulab/BambuStudio/tree/613ba466542f049150998e17ebfb76cb03311863/resources/images).
 - [Snapmaker Orca](https://github.com/Snapmaker/OrcaSlicer/blob/main/src/slic3r/GUI/WebPreprintDialog.cpp) — reference for the U1 print dialog. [Set & Send by Marty at LayerLab](https://layerlab.store/pages/set-and-send) informed tool mapping, status checks and print options.
+
+<p align="center">
+  <a href="https://github.com/user-attachments/assets/4b2a60b1-bd03-449a-84e3-1f4dd88c31b0"><img src="https://github.com/user-attachments/assets/4b2a60b1-bd03-449a-84e3-1f4dd88c31b0" width="48%" alt="Earlier U1 interface with the four toolheads in Prepare"></a>
+  <a href="https://github.com/user-attachments/assets/e182c981-0f90-4f18-a843-a9ce4a8a15ba"><img src="https://github.com/user-attachments/assets/e182c981-0f90-4f18-a843-a9ce4a8a15ba" width="48%" alt="Earlier U1 Print Preprocessing dialog with tool mapping"></a>
+  <br><em>Earlier U1 designs for printer setup and print preparation.</em>
+</p>
 
 **Plugins and libraries**
 

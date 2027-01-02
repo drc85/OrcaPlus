@@ -1,5 +1,5 @@
 #pragma once
-#include "OrcaPlusMonitor.hpp"
+#include "PlusU1Preview.hpp"
 namespace Slic3r::GUI {
 struct PlusFeed{
     HWND window=nullptr;
@@ -75,7 +75,7 @@ public:
         });
         feeds=std::move(next);layout();
         for(size_t i=0;i<feeds.size();++i)if(boxes[i].width>1 && boxes[i].height>1)
-            feeds[i].image=plusFrame(feeds[i].window,boxes[i].width,boxes[i].height);
+            feeds[i].image=PlusU1Preview::frame(feeds[i].window,boxes[i].width,boxes[i].height);
     }
     explicit PlusBoard(wxWindow* parent):wxPanel(parent,wxID_ANY){
         SetBackgroundStyle(wxBG_STYLE_PAINT);

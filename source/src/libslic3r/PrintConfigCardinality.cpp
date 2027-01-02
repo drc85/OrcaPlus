@@ -403,6 +403,12 @@ size_t DynamicPrintConfig::get_parameter_size(const std::string &param_name, siz
     // The caller has already rebuilt the variant lists for extruder_nums, so they are authoritative here and
     // the base-count floor must not read the extruder arrays still waiting to be resized.
     AxisCounts n = raw_axis_counts(*this);
+    // Loading a printer also calls set_num_extruders() for the existing tool count.
+    // Keep an authored rack layout just as resize_to_cardinality() does. Truncating
+    // it to one value dirties the H3C preset and loses its eighth slot's TPU type.
+    if (n.extruders == extruder_nums && n.rack_slots > n.extruders &&
+        is_rack_slot_length(param_name, vector_size_or(*this, param_name, 0), n))
+        return n.rack_slots;
     n.extruders  = extruder_nums;
     const size_t size = expected_size(cardinality_of(param_name), n);
 

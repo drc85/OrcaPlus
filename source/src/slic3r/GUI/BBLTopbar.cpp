@@ -1,5 +1,6 @@
 #include "slic3r/plugin/host/PluginPages.hpp"
 #include "BBLTopbar.hpp"
+#include "PlusBugIcon.hpp"
 #include "wx/artprov.h"
 #include "wx/aui/framemanager.h"
 #include "wx/display.h"
@@ -202,7 +203,7 @@ void BBLTopbarArt::DrawButton(wxDC& dc, wxWindow* wnd, const wxAuiToolBarItem& i
         ((state & (wxAUI_BUTTON_STATE_HOVER | wxAUI_BUTTON_STATE_PRESSED | wxAUI_BUTTON_STATE_CHECKED)) || item.IsSticky());
     wxColour bg(hot?"#50505A":"#38383D");
     if (hot && id==wxID_CLOSE_FRAME) bg=wxColour(state & wxAUI_BUTTON_STATE_PRESSED?"#BB2434":"#E63B49");
-    if (hot && id==ID_REPORT_BUG) bg=wxColour(state & wxAUI_BUTTON_STATE_PRESSED?"#1555A8":"#1972CF");
+    if (id==ID_REPORT_BUG) bg=PlusBugIcon::background(hot, hot && (state & wxAUI_BUTTON_STATE_PRESSED));
 #ifdef __WXMSW__
     if (id==ID_TOP_FILE_MENU && PlusAssistant::opened(wnd->GetParent())) bg=wxColour("#FF9B42");
 #endif
@@ -219,23 +220,8 @@ void BBLTopbarArt::DrawButton(wxDC& dc, wxWindow* wnd, const wxAuiToolBarItem& i
     }else dc.DrawRoundedRectangle(rect,wnd->FromDIP(5));
 #ifdef __WXMSW__
     if (id == ID_REPORT_BUG) {
-        const wxColour ink = hot ? *wxWHITE : wxColour("#76C6FF");
-        if (auto gc = std::unique_ptr<wxGraphicsContext>(wxGraphicsContext::CreateFromUnknownDC(dc))) {
-            gc->Translate(rect.x + rect.width * 0.5, rect.y + rect.height * 0.5);
-            const double scale = wnd->FromDIP(20) / 20.0;
-            gc->Scale(scale, scale);
-            gc->SetPen(wxPen(ink, 2));
-            gc->SetBrush(wxBrush(bg));
-            for (int side : {-1, 1}) {
-                gc->StrokeLine(2 * side, -5, 4 * side, -8);
-                gc->StrokeLine(4 * side, -1, 7 * side, -4);
-                gc->StrokeLine(5 * side,  2, 8 * side,  2);
-                gc->StrokeLine(4 * side,  5, 7 * side,  8);
-            }
-            gc->DrawEllipse(-3, -6, 6, 6);
-            gc->DrawRoundedRectangle(-5, -2, 10, 10, 4);
-            gc->StrokeLine(0, 3, 0, 7);
-        }
+        if (auto gc = std::unique_ptr<wxGraphicsContext>(wxGraphicsContext::CreateFromUnknownDC(dc)))
+            PlusBugIcon::draw(*gc,rect.x + rect.width * .5,rect.y + rect.height * .5,wnd->FromDIP(20),hot,bg);
         return;
     }
 #endif

@@ -299,6 +299,27 @@ void NotificationManager::PopNotification::restore_default_theme()
 }
 
 
+// Follow the selected plate on the bed plane. Canvas pixels already include DPI scaling.
+static float object_info_left(GLCanvas3D& canvas, float width)
+{
+    const float canvas_width = float(canvas.get_canvas_size().get_width());
+    const float space = canvas_width - width;
+    auto* plater = wxGetApp().plater();
+    auto* plate = plater ? plater->get_partplate_list().get_selected_plate() : nullptr;
+    if (space <= 0.f || !plate || !plate->get_bounding_box().defined)
+        return space * .5f;
+
+    const Camera& camera = canvas.get_camera();
+    const Eigen::Vector4d eye = camera.get_view_matrix().matrix() * plate->get_center_origin().homogeneous();
+    const Eigen::Vector4d clip = camera.get_projection_matrix().matrix() * eye;
+    if (!clip.allFinite() || clip.w() <= 1e-8)
+        return space * .5f;
+
+    const float margin = std::min(space * .5f, GAP_WIDTH * canvas.get_scale());
+    const double center = (.5 + .5 * clip.x() / clip.w()) * canvas_width;
+    return float(std::clamp(center - .5 * width, double(margin), double(space - margin)));
+}
+
 void NotificationManager::PopNotification::render(GLCanvas3D& canvas, float initial_y, bool move_from_overlay, float overlay_width, float right_margin)
 {
 	if (m_state == EState::Unknown)
@@ -326,6 +347,13 @@ void NotificationManager::PopNotification::render(GLCanvas3D& canvas, float init
 
 
     align_preview_warning(float(cnv_size.get_width()), right_gap);
+    if (m_data.type == NotificationType::BBLObjectInfo && canvas.get_canvas_type() == GLCanvas3D::ECanvasType::CanvasView3D) {
+        const float left = object_info_left(canvas, m_window_width);
+        right_gap = float(cnv_size.get_width()) - left - m_window_width;
+        const float scale = std::max(float(canvas.get_scale()), imgui.get_font_size() / 15.f);
+        if (left < canvas.get_canvas_toolbar_right() + GAP_WIDTH * scale)
+            initial_y = std::max(initial_y, (canvas.get_canvas_corner_height() + GAP_WIDTH) * scale);
+    }
 	set_next_window_size(imgui);
 
 	// top y of window
@@ -3274,7 +3302,7 @@ void NotificationManager::render_notifications(GLCanvas3D &canvas, float overlay
 
     // Render the completed slice independently of sort order. On narrow canvases only,
     // start the centered stack above the card so warnings and the tip controls stay usable.
-    const PopNotification* completed = nullptr;
+    const SlicingProgressNotification* completed = nullptr;
     for (const auto& notification : m_pop_notifications) {
         if (notification->get_type() != NotificationType::SlicingProgress ||
             notification->get_state() == PopNotification::EState::Hidden || notification->is_finished())
@@ -3283,9 +3311,22 @@ void NotificationManager::render_notifications(GLCanvas3D &canvas, float overlay
         if (progress->get_progress_state() != SlicingProgressNotification::SlicingProgressState::SP_COMPLETED)
             continue;
         completed = progress;
+        const float width = 25.f * ImGui::CalcTextSize("A").y;
+        const float center_left = (float(canvas.get_canvas_size().get_width()) - width) * .5f;
+        float stack_left = center_left;
+        bool have_card = false;
+        for (const auto& card : m_pop_notifications) {
+            if (card.get() == completed || card->get_state() == PopNotification::EState::Hidden || card->is_finished())
+                continue;
+            const float left = card->get_type() == NotificationType::BBLObjectInfo &&
+                canvas.get_canvas_type() == GLCanvas3D::ECanvasType::CanvasView3D ?
+                object_info_left(canvas, width) : center_left;
+            stack_left = have_card ? std::min(stack_left, left) : left;
+            have_card = true;
+        }
+        progress->set_stack_left(stack_left);
         notification->render(canvas, bottom_margin, m_move_from_overlay && !preview, overlay_width * m_scale, right_margin);
-        const float center_left = (float(canvas.get_canvas_size().get_width()) - 25.f * ImGui::CalcTextSize("A").y) * .5f;
-        if (progress->get_right() + GAP_WIDTH > center_left)
+        if (progress->get_right() + GAP_WIDTH * canvas.get_scale() > stack_left + .5f)
             bottom_up_last_y = progress->get_top() + GAP_WIDTH;
         break;
     }
