@@ -20,7 +20,7 @@ Orca+ is an independent [OrcaSlicer](https://github.com/OrcaSlicer/OrcaSlicer) f
 > [!WARNING]
 > <table align="right"><tr><td width="124"><details><summary><picture><img src="docs/images/orca-plus/slicing-extras.png" width="100%" alt="Process Extras showing Fine Layers, Wave overhangs, Conformal infill, SVG infill, Brick Layers and three previews"></picture></summary><hr width="293"></details></td></tr></table>
 >
-> This Windows beta is based on an OrcaSlicer nightly. Most modeling tools have been tested and are considered safe for routine model editing.
+> This Windows beta is based on an OrcaSlicer nightly. I only have tested it on Win11 with BambuLab H3C and Snapmaker U1. Most modeling tools have been tested and are considered safe for routine model editing.
 >
 > <img src="docs/images/orca-plus/process-caution.svg" width="544" alt="Use the new Process settings with caution. They are implemented and expected to work, but some have yet to be tested on a physical printer. Check the final toolpaths and supervise a small test print.">
 >
