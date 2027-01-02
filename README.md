@@ -74,8 +74,28 @@ Select a tool name for instructions. Click a screenshot to expand it below its d
   <table align="left"><tr><td width="445"><details><summary><picture><img src="docs/images/orca-plus/cut.png" width="100%" alt="Cut modes and an elliptical outline through a painted cube"></picture></summary><hr width="762"></details></td></tr></table>
 </td></tr>
 <tr><td colspan="2">
+  <table align="right"><tr><td width="330" height="262"><strong><a href="docs/OrcaPlus-Guide.md#cut-split-and-connectors">Shape cuts</a></strong> · Cut<br>Draw a rectangle, ellipse, hexagon or freehand lasso. Adjust the outline from the current view or a selected face.</td></tr></table>
+  <table align="left"><tr><td width="445" align="center"><details><summary><picture><img src="docs/images/orca-plus/cut-shapes.png" width="100%" alt="Rectangle cut on a cube with cyan outside and magenta inside regions"></picture></summary><hr width="762"></details></td></tr></table>
+</td></tr>
+<tr><td colspan="2">
+  <table align="right"><tr><td width="330" height="262"><strong><a href="docs/OrcaPlus-Guide.md#cut-split-and-connectors">SVG cut</a></strong> · Cut → SVG<br>Choose a closed outline from the SVG Library, then position, scale and rotate it on the model.</td></tr></table>
+  <table align="left"><tr><td width="445" align="center"><details><summary><picture><img src="docs/images/orca-plus/cut-svg.png" width="100%" alt="Arrow-shaped cut on the front of a cube with SVG selected in the Cut menu"></picture></summary><hr width="762"></details></td></tr></table>
+</td></tr>
+<tr><td colspan="2">
   <table align="right"><tr><td width="330" height="262"><strong><a href="docs/OrcaPlus-Guide.md#cut-split-and-connectors">Split</a></strong><br>Separate parts by surface path, color or painted selection</td></tr></table>
   <table align="left"><tr><td width="445"><details><summary><picture><img src="docs/images/orca-plus/split-connectors.png" width="100%" alt="Freehand path, connector settings and the two matching halves"></picture></summary><hr width="762"></details></td></tr></table>
+</td></tr>
+<tr><td colspan="2">
+  <table align="right"><tr><td width="330" height="262"><strong><a href="docs/OrcaPlus-Guide.md#cut-split-and-connectors">Surface Path</a></strong> · Split → Surface Path<br>Click points on the model to trace the split across faces. Click the first point to close the path.</td></tr></table>
+  <table align="left"><tr><td width="445" align="center"><details><summary><picture><img src="docs/images/orca-plus/split-surface-path.png" width="100%" alt="Editable split path wrapping around a cube"></picture></summary><hr width="762"></details></td></tr></table>
+</td></tr>
+<tr><td colspan="2">
+  <table align="right"><tr><td width="330" height="262"><strong><a href="docs/OrcaPlus-Guide.md#cut-split-and-connectors">Paint On</a></strong> · Split → Paint On<br>Paint the area to remove as an insert. Hold Shift to erase. Stabilizer and Stroke Smoothing work together or separately.</td></tr></table>
+  <table align="left"><tr><td width="445" align="center"><details><summary><picture><img src="docs/images/orca-plus/split-paint-on.png" width="100%" alt="Paint On brush settings for a circular insert on the top face"></picture></summary><hr width="762"></details></td></tr></table>
+</td></tr>
+<tr><td colspan="2">
+  <table align="right"><tr><td width="330" height="388"><strong><a href="docs/OrcaPlus-Guide.md#cut-split-and-connectors">Painted insert</a></strong> · Split → Paint On<br>Keep both pieces to get a separate insert and a matching recess in the original body.</td></tr></table>
+  <table align="left"><tr><td width="445" align="center"><details><summary><picture><img src="docs/images/orca-plus/split-paint-result.png" width="100%" alt="Circular insert beside the blue cube and its matching recess"></picture></summary><hr width="762"></details></td></tr></table>
 </td></tr>
 <tr><td colspan="2"><strong><a href="docs/OrcaPlus-Guide.md#cut-split-and-connectors">Connectors</a></strong> · Cut / Split<br>Plugs, flat-cut threads, custom STLs and shared-surface connectors</td></tr>
 <tr><td colspan="2">
@@ -92,8 +112,8 @@ Select a tool name for instructions. Click a screenshot to expand it below its d
 </td></tr>
 <tr><td colspan="2"><strong><a href="docs/OrcaPlus-Guide.md#color-repair-and-masks">Painted Modifier</a></strong> · Modifier<br>Local process changes on painted or masked areas</td></tr>
 <tr><td colspan="2">
-  <table align="right"><tr><td width="330" height="262"><strong><a href="docs/OrcaPlus-Guide.md#gridfinity-as-a-plugin-example">Gridfinity</a></strong> · Plugin → Gridfinity<br>Bin, Divided, Pockets, Solid and Plate presets with live dimensions</td></tr></table>
-  <table align="left"><tr><td width="445"><details><summary><picture><img src="docs/images/orca-plus/gridfinity.png" width="100%" alt="Gridfinity panel in the upper right with Bin, Divided, Pockets, Solid and Plate presets and an open bin preview"></picture></summary><hr width="762"></details></td></tr></table>
+  <table align="right"><tr><td width="330" height="262"><strong><a href="docs/OrcaPlus-Guide.md#gridfinity-as-a-plugin-example">Gridfinity</a></strong> · Plugin → Gridfinity<br>Choose Bin, Divided, Pockets, Solid or Plate. Check the dimensions in the live preview before selecting Make.</td></tr></table>
+  <table align="left"><tr><td width="445" align="center"><details><summary><picture><img src="docs/images/orca-plus/gridfinity.png" width="100%" alt="Gridfinity Divided preset with four pockets in a 2 × 2 bin on the plate"></picture></summary><hr width="762"></details></td></tr></table>
 </td></tr>
 <tr><td colspan="2">
   <table align="right"><tr><td width="330" height="262"><strong><a href="docs/OrcaPlus-Guide.md#plugins-and-ai">AI Assistant &amp; MCP</a></strong> · Orca PLUS AI → Open MCP Settings<br>Chat with Gemini or Ollama. Connect Codex, Claude Code or OpenCode through MCP to work on the plate.</td></tr></table>
@@ -160,10 +180,17 @@ Select a tool name for instructions. Click a screenshot to expand it below its d
   <table align="left"><tr><td width="445"><details><summary><picture><img src="docs/images/orca-plus/theme-editor.png" width="100%" alt="H3C theme settings for toolbar colors, button gradients, the viewport and the assistant"></picture></summary><hr width="762"></details></td></tr></table>
 </td></tr>
 <tr><td colspan="2">
+  <table align="right"><tr><td width="330" height="408"><strong><a href="docs/OrcaPlus-Guide.md#home-and-themes">Home menu</a></strong> · Home<br>Create or open a project, access recent files, manage plugins or jump to the Theme Editor.</td></tr></table>
+  <table align="left"><tr><td width="445" align="center"><details><summary><picture><img src="docs/images/orca-plus/home-menu-detail.png" width="36%" alt="Home menu with project shortcuts, plugins and Orca PLUS settings"></picture></summary><hr width="762"></details></td></tr></table>
+</td></tr>
+<tr><td colspan="2">
   <table align="right"><tr><td width="330" height="262"><strong><a href="docs/OrcaPlus-Guide.md#workspace-controls">Orca PLUS settings</a></strong> · Home → Orca PLUS Preferences<br>Set up printer cameras, startup options, movement steps, rotation snapping, sounds and library folders.</td></tr></table>
   <table align="left"><tr><td width="445"><details><summary><picture><img src="docs/images/orca-plus/home-menu.png" width="100%" alt="Home menu with project commands, calibration, plugins and Orca PLUS preferences"></picture></summary><hr width="762"></details></td></tr></table>
 </td></tr>
-<tr><td colspan="2"><strong><a href="docs/OrcaPlus-Guide.md#workspace-controls">Context menus</a></strong> · Prepare → Right-click<br>Right-click a model, the plate or empty space for the relevant commands. Hover over the arrows to scroll through long menus.</td></tr>
+<tr><td colspan="2">
+  <table align="right"><tr><td width="330" height="267"><strong><a href="docs/OrcaPlus-Guide.md#workspace-controls">Context menus</a></strong> · Prepare → Right-click<br>Right-click a model, the plate or empty space for the relevant commands. Hover over the arrows to scroll through long menus.</td></tr></table>
+  <table align="left"><tr><td width="445" align="center"><details><summary><picture><img src="docs/images/orca-plus/context-menu.png" width="33%" alt="Object context menu with scroll arrows and a slim scrollbar"></picture></summary><hr width="762"></details></td></tr></table>
+</td></tr>
 <tr><td colspan="2">
   <table align="right"><tr><td width="330" height="262"><strong><a href="docs/OrcaPlus-Guide.md#printer-tabs-and-split-view">Printer tabs</a></strong> · + → Printer<br>Up to four independent projects with separate printer settings</td></tr></table>
   <table align="left"><tr><td width="445"><details><summary><picture><img src="docs/images/orca-plus/split-view-four.png" width="100%" alt="Two printer dashboards on the left and their build plates on the right"></picture></summary><hr width="762"></details></td></tr></table>

@@ -56,6 +56,12 @@ Select any screenshot to open it at full size.
 | :---: | :---: |
 | <a href="images/orca-plus/home-menu.png"><img src="images/orca-plus/home-menu.png" width="365" alt="Home menu with project commands, calibration, plugins and Orca PLUS preferences"></a> | <a href="images/orca-plus/theme-editor.png"><img src="images/orca-plus/theme-editor.png" width="365" alt="H3C theme settings for toolbar colors, button gradients, the viewport and the assistant"></a> |
 
+Use **Home** for project commands and settings. Right-click a model in Prepare for object actions. Hover over either arrow to scroll a long menu.
+
+| Home menu | Context menus |
+| :---: | :---: |
+| <a href="images/orca-plus/home-menu-detail.png"><img src="images/orca-plus/home-menu-detail.png" width="155" alt="Home menu with project shortcuts, plugins and Orca PLUS settings"></a> | <a href="images/orca-plus/context-menu.png"><img src="images/orca-plus/context-menu.png" width="183" alt="Object context menu with scroll arrows and a slim scrollbar"></a> |
+
 ### Portable updates
 
 **Orca PLUS → Workspace** groups the startup check and automatic installation preferences. Both are enabled by default.
@@ -128,6 +134,28 @@ Draw a vase, shade or container by editing its side profile and cross-sections. 
 | Cut · Ellipse | Split · Surface Path |
 | :---: | :---: |
 | <a href="images/orca-plus/cut.png"><img src="images/orca-plus/cut.png" width="365" alt="Cut modes and an elliptical outline through a painted cube"></a> | <a href="images/orca-plus/split-connectors.png"><img src="images/orca-plus/split-connectors.png" width="365" alt="Freehand path, connector settings and the two matching halves"></a> |
+
+#### Draw a cut outline
+
+Choose **Rectangle**, **Ellipse**, **Hexagon** or **Lasso** for a freehand outline. Select **View Based** to draw from the current camera angle or **Face Based** to start from a face. For a reusable shape, select **SVG** and choose a closed outline from the library. Adjust the handles, check the two colored regions and choose which pieces to keep.
+
+| Shape cuts | SVG cut |
+| :---: | :---: |
+| <a href="images/orca-plus/cut-shapes.png"><img src="images/orca-plus/cut-shapes.png" width="365" alt="Rectangle cut on a cube with cyan outside and magenta inside regions"></a> | <a href="images/orca-plus/cut-svg.png"><img src="images/orca-plus/cut-svg.png" width="365" alt="Arrow-shaped cut on the front of a cube with SVG selected in the Cut menu"></a> |
+
+#### Trace a split or paint an insert
+
+In **Split → Surface Path**, click along the model to trace a boundary across faces. Click the first point to close the path. For a wrap, go once around the model in order.
+
+<p align="center">
+  <a href="images/orca-plus/split-surface-path.png"><img src="images/orca-plus/split-surface-path.png" width="640" alt="Editable split path wrapping around a cube"></a>
+</p>
+
+In **Split → Paint On**, brush over the area you want as an insert. Hold **Shift** to erase. Keep both pieces and perform the cut. In the example, the circular insert is shown next to the recess it came from.
+
+| Paint On | Painted insert |
+| :---: | :---: |
+| <a href="images/orca-plus/split-paint-on.png"><img src="images/orca-plus/split-paint-on.png" width="365" alt="Paint On brush settings for a circular insert on the top face"></a> | <a href="images/orca-plus/split-paint-result.png"><img src="images/orca-plus/split-paint-result.png" width="235" alt="Circular insert beside the blue cube and its matching recess"></a> |
 
 ### Split by Color
 
@@ -331,8 +359,8 @@ Choose sounds for completion and errors. A green check marks a finished job. A r
 I used Gridfinity to build and test the path from a Python plugin to a tool on the plate. You can try it without writing any code. Enable **Gridfinity** in **Plugins**, open the **Plugin** tool, choose a preset, check the dimensions and press **Make**.
 
 <p align="center">
-  <a href="images/orca-plus/gridfinity.png"><img src="images/orca-plus/gridfinity.png" width="640" alt="Gridfinity panel in the upper right with Bin, Divided, Pockets, Solid and Plate presets and an open bin preview"></a><br>
-  <em>A 2 × 1 bin, four units high. Check the dimensions in the preview before choosing Make.</em>
+  <a href="images/orca-plus/gridfinity.png"><img src="images/orca-plus/gridfinity.png" width="640" alt="Gridfinity Divided preset with four pockets in a 2 × 2 bin on the plate"></a><br>
+  <em>The Divided preset makes a 2 × 2 bin with four pockets. At four units high, the preview measures 83.5 × 83.5 × 28 mm.</em>
 </p>
 
 For a starting point for your own plugin, [follow the Python implementation](../source/resources/orca_plus/examples/orca_gridfinity_plugin_any.py#L439-L468).
