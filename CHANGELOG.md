@@ -14,7 +14,7 @@
 - **Troubleshoot Center** — The window opens on the right under the toolbar. **Report Bug** is blue with white text and a white icon, and turns red on hover.
 - **[Breakaway guide](docs/OrcaPlus-Guide.md#breakaway)** — Find the checkbox below **Cut position** in **Cut → Planar** or stack copies in **Array → Grid, Linear or Radial**.
 - **U1 and toolbar** — See [U1 filament mapping](docs/OrcaPlus-Guide.md#snapmaker-u1), the [compact toolbar](docs/OrcaPlus-Guide.md#compact-toolbar) open and closed, plus the three [Slice, View and Print](docs/OrcaPlus-Guide.md#slice-view-and-print) states.
-- **Illustrated guide** — Added Cut and connector examples, stamp layouts, brush smoothing, paint bleed, preferences and the plugin manager. Updated the Theme Editor screenshot and added Fuzzy Skin, Stitches and Toolpath previews. The README gallery now pairs screenshots on the left with descriptions on the right.
+- **Illustrated guide** — Added Cut and connector examples, stamp layouts, brush smoothing, paint bleed, preferences and the plugin manager. Updated the Theme Editor screenshot and added Fuzzy Skin, Stitches, Toolpath and Fine Layers examples in Prepare and View. The README gallery has centered headings and expandable screenshots on the left with instructions on the right. Click the image again to collapse it.
 - **Release stage** — Starting with 1.0.6, the splash screen, About and Troubleshoot Center show ALPHA.
 
 ## [1.0.5](https://github.com/drc85/OrcaPlus/releases/tag/v1.0.5) — 2027-01-02

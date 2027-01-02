@@ -382,6 +382,21 @@ The screenshot shows the **Extras** settings in the Process panel. The **Extras*
 
 Print a detailed outer skin while retaining thicker interior layers. On a **0.20 mm** layer, a **0.05 mm** fine height gives an eligible outer wall four passes. Each pass follows the shape at its own height. Interior walls, infill and supports keep the regular layer schedule.
 
+1. Select the model in **Prepare** and open **Fine Layers**. Set **Fine layer height** to **0.05 mm** for this example.
+2. Click **Apply suggestion** to replace the current selection with the suggested faces. Turn off **Heat map** to see your brush strokes. Paint with the left mouse button and erase with **Shift + left click**. Orca+ stores the local setting as a painted modifier.
+3. Click **Make**, then **Slice**. In **View**, choose **Line Type** and find **Fine layer**. The green selection in Prepare corresponds to the cyan paths in this example.
+
+<table>
+<tr><td width="796">
+  <table align="right"><tr><td width="328" height="246"><strong><a href="#fine-layers">Fine Layers painting</a></strong><br>Green marks the selected area of the sphere in Prepare. Set Fine layer height to 0.05 mm for four outer-wall passes per 0.20 mm layer.</td></tr></table>
+  <table align="left"><tr><td align="center" width="426"><details><summary><picture><img src="images/orca-plus/fine-layers-paint.png" width="92%" alt="Green marks the selected area of the sphere in Prepare. Set Fine layer height to 0.05 mm for four outer-wall passes per 0.20 mm layer."></picture></summary><hr width="710"></details></td></tr></table>
+</td></tr>
+<tr><td width="796">
+  <table align="right"><tr><td width="328" height="246"><strong><a href="#fine-layers">Fine layer height in View</a></strong><br>Slice the plate and choose Line Type in View. The cyan Fine layer paths follow the dome. The orange outer wall below keeps the regular layer height.</td></tr></table>
+  <table align="left"><tr><td align="center" width="426"><details><summary><picture><img src="images/orca-plus/fine-layers-preview.png" width="100%" alt="Slice the plate and choose Line Type in View. The cyan Fine layer paths follow the dome. The orange outer wall below keeps the regular layer height."></picture></summary><hr width="710"></details></td></tr></table>
+</td></tr>
+</table>
+
 - Apply it globally, per object, per part, through a modifier or with **Fine Layers** painting. Suggest faces by slope or outward-facing walls.
 - Tune the minimum step, flow, wall overlap, scarf joints, pass chaining, helical passes, travel, speed and acceleration. Set the fine height to zero to switch it off.
 

@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="570" height="58" viewBox="0 0 570 58" role="img" aria-label="New Process Settings">
+  <defs>
+    <linearGradient id="accent" x1="0%" x2="100%" y1="0%" y2="0%">
+      <stop stop-color="#D45B12"/>
+      <stop offset="0.52" stop-color="#E45645"/>
+      <stop offset="1" stop-color="#D53678"/>
+    </linearGradient>
+  </defs>
+  <text x="285" y="43" text-anchor="middle" fill="url(#accent)" font-family="Segoe UI, Arial, Helvetica, sans-serif" font-size="40" font-weight="700">New Process Settings</text>
+</svg>
