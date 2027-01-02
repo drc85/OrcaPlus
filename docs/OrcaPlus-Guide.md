@@ -1,14 +1,14 @@
 # Orca+ user guide
 
-[Back to Orca+](../README.md) · [Download 1.0.4](https://github.com/drc85/OrcaPlus/releases/tag/v1.0.4) · [Changelog](../CHANGELOG.md)
+[Feature table](../README.md#feature-overview) · [Screenshots](../README.md#screenshots) · [Download 1.0.4](https://github.com/drc85/OrcaPlus/releases/tag/v1.0.4) · [Changelog](../CHANGELOG.md)
 
 | Guide | What you can do |
 | --- | --- |
 | [Workspace](#a-redesigned-interface) | Arrange printer tabs, watch cameras in Split View and customize the toolbar and themes. |
 | [Modeling](#modeling-on-the-plate) | Shape a vase in Creator, add threads or connectors, and build arrays, shells and fins. |
 | [Painting](#painting-stamps-and-masks) | Save masks in a 3MF, stamp multicolor artwork and apply relief to selected faces. |
-| [Surface & Toolpath](#surface--toolpath) | Preview Stitches, Distortion, Swell, Blobs and spiral Z effects with Live Slice 3D. |
-| [Slicing](#slicing) | Paint Fine Layers, stagger inner walls, try wave bridges and use SVG or radial infill. |
+| [Surface](#surface) | Preview Stitches, Distortion, Swell, Blobs and spiral Z effects with Live Slice 3D. |
+| [Toolpath](#toolpath) | Paint Fine Layers, stagger inner walls, try wave bridges and use SVG or radial infill. |
 | [Printers](#printers-and-monitoring) | Set up Bambu hotend racks, map U1 toolheads and configure Windows print notifications. |
 | [Plugins and AI](#plugins-and-ai) | Explore the Gridfinity example, connect an assistant or use MCP tools on the plate. |
 
@@ -97,7 +97,8 @@ Open **Extras** in the top right to reach **Library**, **Project** and tools for
 
 - **Filament list** — Scroll by complete rows. With 11 or more filament slots, hover over the arrows above and below the list to move through it. Each slot has a three-dot menu.
 - **Object menu** — Right-click a model and hover over the arrows to reach more actions. Long menus now take up less height.
-- **Fewer trips through menus** — Global process and object settings share one panel. Customize the toolbar, pin menus and move, rotate or scale with the combined Transform tool.
+- **Transform** — Move, rotate or scale with one tool. To create an independent copy in Prepare, hold **Alt** and drag the selected object. A single undo reverses both the copy and the move.
+- **Toolbar and panels** — Customize the toolbar, pin menus and switch between global and object settings in the same panel.
 - **Workspace preferences** — Set movement increments, rotation snapping, startup behavior, sound and asset folders. Tune thumbnail size and grid density. Tool sliders respond to the mouse wheel immediately. In the settings panel, hover over a slider for 750 ms before scrolling to change its value.
 
 <p align="center">
@@ -191,9 +192,13 @@ These controls work with Color Painting, Supports, Seam, Fuzzy Skin, Painted Mod
 ### Color repair and masks
 
 - **Color Painting → Repair borders** — Use Smooth Border to soften jagged edges or Edit Border to grow or shrink a color. Remove Islands clears small patches. Fill Enclosed Gaps closes holes. Merge Colors groups similar shades, and Snap to Geometry follows edges. Combine the checked operations in one undoable edit.
+- **Painted Modifier** — Paint a region directly or load a saved mask. Use the resulting modifier to change local settings, such as Fine Layers, without drawing the selection again.
 - **Paint bleed and Texture bleed** — Extend paint past the mask to cover the edge of a texture. Paint starts at 2.5% and texture at 0%. Each tool has its own slider. The saved mask stays unchanged.
 - **Three reusable masks per project** — Paint a selection once, hover over a thumbnail and choose **Set**. Load it in a compatible tool such as Color, Fuzzy Skin, Painted Modifier, Texture or Split. Rename masks, preview their overlays or clear the active one without losing the saved selection.
-- **Stamp** — Place SVGs, images, text or generated patterns on a surface. Choose a system font, invert the stamp or repeat it in an array. Color supports multicolor stamps. Texture uses the stamp as relief.
+
+### Stamps and texture
+
+- **Stamp** — Place SVGs, images, text or generated patterns on a surface. Choose a system font, invert the stamp or repeat it in an array. In Color, use the multicolor mode to assign separate filaments to light and dark areas. Texture uses the stamp as relief.
 - **Texture Displacement** — Adjust size, mapping, tiling and mirroring for the active layer. Load a saved mask to texture a grip while leaving a logo smooth. [Browse optional texture libraries](#recommended-texture-plugins).
 - **Project storage** — Save the 3MF to retain masks and custom settings. Editing the mesh can change which saved selections still fit.
 
@@ -205,11 +210,19 @@ These controls work with Color Painting, Supports, Seam, Fuzzy Skin, Painted Mod
 | :---: | :---: |
 | <a href="images/orca-plus/stamp-modes.png"><img src="images/orca-plus/stamp-modes.png" width="365" alt="Stamp menu with SVG, images, text, surface structures and multicolor stamps"></a> | <a href="images/orca-plus/stamp-preview.png"><img src="images/orca-plus/stamp-preview.png" width="365" alt="SVG stamp preview next to the stamped design on the cube"></a> |
 
-## Surface & Toolpath
+<a name="surface--toolpath"></a>
 
-Open **Process → Surface & Toolpath** to find the mask thumbnails, Fuzzy Skin, Vase and Extras. Use **Contour** for a whole perimeter or **Painted only** for selected areas.
+## Surface
 
-To try the pattern shown below, set **Fuzzy skin noise type** to **G-code manipulation**. Select **Non-Planar**, choose **Stitches** under **Structure** and adjust **Depth** and **Spacing** in the live preview.
+In **1.0.4**, open **Process → Global → Surface & Toolpath**. The three mask slots and **Fuzzy Skin** appear above **Vase** and **Extras**. The 1.0.5 development build separates these controls into **Surface** and **Toolpath** tabs.
+
+### Toolpath Generator
+
+In **Fuzzy Skin**, choose **Contour** to change the whole perimeter or **Painted only** to work on selected faces. A saved mask limits the effect to its selection. The generator appears under **G-code manipulation**.
+
+1. Set **Fuzzy skin noise type** to **G-code manipulation**.
+2. Select **Non-Planar** and choose **Stitches** under **Structure**.
+3. Click the orange lines to open **Live Slice 3D**. Adjust **Depth** and **Spacing**, then compare the wall preview with the final slice.
 
 | Fuzzy Skin · Choose G-code manipulation | Stitches · Preview the toolpath |
 | :---: | :---: |
@@ -221,14 +234,21 @@ To try the pattern shown below, set **Fuzzy skin noise type** to **G-code manipu
 - **Swell** — Build up wider and narrower sections along the wall. Eligible spiral turns can also vary in Z.
 - **Blobs** — Arrange raised details in regular, staggered or varied rows. Eligible outer paths can add short extrusion pulses. A painted selection or mask keeps the outline effect and disables the extra flow.
 - **Fuzzy top** — Add texture to exposed solid top fill. Intermediate points rise by up to 0.045 mm or 20% of the path height, whichever is smaller, then return to the nominal layer. Turn off ironing to compare finishes.
+
+<a name="slicing"></a>
+
+## Toolpath
+
+### Vase and Extras
+
+In **1.0.4**, find both groups under **Process → Global → Surface & Toolpath**. In the 1.0.5 development build, open **Process → Toolpath**.
+
 - **Spiral Vase** — For Z modulation, use relative extrusion with one object and one print region. Painting or loading a surface mask switches off the spiral Z effect. XY patterns can still follow the selected area.
 - **Columns, Mesh and Lace** — Explore the shape on a selected object. These three studies are preview-only and currently produce no printable lattice paths.
 
-## Slicing
-
 <a href="images/orca-plus/slicing-extras.png"><img src="images/orca-plus/slicing-extras.png" width="166" align="right" alt="Process Extras showing Fine Layers, Wave overhangs, Conformal infill, SVG infill, Brick Layers and three previews"></a>
 
-Find these controls under **Process → Surface & Toolpath → Extras** in the left panel. The **Open** buttons for Columns, Mesh and Lace launch previews.
+The screenshot shows the **Extras** settings in the Process panel. The **Extras** menu in the top toolbar opens workspace tools. If a project switch is missing, change the scope from **Objects** to **Global**.
 
 ### Fine Layers
 
@@ -239,15 +259,31 @@ Print a detailed outer skin while retaining thicker interior layers. On a **0.20
 
 ### Brick Layers and Wave Overhangs
 
-- **Brick Layers** shifts eligible inner walls by half a layer, compensating extrusion at the start and end. Try a simple two-wall shape with inner walls first, at least 0.16 mm layer height and no holes. Turn off Fine Layers, Spiral Vase and Fuzzy Skin for this comparison.
-- **Wave Overhangs** generates wave paths across external bridge fill using support from the layer below. Ordinary bridge lines cover the remaining areas. Inspect the underside of a clear span to see where the waves begin.
+#### Brick Layers
+
+Enable **Brick Layers** in **Extras** to shift eligible inner walls by half a layer. Orca+ compensates extrusion at the start and end of a run.
+
+Try a straight-sided, two-wall shape without holes. Use a layer height of at least **0.16 mm**, print the inner wall first and turn off Fine Layers, Spiral Vase and Fuzzy Skin. Compare consecutive layers in **View**. Search the exported G-code for `PLUS Brick Layers` to locate the affected paths.
+
+#### Wave Overhangs
+
+1. Choose a bridge with a clear span between two supports. A sloping wall by itself may show no change.
+2. Under **Extras**, turn on **Wave Overhangs** and slice the plate.
+3. In **View**, isolate the first external bridge layer and inspect it from below. Wave paths start where the previous layer provides support. Ordinary bridge lines cover the remaining areas. Compare with a slice made with the setting off.
 
 ### Custom sparse infill
 
-- **Conformal Infill** fits radial zigzags to the shape of each suitable XY cross-section. It can fill the center with straight lines. Try a cylinder at 15% density and inspect a middle layer.
-- **SVG Infill** turns your own line drawing into a repeating extrusion pattern. Orca+ scales the tile for the chosen density, clips it around holes and merges shared borders. The 3MF stores the paths so you can reopen it without the original SVG.
+Choose **Conformal Infill** or **SVG Infill** in **Extras**, one at a time. Both affect internal sparse fill. Solid top and bottom skins keep their usual paths.
 
-Choose one of these two infill modes at a time. Both affect internal sparse fill. Solid top and bottom skins keep their usual paths.
+#### Conformal Infill
+
+**Conformal Infill** fits radial zigzags to the shape of each suitable XY cross-section. It can fill the center with straight lines. Try a cylinder at 15% density and inspect a middle layer.
+
+#### SVG Infill
+
+**SVG Infill** turns your own line drawing into a repeating extrusion pattern. Orca+ scales the tile for the chosen density, clips it around holes and merges shared borders. The 3MF stores the paths so you can reopen it without the original SVG.
+
+Enable **SVG Infill** and choose a drawing with line paths inside the SVG page. The lines define extrusion centerlines. Inspect a middle layer in **View** to check repeats and intersections.
 
 <br clear="all">
 
