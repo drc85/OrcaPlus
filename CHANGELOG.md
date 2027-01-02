@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+### 1.0.5
+
+- **Prepare and Preview** now center notifications horizontally at their previous height. Warnings and slicing progress stack upward from the same bottom edge, above the Preview slider.
+- **Documentation** adds a shorter [quick start](README.md#quick-start) with plugin tips and an [illustrated user guide](docs/OrcaPlus-Guide.md) for modeling, painting, slicing and printer setup.
+
 ## [1.0.4](https://github.com/drc85/OrcaPlus/releases/tag/v1.0.4) — 2027-01-01
 
 ### Brushes, Split and filament sync · January 2, 2027
